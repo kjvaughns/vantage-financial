@@ -3,7 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BookOpen, Check, ChevronRight, Copy, FileText, Lock, Play, Users } from "lucide-react";
+import { Check, ChevronRight, Copy, Lock, Play, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, Field, Input, PageBody, Panel, TextSkeleton, Textarea, btnClass, notify } from "@/components/portal/ui";
 import { STATE_LABEL, STATE_TONE } from "@/components/vantage/training-panel";
@@ -89,7 +89,7 @@ function PendingCoachReview({ review, onChange }: { review: { id: string; status
 }
 
 export const Route = createFileRoute("/_authenticated/portal/training")({
-  validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start", "resources"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
+  validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
   head: () => ({
     meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Complete Vantage's daily roleplay training and submit recording homework for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Daily roleplay training, recording homework and release call progress." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
@@ -132,22 +132,14 @@ function TrainingPage() {
           </div>
           <div className="mt-5 flex items-center gap-3"><progress className="h-2 w-full accent-primary" max={100} value={pct} aria-label="Training progress" /><span className="text-xs tabular-nums text-muted-foreground">{pct}%</span></div>
         </section>
-        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "resources", label: "Resources" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
+        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "coach", label: "Call Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
         {tab === "coach" ? (
-          <div className="space-y-4"><Link to="/portal/training" search={{ tab: "resources" }} className={btnClass("ghost", "sm")}>← Resources</Link><CoachTab /></div>
+          <div className="space-y-4"><Link to="/portal/training" search={{ tab: "days" }} className={btnClass("ghost", "sm")}>← Sales Training</Link><CoachTab /></div>
         ) : tab === "start" ? (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
             {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="divide-y divide-border">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
             <div className="border-t border-border pt-4"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room and headset ready</li><li>Separate device ready for Voice Memos</li><li>Google Drive sharing ready for homework</li></ul><Link to="/portal/onboarding" className={btnClass("secondary", "sm")}>Open onboarding checklist</Link></div>
-          </section>
-        ) : tab === "resources" ? (
-          <section className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Resources</h2><Link to="/portal/training" search={{ tab: "coach" }} className={btnClass("primary", "sm")}><BookOpen size={15} /> Call Coach</Link></div>
-            {content.error ? <EmptyState title="Couldn't load resources" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={5} /> : <>
-              <div><h3 className="mb-2 text-sm font-semibold">Scripts & training material</h3><div className="divide-y divide-border">{content.data?.resources.filter(r => r.slug).map(r => <Link key={r.id} to="/portal/academy/library/$slug" params={{ slug: r.slug ?? "" }} className="flex items-center gap-3 py-3 text-sm hover:text-primary"><FileText size={17} className="shrink-0 text-primary" /><span className="min-w-0 flex-1">{r.title}</span><ChevronRight size={15} /></Link>)}</div></div>
-              <div><h3 className="mb-2 text-sm font-semibold">Call Library</h3><div className="divide-y divide-border">{content.data?.recordings.filter(r => r.slug).map(r => <Link key={r.id} to="/portal/academy/presentations/$slug" params={{ slug: r.slug ?? "" }} className="flex items-center gap-3 py-3 text-sm hover:text-primary"><Play size={17} className="shrink-0 text-primary" /><span className="min-w-0 flex-1">{r.title}</span><span className="text-xs text-muted-foreground">{r.duration}</span><ChevronRight size={15} /></Link>)}</div></div>
-            </>}
           </section>
         ) : q.isLoading ? (
           <Panel><TextSkeleton lines={5} /></Panel>
