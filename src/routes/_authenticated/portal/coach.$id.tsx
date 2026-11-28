@@ -107,6 +107,7 @@ function Scorecard({ review: r, audioUrl, driveFileId }: { review: any; audioUrl
       </div>
       <Panel title="Recording">
         <VantageMedia
+          durationSeconds={r.duration_seconds ?? 0}
           directSrc={audioUrl}
           url={audioUrl ? null : driveUrl}
           kind="video"

@@ -36,10 +36,12 @@ type Props = {
   hideTranscript?: boolean;
   transcriptHeight?: number;
   onTime?: (ms: number) => void;
+  /** Saved recording length when a browser-created WebM has no duration header. */
+  durationSeconds?: number;
 };
 
 export const VantageMedia = forwardRef<VantageMediaHandle, Props>(function VantageMedia(
-  { url, directSrc, kind = "video", title, segments, fallbackText, speakerNames, hideTranscript, transcriptHeight = 280, onTime },
+  { url, directSrc, kind = "video", title, segments, fallbackText, speakerNames, hideTranscript, transcriptHeight = 280, onTime, durationSeconds = 0 },
   ref,
 ) {
   const media = resolveMedia(directSrc ? null : url);
@@ -93,7 +95,7 @@ export const VantageMedia = forwardRef<VantageMediaHandle, Props>(function Vanta
       </Empty>
     );
   } else if (nativeSrc) {
-    player = <NativePlayer src={nativeSrc} kind={kind} elRef={el} onMs={setNativeMs} title={title} onError={nativeSrc === driveStream ? () => setStreamFailed(true) : undefined} />;
+    player = <NativePlayer durationSeconds={durationSeconds} src={nativeSrc} kind={kind} elRef={el} onMs={setNativeMs} title={title} onError={nativeSrc === driveStream ? () => setStreamFailed(true) : undefined} />;
   } else if (embedUrl) {
     player = (
       <div className="space-y-1">
@@ -155,8 +157,8 @@ function Empty({ children }: { children: React.ReactNode }) {
 }
 
 function NativePlayer({
-  src, kind, elRef, onMs, title, onError,
-}: { src: string; kind: "audio" | "video"; elRef: React.MutableRefObject<HTMLMediaElement | null>; onMs: (ms: number) => void; title?: string; onError?: () => void }) {
+  src, kind, elRef, onMs, title, onError, durationSeconds,
+}: { src: string; kind: "audio" | "video"; elRef: React.MutableRefObject<HTMLMediaElement | null>; onMs: (ms: number) => void; title?: string; onError?: () => void; durationSeconds: number }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [t, setT] = useState(0);
@@ -182,9 +184,10 @@ function NativePlayer({
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => { setT(e.currentTarget.currentTime); onMs(Math.floor(e.currentTarget.currentTime * 1000)); },
   };
+  const length = Number.isFinite(dur) && dur > 0 ? dur : Number.isFinite(durationSeconds) ? Math.max(0, durationSeconds) : 0;
   const a = () => elRef.current;
   const toggle = () => (a()?.paused ? void a()?.play() : a()?.pause());
-  const skip = (d: number) => { const m = a(); if (m) m.currentTime = Math.max(0, Math.min(m.duration || Infinity, m.currentTime + d)); };
+  const skip = (d: number) => { const m = a(); if (m) m.currentTime = Math.max(0, Math.min(length || Infinity, m.currentTime + d)); };
   const cycle = () => {
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
     setSpeed(next);
@@ -213,12 +216,12 @@ function NativePlayer({
       )}
       <div className="p-3">
         <input
-          type="range" min={0} max={dur || 0} step={0.1} value={t} aria-label="Seek"
+          type="range" min={0} max={length} step={0.1} value={Math.min(t, length)} aria-label="Seek"
           onChange={(e) => { if (a()) a()!.currentTime = Number(e.target.value); }}
           className="w-full accent-primary"
         />
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <span className="w-28 text-[12px] tabular-nums" style={{ color: "var(--p-text-3)" }}>{fmt(t)} / {fmt(dur)}</span>
+          <span className="w-28 text-[12px] tabular-nums" style={{ color: "var(--p-text-3)" }}>{fmt(t)} / {fmt(length)}</span>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => skip(-15)} aria-label="Back 15 seconds" className="p-focus rounded-full p-2 hover:bg-[var(--p-hover)]"><RotateCcw size={16} /></button>
             <button type="button" onClick={toggle} aria-label={playing ? "Pause" : "Play"} className="p-focus flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground">

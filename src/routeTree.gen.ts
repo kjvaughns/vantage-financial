@@ -42,6 +42,8 @@ import { Route as AuthenticatedPortalLeaderboardRouteImport } from './routes/_au
 import { Route as AuthenticatedPortalOnboardingRouteImport } from './routes/_authenticated/portal/onboarding'
 import { Route as AuthenticatedPortalOrganizationRouteImport } from './routes/_authenticated/portal/organization'
 import { Route as AuthenticatedPortalPipelineRouteImport } from './routes/_authenticated/portal/pipeline'
+import { Route as AuthenticatedPortalPracticeRouteImport } from './routes/_authenticated/portal/practice'
+import { Route as AuthenticatedPortalProfileRouteImport } from './routes/_authenticated/portal/profile'
 import { Route as AuthenticatedPortalResourcesRouteRouteImport } from './routes/_authenticated/portal/resources/route'
 import { Route as AuthenticatedPortalSettingsRouteImport } from './routes/_authenticated/portal/settings'
 import { Route as AuthenticatedPortalTasksRouteImport } from './routes/_authenticated/portal/tasks'
@@ -259,6 +261,18 @@ const AuthenticatedPortalPipelineRoute =
   AuthenticatedPortalPipelineRouteImport.update({
     id: '/pipeline',
     path: '/pipeline',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
+const AuthenticatedPortalPracticeRoute =
+  AuthenticatedPortalPracticeRouteImport.update({
+    id: '/practice',
+    path: '/practice',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
+const AuthenticatedPortalProfileRoute =
+  AuthenticatedPortalProfileRouteImport.update({
+    id: '/profile',
+    path: '/profile',
     getParentRoute: () => AuthenticatedPortalRouteRoute,
   } as any)
 const AuthenticatedPortalResourcesRouteRoute =
@@ -531,6 +545,8 @@ export interface FileRoutesByFullPath {
   '/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
   '/portal/organization': typeof AuthenticatedPortalOrganizationRoute
   '/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
+  '/portal/practice': typeof AuthenticatedPortalPracticeRoute
+  '/portal/profile': typeof AuthenticatedPortalProfileRoute
   '/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -597,6 +613,8 @@ export interface FileRoutesByTo {
   '/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
   '/portal/organization': typeof AuthenticatedPortalOrganizationRoute
   '/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
+  '/portal/practice': typeof AuthenticatedPortalPracticeRoute
+  '/portal/profile': typeof AuthenticatedPortalProfileRoute
   '/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -673,6 +691,8 @@ export interface FileRoutesById {
   '/_authenticated/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
   '/_authenticated/portal/organization': typeof AuthenticatedPortalOrganizationRoute
   '/_authenticated/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
+  '/_authenticated/portal/practice': typeof AuthenticatedPortalPracticeRoute
+  '/_authenticated/portal/profile': typeof AuthenticatedPortalProfileRoute
   '/_authenticated/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/_authenticated/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/_authenticated/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -749,6 +769,8 @@ export interface FileRouteTypes {
     | '/portal/onboarding'
     | '/portal/organization'
     | '/portal/pipeline'
+    | '/portal/practice'
+    | '/portal/profile'
     | '/portal/settings'
     | '/portal/tasks'
     | '/portal/training'
@@ -815,6 +837,8 @@ export interface FileRouteTypes {
     | '/portal/onboarding'
     | '/portal/organization'
     | '/portal/pipeline'
+    | '/portal/practice'
+    | '/portal/profile'
     | '/portal/settings'
     | '/portal/tasks'
     | '/portal/training'
@@ -890,6 +914,8 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/onboarding'
     | '/_authenticated/portal/organization'
     | '/_authenticated/portal/pipeline'
+    | '/_authenticated/portal/practice'
+    | '/_authenticated/portal/profile'
     | '/_authenticated/portal/settings'
     | '/_authenticated/portal/tasks'
     | '/_authenticated/portal/training'
@@ -1190,6 +1216,20 @@ declare module '@tanstack/react-router' {
       path: '/pipeline'
       fullPath: '/portal/pipeline'
       preLoaderRoute: typeof AuthenticatedPortalPipelineRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
+    '/_authenticated/portal/practice': {
+      id: '/_authenticated/portal/practice'
+      path: '/practice'
+      fullPath: '/portal/practice'
+      preLoaderRoute: typeof AuthenticatedPortalPracticeRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
+    '/_authenticated/portal/profile': {
+      id: '/_authenticated/portal/profile'
+      path: '/profile'
+      fullPath: '/portal/profile'
+      preLoaderRoute: typeof AuthenticatedPortalProfileRouteImport
       parentRoute: typeof AuthenticatedPortalRouteRoute
     }
     '/_authenticated/portal/resources': {
@@ -1623,6 +1663,8 @@ interface AuthenticatedPortalRouteRouteChildren {
   AuthenticatedPortalOnboardingRoute: typeof AuthenticatedPortalOnboardingRoute
   AuthenticatedPortalOrganizationRoute: typeof AuthenticatedPortalOrganizationRoute
   AuthenticatedPortalPipelineRoute: typeof AuthenticatedPortalPipelineRoute
+  AuthenticatedPortalPracticeRoute: typeof AuthenticatedPortalPracticeRoute
+  AuthenticatedPortalProfileRoute: typeof AuthenticatedPortalProfileRoute
   AuthenticatedPortalSettingsRoute: typeof AuthenticatedPortalSettingsRoute
   AuthenticatedPortalTasksRoute: typeof AuthenticatedPortalTasksRoute
   AuthenticatedPortalTrainingRoute: typeof AuthenticatedPortalTrainingRoute
@@ -1650,6 +1692,8 @@ const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildr
     AuthenticatedPortalOnboardingRoute: AuthenticatedPortalOnboardingRoute,
     AuthenticatedPortalOrganizationRoute: AuthenticatedPortalOrganizationRoute,
     AuthenticatedPortalPipelineRoute: AuthenticatedPortalPipelineRoute,
+    AuthenticatedPortalPracticeRoute: AuthenticatedPortalPracticeRoute,
+    AuthenticatedPortalProfileRoute: AuthenticatedPortalProfileRoute,
     AuthenticatedPortalSettingsRoute: AuthenticatedPortalSettingsRoute,
     AuthenticatedPortalTasksRoute: AuthenticatedPortalTasksRoute,
     AuthenticatedPortalTrainingRoute: AuthenticatedPortalTrainingRoute,

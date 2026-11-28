@@ -124,6 +124,8 @@ function TrainingPage() {
               <div className="mt-2 flex flex-wrap gap-2"><Badge tone={q.data?.clearedAt ? "green" : "gold"}>{q.data?.clearedAt ? "Cleared to call" : q.data?.unlocked ? "In training" : "Getting started"}</Badge><span className="text-sm text-muted-foreground">{approvedCount} of {track.length} assignments approved</span></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Link to="/portal/practice" className={btnClass("primary", "sm")}><Play size={14} /> Practice now</Link>
+              <Link to="/portal/profile" search={{ tab: "courses" }} className={btnClass("ghost", "sm")}>My progress</Link>
               {canReview && <Link to="/portal/admin/training" className={btnClass("secondary", "sm")}><Users size={14} /> Training Admin</Link>}
               {currentEntry && tab === "days" && <Button variant="primary" onClick={() => setOpenId(currentEntry.day.id)}><Play size={14} /> Continue training</Button>}
             </div>

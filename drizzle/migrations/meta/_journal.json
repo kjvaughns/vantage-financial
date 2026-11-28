@@ -281,6 +281,20 @@
       "when": 1795878686448,
       "tag": "0039_academy_recording_prospect_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795879206430,
+      "tag": "0040_on_demand_sales_practice",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795879443124,
+      "tag": "0041_label_on_demand_scorecards",
+      "breakpoints": true
     }
   ]
 }

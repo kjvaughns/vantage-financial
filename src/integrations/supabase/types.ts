@@ -2900,6 +2900,7 @@ export type Database = {
           id: string
           lead_type: string
           media_path: string | null
+          practice_only: boolean
           profile_id: string
           review_id: string | null
           run_id: string | null
@@ -2919,6 +2920,7 @@ export type Database = {
           id?: string
           lead_type: string
           media_path?: string | null
+          practice_only?: boolean
           profile_id: string
           review_id?: string | null
           run_id?: string | null
@@ -2938,6 +2940,7 @@ export type Database = {
           id?: string
           lead_type?: string
           media_path?: string | null
+          practice_only?: boolean
           profile_id?: string
           review_id?: string | null
           run_id?: string | null

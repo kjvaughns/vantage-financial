@@ -27,9 +27,12 @@ export const finishVoicePractice = createServerFn({ method: "POST" }).middleware
   });
 
 export const listVoicePractice = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ dayId: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ dayId: z.string().uuid().optional(), practiceOnly: z.boolean().optional(), page: z.number().int().min(0).default(0) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: attempts, error } = await context.supabase.from("training_roleplay_attempts").select("id,status,lead_type,difficulty,coverage,duration_seconds,created_at,ended_at,error,media_path,transcript,review_id,submission_id").eq("profile_id", context.userId).eq("day_id", data.dayId).order("created_at", { ascending: false }).limit(100);
+    let query = context.supabase.from("training_roleplay_attempts").select("id,status,lead_type,difficulty,coverage,duration_seconds,created_at,ended_at,error,media_path,transcript,review_id,submission_id,practice_only").eq("profile_id", context.userId);
+    if (data.dayId) query = query.eq("day_id", data.dayId);
+    if (data.practiceOnly !== undefined) query = query.eq("practice_only", data.practiceOnly);
+    const { data: attempts, error } = await query.order("created_at", { ascending: false }).order("id").range(data.page * 20, data.page * 20 + 19);
     if (error) throw new Error("Couldn't load your practice history.");
     const ids = (attempts ?? []).map(a => a.review_id).filter((id): id is string => !!id);
     const { data: reviews, error: reviewError } = ids.length ? await context.supabase.from("call_reviews").select("id,status,overall,summary,transcript,transcript_text").in("id", ids) : { data: [], error: null };

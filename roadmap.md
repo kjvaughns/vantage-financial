@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add on-demand AI practice independent of daily homework and quiz/onboarding gates for active signed-in users
+- [x] Add personal profile training overview with course lesson completion, homework/quiz scores and recording/attempt history
+- [x] Verify signed-in course/quiz progress, live on-demand conversation, persisted score and recording playback/seek, scorecard navigation and mobile layout; 40 regression tests pass; synthetic test call removed; official homework gates preserved
+
 - [x] Add default-on Sales Coach learning toggle for new Academy recorded presentations; existing recordings remain off until selected
 - [x] Derive de-identified prospect behavior from opted-in transcripts and inject into ElevenLabs roleplay without changing grading
 - [x] Verify real upload/transcription/learning, saved on/off toggle, learning-backed ElevenLabs session and private guidance snapshot, opt-out exclusion and mobile layout; 29 tests pass; temporary recording and practice calls removed

@@ -16,14 +16,12 @@ import { formatLearningTime } from "@/lib/training-learning";
 
 type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
-export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; canSubmit: boolean; isRelease: boolean }) {
+export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = false }: { dayId: string; canSubmit: boolean; isRelease: boolean; practiceOnly?: boolean }) {
   const qc = useQueryClient();
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
-  const listFn = useServerFn(listVoicePractice);
   const submitFn = useServerFn(submitHomework);
-  const q = useQuery({ queryKey: ["voice-practice", dayId], queryFn: () => listFn({ data: { dayId } }) });
-  const [setup, setSetup] = useState<Omit<RoleplaySetup, "dayId">>({ leadType: "veteran", difficulty: "intermediate", coverage: "random" });
+  const [setup, setSetup] = useState<Omit<RoleplaySetup, "dayId" | "practiceOnly">>({ leadType: "veteran", difficulty: "intermediate", coverage: "random" });
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -32,7 +30,6 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
   const [captions, setCaptions] = useState<RoleplayTranscript[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
-  const [reviewing, setReviewing] = useState<string | null>(null);
   const session = useRef<{ attemptId: string; profileId: string } | null>(null);
   const retained = useRef<Blob | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -64,7 +61,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
         try { await finishFn({ data: { attemptId: current.attemptId, mime: blob.type } }); completed = true; break; }
         catch (e) { if (!(e instanceof Error) || !e.message.includes("still closing") || i === 7) throw e; await new Promise(resolve => setTimeout(resolve, 2000)); }
       }
-      if (completed) { retained.current = null; void qc.invalidateQueries({ queryKey: ["voice-practice", dayId] }); }
+      if (completed) { retained.current = null; void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
     } catch (e) { if (mounted.current) setSaveError(e instanceof Error ? e.message : "Couldn't save the recording."); }
     finally { if (mounted.current) setSaving(false); }
   };
@@ -76,7 +73,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
       const row: RoleplayTranscript = { speaker: event.type === "session.input_transcript.delta" ? "Agent" : "Prospect", text: event["delta"], start: typeof event["start_ms"] === "number" ? event["start_ms"] : 0, end: typeof event["end_ms"] === "number" ? event["end_ms"] : 0 };
       setCaptions(rows => appendRoleplayTranscript(rows, row));
     }
-    if (event.type === "app.closed") void qc.invalidateQueries({ queryKey: ["voice-practice", dayId] });
+    if (event.type === "app.closed") void qc.invalidateQueries({ queryKey: ["voice-practice"] });
   };
   const voice = useLiveVoice({ onEvent: handleEvent, onStreams: recording.capture });
   const active = ["connecting", "connected", "stopping"].includes(voice.status);
@@ -92,7 +89,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
     setPreparing(true); setCaptions([]); setUsage(null); setElapsed(0); setSaveError(null); retained.current = null;
     try {
       recording.prepare();
-      const prepared = await prepareFn({ data: { dayId, ...setup } });
+      const prepared = await prepareFn({ data: { dayId, practiceOnly, ...setup } });
       if (cancelled.current || !mounted.current) { recording.cancelPreparation(); return; }
       session.current = prepared;
       voice.start(prepared.ticket);
@@ -100,13 +97,13 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
     finally { if (mounted.current) setPreparing(false); }
   };
   const end = () => { cancelled.current = true; recording.stop(); recording.cancelPreparation(); voice.stop(); };
-  const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice", dayId] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
+  const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
 
   return <section className="space-y-5" aria-label="AI voice practice">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><AudioLines size={18} className="text-primary" /> Vantage AI Sales Coach</h3><Badge tone={recording.recording ? "red" : "neutral"}>{recording.recording ? "Recording both voices" : "Simulated prospect"}</Badge></div>
     <div className="grid gap-3 sm:grid-cols-3">
       <Field label="Lead type"><Select aria-label="Practice lead type" disabled={active || preparing || saving} value={setup.leadType} onChange={e => setSetup(s => ({ ...s, leadType: e.target.value === "final_expense" ? "final_expense" : "veteran" }))}><option value="veteran">Veteran</option><option value="final_expense">Final Expense</option></Select></Field>
-      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}><option value="beginner">Beginner · practice only</option><option value="intermediate">Intermediate · official homework</option><option value="advanced">Advanced · practice only</option></Select></Field>
+      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}><option value="beginner">Beginner · practice only</option><option value="intermediate">{practiceOnly ? "Intermediate" : "Intermediate · official homework"}</option><option value="advanced">Advanced · practice only</option></Select></Field>
       <Field label="Coverage scenario"><Select aria-label="Practice coverage" disabled={active || preparing || saving} value={setup.coverage} onChange={e => setSetup(s => ({ ...s, coverage: e.target.value === "with" ? "with" : e.target.value === "without" ? "without" : "random" }))}><option value="random">Randomized</option><option value="with">Has coverage</option><option value="without">No coverage</option></Select></Field>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
@@ -119,19 +116,27 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
     {usage !== null && <p className="text-xs text-muted-foreground">Voice usage: {usage.toFixed(0)} seconds{voice.finalized === false ? " · Final usage unconfirmed" : ""}</p>}
     {!!captions.length && active && <details><summary className="cursor-pointer text-xs text-muted-foreground">Live transcript</summary><div className="mt-2 max-h-48 overflow-y-auto space-y-2 text-sm">{captions.map((c, i) => <p key={i}><span className="font-medium text-primary">{c.speaker}: </span>{c.text}</p>)}</div></details>}
     {saveError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{saveError}</p><Button disabled={saving} onClick={() => { if (retained.current) void saveRecording(retained.current); }}><RotateCcw size={14} /> Retry saving</Button>{downloadUrl && <a href={downloadUrl} download="vantage-roleplay.webm" className={btnClass("ghost", "sm")}><Download size={14} /> Download recording</a>}</div>}
-    <div className="space-y-3 border-t border-border pt-4"><h3 className="font-semibold">Practice attempts</h3>{q.error ? <p className="text-destructive">Couldn't load attempts. <Button size="sm" onClick={() => q.refetch()}>Retry</Button></p> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts yet.</p> : q.data.map((attempt, index) => <PracticeAttempt key={attempt.id} attempt={attempt} number={(q.data?.length ?? 0) - index} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => setPicked(attempt.id)} onChange={() => { void q.refetch(); }} />)}</div>
+    <PracticeHistory dayId={practiceOnly ? undefined : dayId} practiceOnly={practiceOnly} canSubmit={canSubmit && !practiceOnly} picked={picked} onSelect={setPicked} />
     {picked && canSubmit && <div className="space-y-3 border-t border-border pt-4"><Field label="Note for your coach (optional)"><Textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Button variant="primary" loading={submit.isPending} disabled={active || saving} onClick={() => submit.mutate()}><Check size={14} /> {isRelease ? "Submit selected release attempt" : "Submit selected homework"}</Button></div>}
   </section>;
 }
 
 function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, onChange }: { attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void; onChange: () => void }) {
   useReviewPolling(attempt.review_id ?? "", attempt.review?.status ?? "done", onChange);
-  const eligible = canSubmitRoleplay({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id });
+  const eligible = canSubmitRoleplay({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only });
   const segments = attempt.transcript.map(row => ({ start: row.start, end: row.end, text: row.text, speaker: row.speaker }));
   return <article className={`space-y-3 rounded-md border p-3 ${selected ? "border-primary" : "border-border"}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-medium">Attempt {number}</h4><p className="text-xs text-muted-foreground">{attempt.lead_type === "veteran" ? "Veteran" : "Final Expense"} · {attempt.difficulty} · {formatLearningTime(attempt.duration_seconds * 1000)}</p></div><Badge tone={attempt.review?.status === "done" ? "gold" : "neutral"}>{attempt.submission_id ? "Submitted" : attempt.review?.status === "done" ? `${attempt.review.overall ?? "—"}/100` : attempt.review?.status === "failed" ? "Analysis failed" : attempt.review ? "Analyzing…" : attempt.status === "prepared" ? "Not connected" : attempt.status === "live" ? "Call in progress" : "Recording not saved"}</Badge></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-medium">Attempt {number} · {attempt.practice_only ? "On demand" : "Daily training"}</h4><p className="text-xs text-muted-foreground">{new Date(attempt.created_at).toLocaleDateString()} · {attempt.lead_type === "veteran" ? "Veteran" : "Final Expense"} · {attempt.difficulty} · {formatLearningTime(attempt.duration_seconds * 1000)}</p></div><Badge tone={attempt.review?.status === "done" ? "gold" : "neutral"}>{attempt.submission_id ? "Submitted" : attempt.review?.status === "done" ? `${attempt.review.overall ?? "—"}/100` : attempt.review?.status === "failed" ? "Analysis failed" : attempt.review ? "Analyzing…" : attempt.status === "prepared" ? "Not connected" : attempt.status === "live" ? "Call in progress" : attempt.recordingUrl ? "Practice only" : "Recording not saved"}</Badge></div>
     <div className="flex flex-wrap gap-2">{attempt.recordingUrl && <Button size="sm" variant="ghost" onClick={onOpen}><Play size={13} /> {open ? "Close recording" : "Review recording"}</Button>}{attempt.review_id && <Link to="/portal/coach/$id" params={{ id: attempt.review_id }} className={btnClass("ghost", "sm")}>Scorecard</Link>}{eligible && canSubmit && <Button size="sm" variant={selected ? "primary" : "secondary"} onClick={onSelect}>{selected && <Check size={13} />}{selected ? "Selected" : "Select for review"}</Button>}</div>
-    {open && attempt.recordingUrl && <VantageMedia kind="audio" directSrc={attempt.recordingUrl} segments={segments} fallbackText={attempt.review?.transcript_text} title={`Practice attempt ${number}`} />}
+    {open && attempt.recordingUrl && <VantageMedia kind="audio" durationSeconds={attempt.duration_seconds} directSrc={attempt.recordingUrl} segments={segments} fallbackText={attempt.review?.transcript_text} title={`Practice attempt ${number}`} />}
     {attempt.error && <p className="text-xs text-destructive">{attempt.error}</p>}
   </article>;
+}
+
+export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked = null, onSelect = () => {} }: { dayId?: string | undefined; practiceOnly?: boolean | undefined; canSubmit?: boolean; picked?: string | null; onSelect?: (id: string) => void }) {
+  const listFn = useServerFn(listVoicePractice);
+  const [page, setPage] = useState(0);
+  const [reviewing, setReviewing] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page], queryFn: () => listFn({ data: { ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
+  return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history"><h3 className="font-semibold">Practice attempts</h3>{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts on this page.</p> : q.data.map((attempt, index) => <PracticeAttempt key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} onChange={() => { void q.refetch(); }} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
 }

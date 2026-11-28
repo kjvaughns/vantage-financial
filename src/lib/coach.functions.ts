@@ -278,6 +278,8 @@ export const getReview = createServerFn({ method: "GET" })
     const { supabase, userId } = context;
     const { data: row } = await supabase.from("call_reviews").select("*").eq("id", data.id).maybeSingle();
     if (!row) throw new Error("Call not found.");
+    const { data: practice, error: practiceError } = await supabase.from("training_roleplay_attempts").select("duration_seconds").eq("review_id", row.id).maybeSingle();
+    if (practiceError) throw new Error("Couldn't load the practice recording details.");
     const { data: comments } = await supabase.from("call_review_comments").select("*").eq("review_id", data.id).order("created_at");
     const ids = [...new Set([row.profile_id, ...(comments ?? []).map((c: any) => c.author_id)])];
     const { data: names } = await supabase.rpc("profile_display_names", { _ids: ids });
@@ -295,7 +297,7 @@ export const getReview = createServerFn({ method: "GET" })
     const mu = (row as any).media_url as string | null;
     const driveFileId = mu ? (mu.match(/drive\.google\.com\/file\/d\/([\w-]{10,})/)?.[1] ?? mu.match(/[?&]id=([\w-]{10,})/)?.[1] ?? null) : null;
     return {
-      review: { ...row, pillar_scores: row.pillar_scores as PillarScores | null, agent_name: (nameMap.get(row.profile_id) as string) ?? "Agent" },
+      review: { ...row, duration_seconds: practice?.duration_seconds ?? 0, pillar_scores: row.pillar_scores as PillarScores | null, agent_name: (nameMap.get(row.profile_id) as string) ?? "Agent" },
       comments: (comments ?? []).map((c: any) => ({ ...c, author_name: (nameMap.get(c.author_id) as string) ?? "Leader" })),
       audioUrl,
       driveFileId,

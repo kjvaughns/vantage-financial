@@ -204,8 +204,9 @@ export const submitHomework = createServerFn({ method: "POST" })
     let sub: { id: string };
     if (data.attemptId) {
       if (data.linkUrl || data.filePath) throw new Error("Select one recording source.");
-      const { data: attempt, error: attemptError } = await supabase.from("training_roleplay_attempts").select("id,profile_id,day_id,review_id").eq("id", data.attemptId).eq("profile_id", userId).eq("day_id", data.dayId).maybeSingle();
+      const { data: attempt, error: attemptError } = await supabase.from("training_roleplay_attempts").select("id,profile_id,day_id,review_id,practice_only").eq("id", data.attemptId).eq("profile_id", userId).eq("day_id", data.dayId).maybeSingle();
       if (attemptError || !attempt) throw new Error("Practice attempt unavailable.");
+      if (attempt.practice_only) throw new Error("On-demand practice doesn't count as homework. Start an attempt inside your training day.");
       const { data: created, error: voiceError } = await (await admin()).rpc("submit_training_roleplay", { _attempt: attempt.id, _profile: userId, _note: data.note ?? "" });
       if (voiceError) throw new Error(voiceError.message);
       const value = z.object({ id: z.string().uuid(), existing: z.boolean() }).parse(created);
