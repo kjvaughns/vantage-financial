@@ -1,8 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProspectScenario } from "./roleplay-scenario.server";
 import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectVoice, PROSPECT_VOICES, DEFAULT_PROSPECT_VOICE } from "./elevenlabs-roleplay.server";
 
 describe("ElevenLabs prospect roleplay", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it("allows 45-minute conversations for new agents", () => {
+    expect(prospectAgentConfig().conversation_config.conversation.max_duration_seconds).toBe(2700);
+  });
+  it("updates existing agents to the same 45-minute limit", async () => {
+    vi.stubEnv("ELEVENLABS_API_KEY", "test-key");
+    const request = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ agents: [{ agent_id: "existing-agent", name: "Vantage Academy Prospect v1" }] })))
+      .mockResolvedValueOnce(new Response("{}"));
+    vi.stubGlobal("fetch", request);
+    const { ensureProspectAgent } = await import("./elevenlabs-roleplay.server");
+    await ensureProspectAgent();
+    const update = request.mock.calls[1]?.[1] as RequestInit | undefined;
+    if (typeof update?.body !== "string") throw new Error("Existing agent update missing");
+    expect(JSON.parse(update.body).conversation_config.conversation.max_duration_seconds).toBe(2700);
+  });
   const generated = createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "intermediate", coverage: "without" });
   const scenario = { ...generated, firstName: "Robert", age: 59, client: { ...generated.client, firstName: "Robert", age: 59, gender: "male" as const } };
   it("requires authentication for the shared agent", () => { expect(prospectAgentConfig().platform_settings.auth.enable_auth).toBe(true); });
