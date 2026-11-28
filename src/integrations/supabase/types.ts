@@ -2873,6 +2873,88 @@ export type Database = {
           },
         ]
       }
+      training_roleplay_attempts: {
+        Row: {
+          coverage: string
+          created_at: string
+          day_id: string
+          difficulty: string
+          duration_seconds: number
+          ended_at: string | null
+          error: string | null
+          id: string
+          lead_type: string
+          media_path: string | null
+          profile_id: string
+          review_id: string | null
+          run_id: string | null
+          session_id: string | null
+          status: string
+          submission_id: string | null
+          transcript: Json
+        }
+        Insert: {
+          coverage: string
+          created_at?: string
+          day_id: string
+          difficulty: string
+          duration_seconds?: number
+          ended_at?: string | null
+          error?: string | null
+          id?: string
+          lead_type: string
+          media_path?: string | null
+          profile_id: string
+          review_id?: string | null
+          run_id?: string | null
+          session_id?: string | null
+          status?: string
+          submission_id?: string | null
+          transcript?: Json
+        }
+        Update: {
+          coverage?: string
+          created_at?: string
+          day_id?: string
+          difficulty?: string
+          duration_seconds?: number
+          ended_at?: string | null
+          error?: string | null
+          id?: string
+          lead_type?: string
+          media_path?: string | null
+          profile_id?: string
+          review_id?: string | null
+          run_id?: string | null
+          session_id?: string | null
+          status?: string
+          submission_id?: string | null
+          transcript?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_roleplay_attempts_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "training_days"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_roleplay_attempts_review_id_fkey"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "call_reviews"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "training_roleplay_attempts_submission_id_fkey"
+            columns: ["submission_id"]
+            isOneToOne: false
+            referencedRelation: "training_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_schedule_items: {
         Row: {
           created_at: string
@@ -2959,6 +3041,38 @@ export type Database = {
           },
         ]
       }
+      training_voice_tickets: {
+        Row: {
+          attempt_id: string
+          consumed_at: string | null
+          expires_at: string
+          persona: Json
+          token_hash: string
+        }
+        Insert: {
+          attempt_id: string
+          consumed_at?: string | null
+          expires_at?: string
+          persona: Json
+          token_hash: string
+        }
+        Update: {
+          attempt_id?: string
+          consumed_at?: string | null
+          expires_at?: string
+          persona?: Json
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_voice_tickets_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: true
+            referencedRelation: "training_roleplay_attempts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -3009,6 +3123,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      claim_training_voice_ticket: { Args: { _hash: string }; Returns: string }
       company_leaderboard: {
         Args: { payload: Json }
         Returns: {
@@ -3044,6 +3159,10 @@ export type Database = {
         Returns: Json
       }
       finalize_invitation_acceptance: { Args: { payload: Json }; Returns: Json }
+      finalize_training_roleplay: {
+        Args: { _attempt: string; _path: string; _profile: string }
+        Returns: string
+      }
       find_applicant_duplicate: {
         Args: { _email: string; _last_name: string; _phone: string }
         Returns: string
@@ -3162,6 +3281,10 @@ export type Database = {
       slugify_name: { Args: { _text: string }; Returns: string }
       submit_application: { Args: { payload: Json }; Returns: Json }
       submit_evaluation: { Args: { payload: Json }; Returns: Json }
+      submit_training_roleplay: {
+        Args: { _attempt: string; _note: string; _profile: string }
+        Returns: Json
+      }
       toggle_onboarding_substep: {
         Args: { _done: boolean; _step: string; _sub: string }
         Returns: Json

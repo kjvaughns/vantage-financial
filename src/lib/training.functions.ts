@@ -179,6 +179,7 @@ export const submitHomework = createServerFn({ method: "POST" })
     z
       .object({
         dayId: z.string().uuid(),
+        attemptId: z.string().uuid().optional(),
         filePath: z.string().max(400).nullable().optional(),
         linkUrl: z.string().url().max(1000).nullable().optional(),
         note: z.string().max(2000).nullable().optional(),
@@ -196,11 +197,22 @@ export const submitHomework = createServerFn({ method: "POST" })
     if (entry.state === "approved") throw new Error("This day is already approved.");
     if (entry.state === "submitted" && !entry.day.is_release) throw new Error("You already submitted this — wait for review.");
     if (data.filePath && !data.filePath.startsWith(`${userId}/`)) throw new Error("Invalid upload.");
-    validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
+    if (!data.attemptId) validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
     const { assertTrainingQuizPassed } = await import("@/lib/training-learning.server");
     await assertTrainingQuizPassed(supabase, userId, data.dayId, entry.day.is_release);
 
-    const { data: sub, error } = await supabase.from("training_submissions").insert({
+    let sub: { id: string };
+    if (data.attemptId) {
+      if (data.linkUrl || data.filePath) throw new Error("Select one recording source.");
+      const { data: attempt, error: attemptError } = await supabase.from("training_roleplay_attempts").select("id,profile_id,day_id,review_id").eq("id", data.attemptId).eq("profile_id", userId).eq("day_id", data.dayId).maybeSingle();
+      if (attemptError || !attempt) throw new Error("Practice attempt unavailable.");
+      const { data: created, error: voiceError } = await (await admin()).rpc("submit_training_roleplay", { _attempt: attempt.id, _profile: userId, _note: data.note ?? "" });
+      if (voiceError) throw new Error(voiceError.message);
+      const value = z.object({ id: z.string().uuid(), existing: z.boolean() }).parse(created);
+      if (value.existing) return { ok: true };
+      sub = { id: value.id };
+    } else {
+      const { data: inserted, error } = await supabase.from("training_submissions").insert({
       profile_id: userId,
       day_id: data.dayId,
       file_path: data.filePath ?? null,
@@ -208,11 +220,13 @@ export const submitHomework = createServerFn({ method: "POST" })
       note: data.note ?? null,
     }).select("id").single();
     if (error) throw new Error(error.message);
+      sub = inserted;
+    }
 
     const label = `${entry.day.day_label ?? ""} ${entry.day.title}`.trim();
 
     // Every homework recording gets a Call Coach review, analyzed automatically.
-    const driveLink = data.linkUrl?.trim() || null;
+    const driveLink = data.attemptId ? null : data.linkUrl?.trim() || null;
     if (driveLink) {
       try {
         const { data: review, error: rErr } = await supabase

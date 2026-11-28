@@ -1,0 +1,43 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { MAX_ROLEPLAY_BYTES, recordingExtension, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
+
+export const prepareVoicePractice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => roleplaySetupSchema.parse(d)).handler(async ({ data, context }) => {
+    const { prepareRoleplay } = await import("./roleplay-access.server");
+    return prepareRoleplay(context.supabase, context.userId, data);
+  });
+
+export const finishVoicePractice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ attemptId: z.string().uuid(), mime: z.string().max(100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: attempt, error } = await context.supabase.from("training_roleplay_attempts").select("id,status,day_id,profile_id,session_id,review_id").eq("id", data.attemptId).eq("profile_id", context.userId).maybeSingle();
+    if (error || !attempt) throw new Error("Practice attempt unavailable.");
+    if (attempt.review_id) return { reviewId: attempt.review_id };
+    if (!attempt.session_id || !["ended", "interrupted"].includes(attempt.status)) throw new Error("The call is still closing. Try saving again in a moment.");
+    const path = `${context.userId}/${attempt.id}.${recordingExtension(data.mime)}`;
+    const { data: files, error: fileError } = await context.supabase.storage.from("call-recordings").list(context.userId, { search: `${attempt.id}.`, limit: 10 });
+    const file = files?.find(f => `${context.userId}/${f.name}` === path);
+    if (fileError || !file || Number(file.metadata?.["size"] ?? 0) < 1 || Number(file.metadata?.["size"] ?? 0) > MAX_ROLEPLAY_BYTES) throw new Error("The recording hasn't been saved yet.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reviewId, error: finalizeError } = await supabaseAdmin.rpc("finalize_training_roleplay", { _attempt: attempt.id, _profile: context.userId, _path: path });
+    if (finalizeError) throw new Error("Couldn't finish saving this attempt.");
+    return { reviewId };
+  });
+
+export const listVoicePractice = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ dayId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: attempts, error } = await context.supabase.from("training_roleplay_attempts").select("id,status,lead_type,difficulty,coverage,duration_seconds,created_at,ended_at,error,media_path,transcript,review_id,submission_id").eq("profile_id", context.userId).eq("day_id", data.dayId).order("created_at", { ascending: false }).limit(100);
+    if (error) throw new Error("Couldn't load your practice history.");
+    const ids = (attempts ?? []).map(a => a.review_id).filter((id): id is string => !!id);
+    const { data: reviews, error: reviewError } = ids.length ? await context.supabase.from("call_reviews").select("id,status,overall,summary,transcript,transcript_text").in("id", ids) : { data: [], error: null };
+    if (reviewError) throw new Error("Couldn't load practice scores.");
+    return Promise.all((attempts ?? []).map(async a => {
+      const review = reviews?.find(r => r.id === a.review_id) ?? null;
+      const { data: signed, error: signedError } = a.media_path ? await context.supabase.storage.from("call-recordings").createSignedUrl(a.media_path, 3600) : { data: null, error: null };
+      if (signedError) throw new Error("Couldn't open a saved recording.");
+      return { ...a, transcript: a.transcript as RoleplayTranscript[], recordingUrl: signed?.signedUrl ?? null, review };
+    }));
+  });

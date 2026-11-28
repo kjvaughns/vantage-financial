@@ -1,0 +1,63 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { assertTrainingQuizPassed } from "./training-learning.server";
+import { createProspectScenario, type ProspectScenario } from "./roleplay-scenario.server";
+import { roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
+import { z } from "zod";
+
+export async function hashVoiceTicket(ticket: string) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ticket))), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function assertRoleplayAccess(client: SupabaseClient<Database>, profileId: string, dayId: string) {
+  const { data: profile, error: profileError } = await client.from("profiles").select("is_active").eq("id", profileId).maybeSingle();
+  if (profileError || !profile?.is_active) throw new Error("This account isn't active.");
+  const { data: day, error } = await client.from("training_days").select("id,title,day_label,is_release,is_published").eq("id", dayId).eq("is_published", true).maybeSingle();
+  if (error || !day) throw new Error("This training day isn't available.");
+  const { data: applicant, error: applicantError } = await client.from("applicants").select("onboarding_completed_at,training_unlocked_at").eq("portal_profile_id", profileId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (applicantError) throw new Error("Couldn't check training access.");
+  if (applicant && !applicant.onboarding_completed_at && !applicant.training_unlocked_at) throw new Error("Complete onboarding before starting practice.");
+  await assertTrainingQuizPassed(client, profileId, dayId, day.is_release);
+  return day;
+}
+
+export async function prepareRoleplay(client: SupabaseClient<Database>, profileId: string, raw: unknown) {
+  const data = roleplaySetupSchema.parse(raw);
+  await assertRoleplayAccess(client, profileId, data.dayId);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const scenario = createProspectScenario(data);
+  const ticket = crypto.randomUUID() + crypto.randomUUID();
+  const { data: attempt, error } = await supabaseAdmin.from("training_roleplay_attempts").insert({ profile_id: profileId, day_id: data.dayId, lead_type: data.leadType, difficulty: data.difficulty, coverage: scenario.coverage }).select("id").single();
+  if (error) throw new Error("Couldn't prepare voice practice.");
+  const { error: ticketError } = await supabaseAdmin.from("training_voice_tickets").insert({ attempt_id: attempt.id, token_hash: await hashVoiceTicket(ticket), persona: scenario });
+  if (ticketError) throw new Error("Couldn't prepare a secure voice connection.");
+  return { attemptId: attempt.id, ticket, profileId };
+}
+
+export async function claimRoleplayTicket(ticket: unknown) {
+  const value = z.string().min(60).max(100).parse(ticket);
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: id, error } = await supabaseAdmin.rpc("claim_training_voice_ticket", { _hash: await hashVoiceTicket(value) });
+  if (error || !id) throw new Error("Voice connection expired. Start a new practice call.");
+  const { data: attempt, error: attemptError } = await supabaseAdmin.from("training_roleplay_attempts").select("id,profile_id,day_id").eq("id", id).single();
+  const { data: stored, error: storedError } = await supabaseAdmin.from("training_voice_tickets").select("persona").eq("attempt_id", id).single();
+  if (attemptError || storedError || !attempt || !stored) throw new Error("Practice session unavailable.");
+  // Recheck account, onboarding and current quiz gates after claiming the single-use ticket.
+  await assertRoleplayAccess(supabaseAdmin, attempt.profile_id, attempt.day_id);
+  const { error: liveError } = await supabaseAdmin.from("training_roleplay_attempts").update({ status: "live" }).eq("id", attempt.id).eq("status", "prepared");
+  if (liveError) throw new Error("Couldn't start practice.");
+  return { ...attempt, scenario: stored.persona as ProspectScenario };
+}
+
+export async function storeRoleplaySession(attemptId: string, update: { transcript?: RoleplayTranscript[]; sessionId?: string; runId?: string; seconds?: number; ended?: boolean; intentional?: boolean; error?: string }) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("training_roleplay_attempts").update({
+    ...(update.transcript ? { transcript: update.transcript } : {}),
+    ...(update.sessionId ? { session_id: update.sessionId } : {}),
+    ...(update.runId ? { run_id: update.runId } : {}),
+    ...(update.seconds !== undefined ? { duration_seconds: update.seconds } : {}),
+    ...(update.ended ? { ended_at: new Date().toISOString(), status: update.error ? "failed" : update.intentional ? "ended" : "interrupted" } : {}),
+    ...(update.error ? { error: update.error } : {}),
+  }).eq("id", attemptId).in("status", ["prepared", "live", "ended", "interrupted", "failed"]);
+  if (error) throw new Error("Couldn't save the practice transcript.");
+}

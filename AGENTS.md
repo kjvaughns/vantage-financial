@@ -37,3 +37,4 @@
 
 - Stream Drive videos too large for media-cache through /api/public/media/drive/$id (limited to Drive ids referenced by Academy, training and Call Coach content), because Drive sends CORP same-site and browsers refuse direct playback.
 - Keep Academy personal notes and playback state owner-private; daily quiz definitions restrict answer keys to editors/server grading, and immutable attempts are written only by authenticated server grading. Enforce daily quiz gates in homework submission, not just the UI; release and existing approvals retain their current rules.
+- Live roleplay uses a persistent same-origin WebSocket relay with single-use server-private tickets, caller-verified training access, client heartbeats and final usage drain. Prospect details remain server-private; mixed browser recordings attach to Call Coach, and a locked database action submits only an owner-selected Intermediate attempt without duplicate homework or automatic release.

@@ -17,6 +17,7 @@ import { NewContentBadge } from "@/components/vantage/new-content-badge";
 import { PillarBars, ScoreRing, StatusBadge, SubmitCallForm, useReviewPolling } from "@/components/vantage/coach";
 import { listMyReviews } from "@/lib/coach.functions";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
+import { VoicePractice } from "@/components/vantage/academy/voice-practice";
 
 /** Call Coach lives inside the Training Hub as its own tab. */
 function CoachTab() {
@@ -236,14 +237,16 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
       {!day.is_release && <DayKnowledgeCheck dayId={day.id} />}
       <h3 className="border-t border-border pt-5 font-semibold">03 / Practice</h3>
       {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the knowledge check to continue."}</p>}
+      {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved" && (state !== "submitted" || day.is_release)} />}
       {practiceReady && day.prompt && (
-        <div>
+        <details>
+          <summary className="cursor-pointer text-sm text-muted-foreground">Practice with ChatGPT instead</summary>
           <div className="mb-1 flex items-center justify-between">
             <span className="p-label">Roleplay prompt</span>
             <Button size="sm" variant="primary" onClick={copy}><Copy size={14} aria-hidden /> Copy prompt</Button>
           </div>
           <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-[12.5px]">{day.prompt}</pre>
-        </div>
+        </details>
       )}
       {day.checklist?.length > 0 && (
         <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>

@@ -260,6 +260,20 @@
       "when": 1795876515741,
       "tag": "0036_academy_phase_one_learning",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795877130151,
+      "tag": "0037_academy_voice_practice",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795877400651,
+      "tag": "0038_voice_attempt_finish_intent",
+      "breakpoints": true
     }
   ]
 }
