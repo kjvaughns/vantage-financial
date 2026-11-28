@@ -2,6 +2,15 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/vantage/brand";
 
 export const Route = createFileRoute("/application-complete/")({
+  head: () => ({ meta: [
+    { title: "Application Received — Vantage Financial" },
+    { name: "description", content: "Your Vantage Financial application has been received. Check your inbox for your confirmation and next steps." },
+    { property: "og:title", content: "Application Received — Vantage Financial" },
+    { property: "og:description", content: "Your application is received. Check your email for your Vantage Financial next steps." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: CompletePage,
 });
 

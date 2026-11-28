@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      academy_learning_state: {
+        Row: {
+          completed_at: string | null
+          id: string
+          notes: Json
+          position_ms: number
+          profile_id: string
+          target_id: string
+          target_type: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          id?: string
+          notes?: Json
+          position_ms?: number
+          profile_id: string
+          target_id: string
+          target_type: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          id?: string
+          notes?: Json
+          position_ms?: number
+          profile_id?: string
+          target_id?: string
+          target_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       academy_media_cache: {
         Row: {
           content_type: string | null
@@ -2652,6 +2685,38 @@ export type Database = {
         }
         Relationships: []
       }
+      training_day_quizzes: {
+        Row: {
+          day_id: string
+          is_published: boolean
+          questions: Json
+          revision: number
+          updated_at: string
+        }
+        Insert: {
+          day_id: string
+          is_published?: boolean
+          questions?: Json
+          revision?: number
+          updated_at?: string
+        }
+        Update: {
+          day_id?: string
+          is_published?: boolean
+          questions?: Json
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_day_quizzes_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: true
+            referencedRelation: "training_days"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_days: {
         Row: {
           checklist: string[]
@@ -2734,6 +2799,47 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "training_progress_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "training_days"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      training_quiz_attempts: {
+        Row: {
+          created_at: string
+          day_id: string
+          id: string
+          passed: boolean
+          profile_id: string
+          results: Json
+          revision: number
+          score: number
+        }
+        Insert: {
+          created_at?: string
+          day_id: string
+          id?: string
+          passed: boolean
+          profile_id: string
+          results: Json
+          revision: number
+          score: number
+        }
+        Update: {
+          created_at?: string
+          day_id?: string
+          id?: string
+          passed?: boolean
+          profile_id?: string
+          results?: Json
+          revision?: number
+          score?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_quiz_attempts_day_id_fkey"
             columns: ["day_id"]
             isOneToOne: false
             referencedRelation: "training_days"
@@ -3035,6 +3141,10 @@ export type Database = {
       }
       resolve_one_on_one_url: { Args: { _profile_id: string }; Returns: string }
       resolve_scheduling_context: { Args: { _token: string }; Returns: Json }
+      save_training_day_quiz: {
+        Args: { _day_id: string; _published: boolean; _questions: Json }
+        Returns: undefined
+      }
       search_recruiters: {
         Args: { _q: string }
         Returns: {

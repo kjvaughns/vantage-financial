@@ -197,6 +197,8 @@ export const submitHomework = createServerFn({ method: "POST" })
     if (entry.state === "submitted" && !entry.day.is_release) throw new Error("You already submitted this — wait for review.");
     if (data.filePath && !data.filePath.startsWith(`${userId}/`)) throw new Error("Invalid upload.");
     validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
+    const { assertTrainingQuizPassed } = await import("@/lib/training-learning.server");
+    await assertTrainingQuizPassed(supabase, userId, data.dayId, entry.day.is_release);
 
     const { data: sub, error } = await supabase.from("training_submissions").insert({
       profile_id: userId,
@@ -574,10 +576,13 @@ export const getAgentTrainingReview = createServerFn({ method: "GET" })
     }
     const { data: names } = await supabase.rpc("profile_display_names", { _ids: [data.profileId] });
     const track = computeTrack(t.days, t.progress, t.submissions, isUnlocked(a));
+    const { data: quizAttempts, error: quizError } = await supabase.from("training_quiz_attempts").select("id,day_id,score,passed,created_at").eq("profile_id", data.profileId).order("created_at", { ascending: false }).limit(100);
+    if (quizError) throw new Error("Couldn't load this agent's knowledge checks.");
     return {
       name: ((names ?? [])[0] as any)?.name ?? "Agent",
       applicantId: a?.id ?? null,
       clearedAt: a?.cleared_to_call_at ?? null,
+      quizAttempts: quizAttempts ?? [],
       days: track.map((e) => ({
         day: e.day,
         state: e.state,

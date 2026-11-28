@@ -24,9 +24,11 @@ import { DocPreview } from "@/components/vantage/academy/doc-preview";
 
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
 import { NotesPreview } from "@/components/vantage/academy/media-fields";
+import { PersonalLessonNotes } from "@/components/vantage/academy/personal-lesson-notes";
 import { ChevronLeft, CheckCircle2, Circle, Lock, HelpCircle, Trophy } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/portal/academy/courses/$slug")({
+  validateSearch: (search: Record<string, unknown>): { lesson?: string } => typeof search["lesson"] === "string" ? { lesson: search["lesson"] } : {},
   head: () => ({ meta: [
     { title: "Course — Vantage Academy" },
     { name: "description", content: "Complete your Vantage Academy course lessons and track your progress." },
@@ -43,6 +45,7 @@ type Prog = { lesson_id: string; completed_at: string | null; quiz_score: number
 
 function CoursePlayer() {
   const { slug } = Route.useParams();
+  const { lesson: requestedLesson } = Route.useSearch();
   const qc = useQueryClient();
   const getFn = useServerFn(getCourseLearner);
   const q = useQuery({ queryKey: ["academy", "learn", slug], queryFn: () => getFn({ data: { slug } }) });
@@ -74,7 +77,7 @@ function CoursePlayer() {
   const total = ordered.length;
   const pct = total ? Math.round((done / total) * 100) : 0;
   const firstOpen = ordered.find((r) => !r.completed && !r.locked)?.lesson.id ?? ordered[0]?.lesson.id ?? null;
-  const currentId = selected ?? firstOpen;
+  const currentId = selected ?? (ordered.some(r => r.lesson.id === requestedLesson) ? requestedLesson : firstOpen);
   const current = ordered.find((r) => r.lesson.id === currentId);
   const modulesOpen = openModules ?? (data ? (data.modules as any[]).map((m) => m.id) : []);
 
@@ -210,6 +213,7 @@ function CoursePlayer() {
               />
             ) : current ? (
               <LessonView
+                key={current.lesson.id}
                 lesson={current.lesson}
                 transcript={((data as any).transcripts ?? []).find((t: any) => t.owner_id === current.lesson.id) ?? null}
                 completed={current.completed}
@@ -245,12 +249,14 @@ function LessonView({
   });
   const kind = lesson.kind === "lesson" ? (lesson.media_type ?? "video") : lesson.kind;
   const playerRef = useRef<VantageMediaHandle>(null);
+  const [currentMs, setCurrentMs] = useState(0);
   const seek = (ms: number) => playerRef.current?.seek(ms);
 
   return (
     <>
       {(kind === "audio" || kind === "video") && (
-        <Panel>
+        <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="min-w-0">
           <VantageMedia
             ref={playerRef}
             url={lesson.video_url}
@@ -259,8 +265,11 @@ function LessonView({
             segments={transcript?.transcript_segments}
             fallbackText={transcript?.transcript_text}
             speakerNames={transcript?.speaker_names}
+            onTime={setCurrentMs}
           />
-        </Panel>
+          </div>
+          <PersonalLessonNotes key={lesson.id} targetType="lesson" targetId={lesson.id} currentMs={currentMs} onSeek={seek} />
+        </section>
       )}
 
       <Panel title={lesson.title} description={lesson.duration || undefined}>

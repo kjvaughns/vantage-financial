@@ -9,6 +9,7 @@ import { PillarBars, ScoreRing, useReviewPolling } from "@/components/vantage/co
 import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Select, Tabs, TextSkeleton, Textarea, Toggle, notify } from "@/components/portal/ui";
 import { scoreTone } from "@/lib/coach-scoring";
 import { getAgentTrainingReview, listReviewAgents, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, type TrainingDay } from "@/lib/training.functions";
+import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
 
 export const Route = createFileRoute("/_authenticated/portal/admin/training")({
   head: () => ({
@@ -167,6 +168,7 @@ function AgentPanel({ profileId, onDoneAll }: { profileId: string; onDoneAll: ()
         </div>
       </Panel>
       {active && <DayAttempts key={active.day.id} entry={active} onReviewed={afterReview} />}
+      {active && <Panel title="Knowledge check results"><ul className="space-y-2 text-sm">{q.data.quizAttempts.filter(attempt => attempt.day_id === active.day.id).map(attempt => <li key={attempt.id} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(attempt.created_at).toLocaleString()}</span><Badge tone={attempt.passed ? "green" : "amber"}>{attempt.score}% · {attempt.passed ? "Passed" : "Not passed"}</Badge></li>)}</ul>{!q.data.quizAttempts.some(attempt => attempt.day_id === active.day.id) && <p className="text-sm text-muted-foreground">No knowledge check attempts for this day.</p>}</Panel>}
     </div>
   );
 }
@@ -391,6 +393,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
         <Button variant="primary" loading={m.isPending} disabled={!f.title.trim()} onClick={() => m.mutate()}>Save</Button>
         {onDone && <Button variant="ghost" onClick={onDone}>Cancel</Button>}
       </div>
+      {day.id && !f.is_release && <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-primary">Edit knowledge check</summary><TrainingQuizEditor dayId={day.id} /></details>}
     </Panel>
   );
 }

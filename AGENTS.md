@@ -36,3 +36,4 @@
 - Keep leader Cal.com credentials encrypted in server-only interview calendar versions; authorize owner leader or super-admin edits using caller-scoped roles, resolve the nearest recruiting upline, and pin the booking calendar on the applicant so reschedules never move calendars after hierarchy/settings changes.
 
 - Stream Drive videos too large for media-cache through /api/public/media/drive/$id (limited to Drive ids referenced by Academy, training and Call Coach content), because Drive sends CORP same-site and browsers refuse direct playback.
+- Keep Academy personal notes and playback state owner-private; daily quiz definitions restrict answer keys to editors/server grading, and immutable attempts are written only by authenticated server grading. Enforce daily quiz gates in homework submission, not just the UI; release and existing approvals retain their current rules.

@@ -1,5 +1,11 @@
 # Roadmap
 
+- [x] Academy Phase 1: reorganize Training Hub into Getting Started, Sales Training and Resources
+- [x] Add private timestamped lesson notes and saved lesson progress
+- [x] Add daily knowledge checks, 80% passing, unlimited retakes and admin question editing
+- [x] Verify signed-in notes, quiz feedback and homework gating; preserve existing training/release approvals (16 tests pass; first Closer Course video plays; notes save/reload/seek; editor opens; mobile has no overflow; test quiz attempts removed)
+- [ ] Connect daily lesson video links — existing Monday–Thursday days have no saved videos; prerequisite Closer Course videos remain available in Getting Started
+
 - [x] Rename Jordan Thompson to Placid Ajoku and synchronize default name-based referral links on future profile changes
 - [x] Verify saved name/link with database regression checks and signed-in Users list; new applicant and agent-invitation links resolve to Placid
 
