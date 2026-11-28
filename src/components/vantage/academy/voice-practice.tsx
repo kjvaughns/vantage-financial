@@ -92,19 +92,20 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
     return () => clearInterval(timer);
   }, [voice.status]);
   const start = async () => {
+    voice.prepareAudio();
     cancelled.current = false;
     setPreparing(true); setClient(null); setCaptions([]); setUsage(null); setElapsed(0); setSaveError(null); retained.current = null;
     try {
       recording.prepare();
       const prepared = await prepareFn({ data: { dayId, practiceOnly, ...setup } });
-      if (cancelled.current || !mounted.current) { recording.cancelPreparation(); return; }
+      if (cancelled.current || !mounted.current) { recording.cancelPreparation(); voice.cancelAudio(); return; }
       session.current = prepared;
       setClient(prepared.client);
       voice.start(prepared.ticket);
-    } catch (e) { recording.cancelPreparation(); notify.error("Couldn't start practice", e instanceof Error ? e.message : "Try again."); }
+    } catch (e) { recording.cancelPreparation(); voice.cancelAudio(); notify.error("Couldn't start practice", e instanceof Error ? e.message : "Try again."); }
     finally { if (mounted.current) setPreparing(false); }
   };
-  const end = () => { cancelled.current = true; recording.stop(); recording.cancelPreparation(); voice.stop(); };
+  const end = () => { cancelled.current = true; recording.stop(); recording.cancelPreparation(); voice.cancelAudio(); voice.stop(); };
   const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
 
   return <section className="space-y-5" aria-label="AI voice practice">

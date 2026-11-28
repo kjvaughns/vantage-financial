@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Conversation } from "@elevenlabs/client";
+import { createConnectionChime } from "@/lib/connection-chime";
 
 export type LiveEvent = { type: string; error?: { message?: string }; usage?: { seconds?: number }; finalized?: boolean; [key: string]: unknown };
 type VoiceState = { status: "idle" | "connecting" | "connected" | "stopping" | "closed"; error: string | null; hasConnected: boolean; finalized: boolean | null; muted: boolean; playbackBlocked: boolean };
@@ -28,6 +29,12 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
   const started = useRef(0);
   const stopping = useRef(false);
   const busy = useRef(false);
+  const chime = useRef<ReturnType<typeof createConnectionChime> | null>(null);
+  const prepareAudio = useCallback(() => {
+    try { chime.current ??= createConnectionChime(new AudioContext()); chime.current.prepare(); }
+    catch { /* Connection sound is optional when Web Audio is unavailable. */ }
+  }, []);
+  const cancelAudio = useCallback(() => { chime.current?.close(); chime.current = null; }, []);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [call, setCall] = useState(initial);
   const emit = useCallback((event: LiveEvent) => { void Promise.resolve(latest.current.onEvent?.(event)).catch(() => console.error("Practice event handler failed")); }, []);
@@ -36,8 +43,9 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
     if (deadline.current) clearTimeout(deadline.current);
     emit({ type: "app.closed", finalized: saved });
     cleanup.current?.(); cleanup.current = null; session.current = null; busy.current = false;
+    cancelAudio();
     if (mounted.current) setCall(previous => ({ ...previous, status: "closed", muted: false, finalized: saved }));
-  }, [emit]);
+  }, [emit, cancelAudio]);
   const stop = useCallback(() => {
     if (!busy.current || stopping.current) return;
     stopping.current = true;
@@ -49,10 +57,11 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
     current.sendContextualUpdate("__vantage_roleplay_end__");
     deadline.current = setTimeout(() => { void current.endSession(); release(false); }, 15000);
   }, [emit, release]);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (heartbeat.current) clearInterval(heartbeat.current); if (deadline.current) clearTimeout(deadline.current); void session.current?.endSession(); cleanup.current?.(); }; }, []);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (heartbeat.current) clearInterval(heartbeat.current); if (deadline.current) clearTimeout(deadline.current); void session.current?.endSession(); cleanup.current?.(); cancelAudio(); }; }, [cancelAudio]);
   const start = useCallback((ticket?: string) => {
     if (busy.current || !mounted.current) return;
     busy.current = true; stopping.current = false; setCall({ ...initial, status: "connecting" });
+    prepareAudio();
     void (async () => {
       try {
         const { Conversation: ElevenConversation } = await import("@elevenlabs/client");
@@ -67,7 +76,9 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
             latest.current.onStreams?.(streams.microphone, streams.playback);
           },
           onConnect: () => {
+            if (!mounted.current || stopping.current) return;
             started.current = Date.now();
+            chime.current?.connected();
             if (mounted.current) setCall(previous => ({ ...previous, status: "connected", hasConnected: true }));
             emit({ type: "app.connected" });
           },
@@ -89,8 +100,8 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
         void session.current?.endSession(); release(false);
       }
     })();
-  }, [emit, release, stop]);
+  }, [emit, release, stop, prepareAudio]);
   const setMuted = useCallback((muted: boolean) => { session.current?.setMicMuted(muted); if (session.current) setCall(previous => ({ ...previous, muted })); }, []);
   const resumePlayback = useCallback(() => {}, []);
-  return { ...call, audioRef, start, stop, setMuted, resumePlayback };
+  return { ...call, audioRef, start, stop, setMuted, resumePlayback, prepareAudio, cancelAudio };
 }

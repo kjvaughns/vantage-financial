@@ -30,14 +30,39 @@ function workerSocket(socket: WorkerSocket): LiveSocket {
     onClose: handler => socket.addEventListener("close", handler), onError: handler => socket.addEventListener("error", handler),
   };
 }
+
+/** Subscribe before awaiting an upgrade/open: ready frames can arrive in that same turn. */
+export function bufferLiveSocket(socket: LiveSocket): LiveSocket {
+  const pending: unknown[] = [];
+  let message: ((data: unknown) => void) | undefined;
+  let closed = false;
+  let failed = false;
+  let onClose: (() => void) | undefined;
+  let onError: (() => void) | undefined;
+  socket.onMessage(data => {
+    if (message) message(data);
+    else if (pending.length < 64) pending.push(data);
+    else { failed = true; socket.close(1011, "Voice startup buffer exceeded"); }
+  });
+  socket.onClose(() => { closed = true; onClose?.(); });
+  socket.onError(() => { failed = true; onError?.(); });
+  return {
+    get readyState() { return socket.readyState; },
+    send: data => socket.send(data), close: (code, reason) => socket.close(code, reason),
+    onMessage: handler => { message = handler; for (const data of pending.splice(0)) handler(data); },
+    onClose: handler => { onClose = handler; if (closed) queueMicrotask(handler); },
+    onError: handler => { onError = handler; if (failed) queueMicrotask(handler); },
+  };
+}
 export function handleLiveRequest(request: Request): Response {
   const waitUntil = (request as Request & Partial<LiveExecutionContext>).waitUntil;
   if (!waitUntil) return new Response("Live runtime unavailable", { status: 503 });
   const rejected = validateLiveUpgrade(request);
   if (rejected) return rejected;
   const pair = new WebSocketPair();
+  const browser = bufferLiveSocket(workerSocket(pair[1]));
   pair[1].accept();
-  bindLiveConnection(workerSocket(pair[1]), getLiveConfig(), { waitUntil });
+  bindLiveConnection(browser, getLiveConfig(), { waitUntil });
   const response: ResponseInit & { webSocket: WebSocket } = { status: 101, webSocket: pair[0] };
   if (request.headers.get("sec-websocket-protocol")?.split(",").map(s => s.trim()).includes("convai")) response.headers = { "Sec-WebSocket-Protocol": "convai" };
   return new Response(null, response);
@@ -48,17 +73,19 @@ async function connectProvider(url: string): Promise<LiveSocket> {
     const response = await fetch(url.replace(/^wss:/, "https:"), { headers: { Upgrade: "websocket" } });
     const socket = (response as Response & { webSocket?: WorkerSocket }).webSocket;
     if (!socket || response.status !== 101) throw new Error("ElevenLabs voice connection was rejected.");
+    const buffered = bufferLiveSocket(workerSocket(socket));
     socket.accept();
-    return workerSocket(socket);
+    return buffered;
   }
   // Development only; published Workers use the native upgrade above.
   const { WebSocket: NodeSocket } = await import("ws");
   const socket = new NodeSocket(url);
-  await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", () => reject(new Error("ElevenLabs voice connection failed."))); });
-  return {
+  const buffered = bufferLiveSocket({
     get readyState() { return socket.readyState; }, send: data => socket.send(data), close: (code, reason) => socket.close(code, reason),
     onMessage: handler => socket.on("message", data => handler(data.toString())), onClose: handler => socket.on("close", handler), onError: handler => socket.on("error", handler),
-  };
+  });
+  await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", () => reject(new Error("ElevenLabs voice connection failed."))); socket.once("close", () => reject(new Error("ElevenLabs closed before voice startup."))); });
+  return buffered;
 }
 
 export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, execution: LiveExecutionContext): void {
@@ -77,6 +104,7 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
   let saveQueue = Promise.resolve();
   const runId = crypto.randomUUID();
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
+  let startupPhase = "waiting for browser";
   // The SDK cannot send its heartbeat until conversation metadata completes startup.
   const heartbeat = setInterval(() => { if (providerReady && Date.now() - lastHeartbeat > 20000) execution.waitUntil(finish("Voice connection was lost.")); }, 5000);
   function emit(event: object) { if (browser.readyState === 1) browser.send(JSON.stringify(event)); }
@@ -108,17 +136,24 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
     catch { failure = "Couldn't save the practice transcript."; }
     if (browser.readyState === 1) browser.close(failure ? 1011 : 1000, failure ?? "Practice saved");
   }
-  startupTimer = setTimeout(() => { execution.waitUntil(finish("Voice startup timed out.")); }, 45000);
+  startupTimer = setTimeout(() => { console.error("Voice startup timed out", { phase: startupPhase, elapsedMs: Date.now() - started }); execution.waitUntil(finish("Voice startup timed out.")); }, 45000);
   async function start(event: { dynamic_variables?: { vantage_ticket?: unknown } }) {
+    startupPhase = "validating practice ticket";
     const attempt = await claimRoleplayTicket(event.dynamic_variables?.vantage_ticket);
     attemptId = attempt.id;
     if (closing) { await persist(true); return; }
+    startupPhase = "preparing prospect";
     const agentId = await ensureProspectAgent();
+    if (closing) return;
+    startupPhase = "requesting voice connection";
     const result = await (await elevenRequest(`/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`)).json() as { signed_url?: string };
     if (!result.signed_url) throw new Error("ElevenLabs didn't return a voice connection.");
+    if (closing) return;
+    startupPhase = "opening voice connection";
     const connected = await connectProvider(result.signed_url);
     if (closing) { connected.close(); return; }
     provider = connected;
+    startupPhase = "waiting for voice metadata";
     const startupEvents: object[] = [];
     provider.onMessage(data => {
       try {

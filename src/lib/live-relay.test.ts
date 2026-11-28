@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ sockets: [] as Array<{ sent: string[]; callbacks: Record<string, (data?: string) => void> }>, claim: vi.fn(), store: vi.fn() }));
+const mocks = vi.hoisted(() => ({ earlyMetadata: false, sockets: [] as Array<{ sent: string[]; callbacks: Record<string, (data?: string) => void> }>, claim: vi.fn(), store: vi.fn() }));
 vi.mock("./roleplay-access.server", () => ({ claimRoleplayTicket: mocks.claim, storeRoleplaySession: mocks.store }));
 vi.mock("./elevenlabs-roleplay.server", () => ({
   ensureProspectAgent: async () => "agent", elevenRequest: async () => new Response(JSON.stringify({ signed_url: "wss://example.test" })),
@@ -8,14 +8,18 @@ vi.mock("./elevenlabs-roleplay.server", () => ({
 vi.mock("ws", () => ({ WebSocket: class {
   readyState = 1; sent: string[] = []; callbacks: Record<string, (data?: string) => void> = {};
   constructor() { mocks.sockets.push(this); }
-  once(event: string, callback: () => void) { if (event === "open") queueMicrotask(callback); }
+  once(event: string, callback: () => void) { if (event === "open") queueMicrotask(() => {
+    callback();
+    if (mocks.earlyMetadata) this.callbacks["message"]?.(JSON.stringify({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: { conversation_id: "early-session" } }));
+  }); }
   on(event: string, callback: (data?: string) => void) { this.callbacks[event] = callback; }
   send(data: string) { this.sent.push(data); }
   close() { this.readyState = 3; }
 } }));
 import { bindLiveConnection, type LiveSocket } from "./live-relay.server";
 
-async function connect() {
+async function connect(earlyMetadata = false) {
+  mocks.earlyMetadata = earlyMetadata;
   vi.useFakeTimers(); mocks.sockets.length = 0;
   mocks.claim.mockResolvedValue({ id: "attempt", scenario: {}, learningGuidance: "" }); mocks.store.mockResolvedValue(undefined);
   let receive: (data: unknown) => void = () => {};
@@ -31,6 +35,15 @@ async function connect() {
 }
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 describe("Voice startup lifecycle", () => {
+  it("does not lose metadata arriving in the same turn as the provider opens", async () => {
+    const c = await connect(true);
+    expect(c.send).toHaveBeenCalledWith(JSON.stringify({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: { conversation_id: "early-session" } }));
+    for (let i = 0; i < 10; i++) {
+      c.receive(JSON.stringify({ type: "user_activity" }));
+      await vi.advanceTimersByTimeAsync(5000);
+    }
+    expect(c.close).not.toHaveBeenCalled();
+  });
   it("answers early pings without letting them precede metadata in the browser", async () => {
     const c = await connect();
     c.event({ type: "ping", ping_event: { event_id: 42 } });

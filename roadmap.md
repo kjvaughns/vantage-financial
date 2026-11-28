@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Fix intermittent voice startup timeout by retaining early socket metadata across open/upgrade; add one quiet speaker-only ding on confirmed connection for on-demand and daily/release practice. Three signed-in calls connected in 6.5–8.6 seconds, stayed live and saved/read back; cue verified once each, no metadata warnings; access and prior records unchanged
+
 - [x] Correct over-answering with short question-scoped replies and private partial coverage recall; two signed-in spoken calls answer briefly, covered client admits unknown policy type, acknowledgments do not trigger disclosure, saved history reads back; 34 tests pass, one startup timeout retried successfully; grading unchanged
 
 - [x] Analyze all 17 published recorded presentations and opt them into client learning; all saved guidance ready, draft TEST excluded
