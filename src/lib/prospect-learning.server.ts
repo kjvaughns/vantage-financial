@@ -101,5 +101,12 @@ export async function loadProspectLearning(client: Client) {
     }
     if (recordings.length < 100) break;
   }
-  return renderProspectLearning(lessons);
+  return renderProspectLearning(sampleLessons(lessons, 4));
+}
+
+/** A fresh random handful per call, so every roleplay doesn't blend into the same composite client. */
+function sampleLessons<T>(items: T[], count: number) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) { const j = (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) % (i + 1); [copy[i], copy[j]] = [copy[j]!, copy[i]!]; }
+  return copy.slice(0, count);
 }

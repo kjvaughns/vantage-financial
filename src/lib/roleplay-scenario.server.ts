@@ -55,16 +55,24 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     { maritalStatus: "Married", family: "Married with two adult children", beneficiary: { name: `${pick(["Alex", "Taylor", "Jordan"])} ${lastName}`, relationship: "Spouse" } },
     { maritalStatus: "Widowed", family: "Widowed with a daughter who checks in weekly", beneficiary: { name: `Emily ${lastName}`, relationship: "Daughter" } },
     { maritalStatus: "Single", family: "Single with an adult son living nearby", beneficiary: { name: `David ${lastName}`, relationship: "Son" } },
+    { maritalStatus: "Divorced", family: "Divorced; close with a granddaughter in college", beneficiary: { name: `Ashley ${lastName}`, relationship: "Granddaughter" } },
+    { maritalStatus: "Remarried", family: "Remarried; spouse has kids from a first marriage", beneficiary: { name: `Pat ${lastName}`, relationship: "Spouse" } },
+    { maritalStatus: "Widowed", family: "Widowed and lives alone; a niece helps with errands", beneficiary: { name: `Renee ${lastName}`, relationship: "Niece" } },
   ]);
   const medical = pick([
     { health: "Controlled high blood pressure; no hospital stays in the past two years", medication: "One prescribed blood pressure medication" },
     { health: "No major health conditions; routine checkups only", medication: "No prescriptions" },
     { health: "Controlled type 2 diabetes; no insulin or complications", medication: "Metformin" },
+    { health: "Knee replacement three years ago; otherwise healthy", medication: "Occasional pain reliever" },
+    { health: "High cholesterol; quit smoking ten years ago", medication: "A cholesterol pill" },
+    { health: "Mild COPD, uses an inhaler; no oxygen", medication: "Daily inhaler" },
   ]);
   const finances = pick([
     { income: "Retirement income around $2,100 monthly", monthlyBudget: 80 },
     { income: "Part-time work and retirement income around $2,800 monthly", monthlyBudget: 120 },
     { income: "Fixed retirement income around $1,850 monthly", monthlyBudget: 60 },
+    { income: "VA disability plus Social Security around $3,200 monthly", monthlyBudget: 140 },
+    { income: "Social Security only, about $1,500 monthly; money is tight", monthlyBudget: 45 },
   ]);
   return {
     firstName,
@@ -79,14 +87,15 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     ...finances,
     leadRecall: pick(["Remembers requesting veteran benefit information online", "Vaguely remembers a benefit information form", "Does not remember submitting information; is willing to listen"]),
     priorCalls: pick(["Has received several similar calls", "Has received one similar call", "Does not recall a similar call"]),
-    personality: pick(["Warm but cautious; patient with clear explanations", "Quiet and practical; answers briefly", "Talkative when comfortable; mildly impatient with jargon"]),
+    personality: pick(["Warm but cautious; patient with clear explanations", "Quiet and practical; answers briefly", "Talkative when comfortable; mildly impatient with jargon", "Gruff at first, loosens up once respected", "Distracted; TV on in the background, asks you to repeat things", "Friendly joker who drifts into small talk", "Polite but guarded; wants to know who you are before sharing"]),
+    currentSituation: pick(["Just got home from errands", "In the middle of watching a game", "Was expecting a call from the doctor's office", "Sitting on the porch; relaxed", "Cooking dinner; a little rushed", "Had a long day and is tired"]),
     speakingStyle: pick(age >= 75 ? SPEAKING_STYLES.filter(x => x.id !== "quick") : SPEAKING_STYLES),
     skepticism: pick(["Mild", "Moderate", "Initially cautious because of a past unwanted call"]),
     fictionalSsn: `${pick(Array.from({ length: prospectRules.ssnPrefix.max - prospectRules.ssnPrefix.min + 1 }, (_, i) => prospectRules.ssnPrefix.min + i))}-${String(pick(Array.from({ length: 100 }, (_, i) => i))).padStart(2, "0")}-${String(pick(Array.from({ length: 10000 }, (_, i) => i))).padStart(4, "0")}`,
     banking: { accountHolder: `${firstName} ${lastName}`, bankName: pick(["Chase", "Wells Fargo", "Bank of America"]), accountType: pick(["Checking", "Savings"]), routingNumber: prospectRules.routingNumber, accountNumber: prospectRules.accountNumber, preferredDraftDay: pick([3, 10, 15, 20]) },
     sensitiveConcerns: { socialSecurity: pick(["Why do they need my Social?", "I don't usually give that out over the phone.", "Cooperate immediately"]), banking: pick(["Is that going to come out every month?", "Can't I just pay with a card?", "Cooperate immediately"]) },
-    motivation: pick(["Not leaving funeral costs to children", "Leaving something for a spouse", "Making sure burial costs are handled"]),
-    objection: pick(["Worries about monthly affordability", "Wants to discuss with family", "Is unsure who is calling", "Had a prior agent who never followed up"]),
+    motivation: pick(["Not leaving funeral costs to children", "Leaving something for a spouse", "Making sure burial costs are handled", "A friend just passed and the family struggled to pay for it", "Wants to leave a little something for the grandkids", "Paid for a sibling's funeral and doesn't want family to go through that", "Not sure yet; mostly curious what the veteran benefit is"]),
+    objection: pick(["Worries about monthly affordability", "Wants to discuss with family", "Is unsure who is calling", "Had a prior agent who never followed up", "Thinks the VA already covers burial", "Is busy and wants a call back later", "Got burned by a policy that raised its price", "Thinks they are too old or unhealthy to qualify"]),
     difficulty: setup.difficulty,
     leadType: setup.leadType,
   };
