@@ -302,6 +302,13 @@
       "when": 1795887816694,
       "tag": "0042_release_call_thursday",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795892823712,
+      "tag": "0043_training_reference_links_read",
+      "breakpoints": true
     }
   ]
 }

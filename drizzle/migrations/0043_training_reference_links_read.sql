@@ -1,0 +1,1 @@
+ALTER POLICY "staff reads settings" ON public.system_settings TO authenticated USING (public.is_staff(auth.uid()) OR key = 'training_reference_links');

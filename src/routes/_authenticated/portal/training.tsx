@@ -18,6 +18,7 @@ import { listMyReviews } from "@/lib/coach.functions";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { VoicePractice } from "@/components/vantage/academy/voice-practice";
 import { getLearningProfile } from "@/lib/learning-profile.functions";
+import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
 
 /** Call review tools live inside the AI Sales Coach tab. */
 function CoachTab() {
@@ -168,6 +169,7 @@ function TrainingPage() {
         ) : tab === "start" ? (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
+            <TrainingReferenceLinks canEdit={(meQ.data?.roles ?? []).some((role: string) => ["admin", "super_admin"].includes(role))} />
             {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="divide-y divide-border">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
             <div className="border-t border-border pt-4"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose your best recorded roleplay for homework</li></ul><Link to="/portal/onboarding" className={btnClass("secondary", "sm")}>Open onboarding checklist</Link></div>
           </section>
