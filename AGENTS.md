@@ -43,3 +43,4 @@
 - On-demand voice attempts use a stored practice_only flag and an internal published-day anchor for legacy schema compatibility; check active-account access at preparation and ticket claim, bypass daily gates only for practice, and reject homework linking in the database so practice cannot change release progress.
 - Personal learning profiles aggregate existing owner-scoped enrollments, lesson completion, homework, quizzes and call reviews rather than duplicating progress; paginate attempt histories and reuse VantageMedia/Call Coach polling for recording review.
 - Return only fictional lead-sheet fields at roleplay startup; keep scenario answers server-only.
+- Give each roleplay prospect a server-chosen speaking style whose speed/stability go through ElevenLabs tts overrides; English agents must stay on turbo/flash v2 models, so variety comes from settings, not model changes.

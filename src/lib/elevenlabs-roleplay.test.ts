@@ -33,3 +33,16 @@ describe("ElevenLabs prospect roleplay", () => {
     expect(prospectModelConfig().max_tokens).toBe(80);
   });
 });
+describe("prospect voice cadence", () => {
+  it("keeps every speaking style in a natural, live-safe range", async () => {
+    const { SPEAKING_STYLES } = await import("./roleplay-scenario.server");
+    for (const s of SPEAKING_STYLES) { expect(s.speed).toBeGreaterThanOrEqual(0.88); expect(s.speed).toBeLessThanOrEqual(1.1); expect(s.stability).toBeGreaterThanOrEqual(0.3); expect(s.stability).toBeLessThanOrEqual(0.55); }
+  });
+  it("sends the persona's pace and tone with the voice", async () => {
+    const { createProspectScenario } = await import("./roleplay-scenario.server");
+    const sc = createProspectScenario({ leadType: "veteran", difficulty: "intermediate" } as never);
+    const tts = prospectInitiation(sc).conversation_config_override.tts;
+    expect(tts.speed).toBe(sc.speakingStyle.speed);
+    expect(tts.stability).toBe(sc.speakingStyle.stability);
+  });
+});
