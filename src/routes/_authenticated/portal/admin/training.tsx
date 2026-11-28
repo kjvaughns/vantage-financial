@@ -281,7 +281,6 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
               <p className="text-[13px] text-muted-foreground">No AI score for this submission.</p>
             ) : cr.status === "failed" ? (
               <p className="text-[13px] text-muted-foreground">AI analysis couldn't finish. Review the recording directly or open the scorecard to retry.</p>
-              
             ) : cr.status !== "done" ? (
               <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Analyzing the call…</p>
             ) : (
