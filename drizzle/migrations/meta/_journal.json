@@ -274,6 +274,13 @@
       "when": 1795877400651,
       "tag": "0038_voice_attempt_finish_intent",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795878686448,
+      "tag": "0039_academy_recording_prospect_learning",
+      "breakpoints": true
     }
   ]
 }

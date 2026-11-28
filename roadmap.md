@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add default-on Sales Coach learning toggle for new Academy recorded presentations; existing recordings remain off until selected
+- [x] Derive de-identified prospect behavior from opted-in transcripts and inject into ElevenLabs roleplay without changing grading
+- [x] Verify real upload/transcription/learning, saved on/off toggle, learning-backed ElevenLabs session and private guidance snapshot, opt-out exclusion and mobile layout; 29 tests pass; temporary recording and practice calls removed
+
 - [x] Switch live prospect roleplay to linked ElevenLabs while retaining private scenarios, mixed recordings and existing grading
 - [x] Verify ElevenLabs session, two-way spoken exchange, stored transcript, recording playback after reload and mobile layout; 30 regression tests pass; temporary test calls removed
 

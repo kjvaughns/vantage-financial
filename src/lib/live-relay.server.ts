@@ -138,7 +138,7 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
     });
     provider.onClose(() => execution.waitUntil(finish()));
     provider.onError(() => execution.waitUntil(finish("ElevenLabs voice connection failed.")));
-    provider.send(JSON.stringify(prospectInitiation(attempt.scenario)));
+    provider.send(JSON.stringify(prospectInitiation(attempt.scenario, attempt.learningGuidance)));
   }
   browser.onMessage(raw => {
     try {

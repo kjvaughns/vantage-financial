@@ -31,6 +31,10 @@ export const Route = createFileRoute("/_authenticated/portal/academy/admin")({
     meta: [
       { title: "Academy management — Vantage Portal" },
       { name: "description", content: "Manage recorded presentations, the resource library and agent courses." },
+      { property: "og:title", content: "Academy management — Vantage Portal" },
+      { property: "og:description", content: "Manage Academy recordings, courses and Sales Coach client behavior learning." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
     ],
   }),

@@ -24,12 +24,14 @@ export async function assertRoleplayAccess(client: SupabaseClient<Database>, pro
 export async function prepareRoleplay(client: SupabaseClient<Database>, profileId: string, raw: unknown) {
   const data = roleplaySetupSchema.parse(raw);
   await assertRoleplayAccess(client, profileId, data.dayId);
+  const { loadProspectLearning } = await import("./prospect-learning.server");
+  const learningGuidance = await loadProspectLearning(client);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const scenario = createProspectScenario(data);
   const ticket = crypto.randomUUID() + crypto.randomUUID();
   const { data: attempt, error } = await supabaseAdmin.from("training_roleplay_attempts").insert({ profile_id: profileId, day_id: data.dayId, lead_type: data.leadType, difficulty: data.difficulty, coverage: scenario.coverage }).select("id").single();
   if (error) throw new Error("Couldn't prepare voice practice.");
-  const { error: ticketError } = await supabaseAdmin.from("training_voice_tickets").insert({ attempt_id: attempt.id, token_hash: await hashVoiceTicket(ticket), persona: scenario });
+  const { error: ticketError } = await supabaseAdmin.from("training_voice_tickets").insert({ attempt_id: attempt.id, token_hash: await hashVoiceTicket(ticket), persona: { ...scenario, learningGuidance } });
   if (ticketError) throw new Error("Couldn't prepare a secure voice connection.");
   return { attemptId: attempt.id, ticket, profileId };
 }
@@ -46,7 +48,8 @@ export async function claimRoleplayTicket(ticket: unknown) {
   await assertRoleplayAccess(supabaseAdmin, attempt.profile_id, attempt.day_id);
   const { error: liveError } = await supabaseAdmin.from("training_roleplay_attempts").update({ status: "live" }).eq("id", attempt.id).eq("status", "prepared");
   if (liveError) throw new Error("Couldn't start practice.");
-  return { ...attempt, scenario: stored.persona as ProspectScenario };
+  const persona = stored.persona as ProspectScenario & { learningGuidance?: unknown };
+  return { ...attempt, scenario: persona, learningGuidance: typeof persona.learningGuidance === "string" ? persona.learningGuidance : "" };
 }
 
 export async function storeRoleplaySession(attemptId: string, update: { transcript?: RoleplayTranscript[]; sessionId?: string; runId?: string; seconds?: number; ended?: boolean; intentional?: boolean; error?: string }) {

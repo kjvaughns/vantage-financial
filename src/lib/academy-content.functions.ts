@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { assertCanManage } from "@/lib/academy/guard";
+import { recordingLearningPreference } from "./prospect-learning";
 
 /* ============================================================ */
 /* Presenters                                                    */
@@ -107,6 +108,7 @@ const recordingSchema = z.object({
   recorded_on: z.string().trim().max(40).optional().or(z.literal("")),
   featured: z.boolean().optional(),
   is_new: z.boolean().optional(),
+  use_for_sales_coach: recordingLearningPreference,
   status: z.enum(["draft", "published"]),
 });
 
@@ -157,6 +159,7 @@ export const adminUpsertRecording = createServerFn({ method: "POST" })
       recorded_on: data.recorded_on || null,
       featured: data.featured ?? false,
       is_new: data.is_new ?? false,
+      use_for_sales_coach: data.use_for_sales_coach,
       status: data.status,
     };
     if (data.id) {
@@ -164,12 +167,16 @@ export const adminUpsertRecording = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       const { autoQueueTranscription } = await import("@/lib/academy/auto-transcribe.server");
       await autoQueueTranscription(s, "recording", data.id, data.video_url);
+      const { refreshRecordingLearning } = await import("./prospect-learning.server");
+      await refreshRecordingLearning(supabase, data.id);
       return { id: data.id };
     }
     const { data: created, error } = await s.from("recordings").insert(patch).select("id").single();
     if (error) throw new Error(error.message);
     const { autoQueueTranscription } = await import("@/lib/academy/auto-transcribe.server");
     await autoQueueTranscription(s, "recording", created.id, data.video_url);
+    const { refreshRecordingLearning } = await import("./prospect-learning.server");
+    await refreshRecordingLearning(supabase, created.id);
     return { id: created.id as string };
   });
 
@@ -201,7 +208,7 @@ export const adminDuplicateRecording = createServerFn({ method: "POST" })
     const { id, slug, created_at, updated_at, ...rest } = row;
     const { data: created, error } = await s
       .from("recordings")
-      .insert({ ...rest, title: `${row.title} (copy)`, slug: null, status: "draft" })
+      .insert({ ...rest, title: `${row.title} (copy)`, slug: null, status: "draft", sales_coach_guidance: null, sales_coach_source_hash: null, sales_coach_learning_status: "not_started", sales_coach_learning_error: null })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
@@ -219,6 +226,19 @@ export const adminDeleteRecording = createServerFn({ method: "POST" })
     const { error } = await s.from("recordings").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const adminRefreshRecordingLearning = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    await assertCanManage(context.supabase, context.userId);
+    const { refreshRecordingLearning } = await import("./prospect-learning.server");
+    await refreshRecordingLearning(context.supabase, data.id, true);
+    const result = await context.supabase.from("recordings").select("sales_coach_learning_status,sales_coach_learning_error").eq("id", data.id).maybeSingle();
+    if (result.error || !result.data) throw new Error("Couldn't check recording learning.");
+    if (result.data.sales_coach_learning_status === "failed") throw new Error(result.data.sales_coach_learning_error ?? "Couldn't prepare learning.");
+    return result.data;
   });
 
 /* ============================================================ */

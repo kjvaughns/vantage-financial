@@ -115,7 +115,13 @@ export const syncTranscription = createServerFn({ method: "POST" })
       .eq("owner_id", data.owner_id)
       .maybeSingle();
     if (!row?.provider_job_id) return { transcript: row ?? null };
-    if (row.status === "completed" || row.status === "failed") return { transcript: row };
+    if (row.status === "completed" || row.status === "failed") {
+      if (data.owner_type === "recording" && row.status === "completed") {
+        const { refreshRecordingLearning } = await import("./prospect-learning.server");
+        await refreshRecordingLearning(supabase, data.owner_id);
+      }
+      return { transcript: row };
+    }
 
     const { fetchTranscription } = await import("@/lib/academy/transcribe.server");
     const res = await fetchTranscription(row.provider_job_id);
@@ -137,6 +143,10 @@ export const syncTranscription = createServerFn({ method: "POST" })
       .maybeSingle();
 
     // Kick off notes generation once a transcript lands.
+    if (res.status === "completed" && data.owner_type === "recording") {
+      const { refreshRecordingLearning } = await import("./prospect-learning.server");
+      await refreshRecordingLearning(supabase, data.owner_id);
+    }
     if (res.status === "completed" && res.text && (updated?.notes_status ?? "not_started") === "not_started") {
       await buildNotes(s, updated, res.text, res.segments);
       const { data: withNotes } = await s.from("media_transcripts").select("*").eq("id", row.id).maybeSingle();
@@ -252,6 +262,10 @@ export const saveTranscriptEdits = createServerFn({ method: "POST" })
       .eq("owner_type", data.owner_type)
       .eq("owner_id", data.owner_id);
     if (error) throw new Error(error.message);
+    if (data.owner_type === "recording" && data.transcript_text !== undefined) {
+      const { refreshRecordingLearning } = await import("./prospect-learning.server");
+      await refreshRecordingLearning(supabase, data.owner_id);
+    }
     return { ok: true };
   });
 

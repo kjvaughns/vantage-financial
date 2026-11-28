@@ -2430,12 +2430,17 @@ export type Database = {
           presenter_id: string
           presenter_role: string | null
           recorded_on: string | null
+          sales_coach_guidance: Json | null
+          sales_coach_learning_error: string | null
+          sales_coach_learning_status: string
+          sales_coach_source_hash: string | null
           slug: string | null
           status: string
           thumbnail_url: string | null
           title: string
           topic: string | null
           updated_at: string
+          use_for_sales_coach: boolean
           video_url: string | null
         }
         Insert: {
@@ -2453,12 +2458,17 @@ export type Database = {
           presenter_id: string
           presenter_role?: string | null
           recorded_on?: string | null
+          sales_coach_guidance?: Json | null
+          sales_coach_learning_error?: string | null
+          sales_coach_learning_status?: string
+          sales_coach_source_hash?: string | null
           slug?: string | null
           status?: string
           thumbnail_url?: string | null
           title: string
           topic?: string | null
           updated_at?: string
+          use_for_sales_coach?: boolean
           video_url?: string | null
         }
         Update: {
@@ -2476,12 +2486,17 @@ export type Database = {
           presenter_id?: string
           presenter_role?: string | null
           recorded_on?: string | null
+          sales_coach_guidance?: Json | null
+          sales_coach_learning_error?: string | null
+          sales_coach_learning_status?: string
+          sales_coach_source_hash?: string | null
           slug?: string | null
           status?: string
           thumbnail_url?: string | null
           title?: string
           topic?: string | null
           updated_at?: string
+          use_for_sales_coach?: boolean
           video_url?: string | null
         }
         Relationships: [

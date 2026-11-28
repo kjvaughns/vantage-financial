@@ -34,6 +34,7 @@ import {
   adminSetRecordingStatus,
   adminDuplicateRecording,
   adminDeleteRecording,
+  adminRefreshRecordingLearning,
   listPresenters,
   upsertPresenter,
   deletePresenter,
@@ -53,6 +54,7 @@ type Form = {
   recorded_on: string;
   featured: boolean;
   is_new: boolean;
+  use_for_sales_coach: boolean;
   status: "draft" | "published";
 };
 
@@ -69,6 +71,7 @@ const blank: Form = {
   recorded_on: "",
   featured: false,
   is_new: false,
+  use_for_sales_coach: true,
   status: "draft",
 };
 
@@ -78,7 +81,7 @@ export function RecordingsManager({ initialNew = false }: { initialNew?: boolean
   const statusFn = useServerFn(adminSetRecordingStatus);
   const dupFn = useServerFn(adminDuplicateRecording);
   const delFn = useServerFn(adminDeleteRecording);
-  const q = useQuery({ queryKey: ["academy", "admin", "recordings"], queryFn: () => listFn() });
+  const q = useQuery({ queryKey: ["academy", "admin", "recordings"], queryFn: () => listFn(), refetchInterval: query => query.state.data?.recordings.some((r: { use_for_sales_coach?: boolean; sales_coach_learning_status?: string; transcript?: { status?: string } | null }) => r.transcript?.status === "queued" || r.transcript?.status === "processing" || (r.use_for_sales_coach && r.transcript?.status === "completed" && ["processing", "not_started"].includes(r.sales_coach_learning_status ?? ""))) ? 8000 : false });
   const [edit, setEdit] = useState<null | { id?: string }>(initialNew ? {} : null);
   const [presentersOpen, setPresentersOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -161,6 +164,7 @@ export function RecordingsManager({ initialNew = false }: { initialNew?: boolean
                 <TH>Presenter</TH>
                 <TH>Status</TH>
                 <TH>Transcript</TH>
+                <TH>Sales Coach</TH>
                 <TH align="right" />
               </THead>
               <tbody>
@@ -183,6 +187,9 @@ export function RecordingsManager({ initialNew = false }: { initialNew?: boolean
                       ) : (
                         <span className="p-muted">—</span>
                       )}
+                    </TD>
+                    <TD align="right">
+                      <Badge tone={!r.use_for_sales_coach ? "neutral" : r.sales_coach_learning_status === "ready" ? "green" : r.sales_coach_learning_status === "failed" ? "red" : "amber"}>{!r.use_for_sales_coach ? "Off" : r.sales_coach_learning_status === "ready" ? (r.status === "published" ? "In use" : "Ready · draft") : r.sales_coach_learning_status === "failed" ? "Needs retry" : "Preparing"}</Badge>
                     </TD>
                     <TD align="right">
                       <div className="flex items-center justify-end gap-1.5">
@@ -254,6 +261,7 @@ function RecordingDrawer({
   onManagePresenters: () => void;
 }) {
   const saveFn = useServerFn(adminUpsertRecording);
+  const refreshLearningFn = useServerFn(adminRefreshRecordingLearning);
   const [f, setF] = useState<Form>(
     recording
       ? {
@@ -269,6 +277,7 @@ function RecordingDrawer({
           recorded_on: recording.recorded_on ?? "",
           featured: !!recording.featured,
           is_new: !!recording.is_new,
+          use_for_sales_coach: !!recording.use_for_sales_coach,
           status: (recording.status ?? "draft") as "draft" | "published",
         }
       : blank,
@@ -402,7 +411,14 @@ function RecordingDrawer({
         <div className="space-y-3 rounded-[10px] p-3" style={{ background: "var(--p-hover)" }}>
           <Toggle checked={f.featured} onChange={(v) => set("featured", v)} label="Feature on the Academy home" />
           <Toggle checked={f.is_new} onChange={(v) => set("is_new", v)} label="Show a NEW badge" />
+          <Toggle checked={f.use_for_sales_coach} onChange={(v) => set("use_for_sales_coach", v)} label="Use to train the Vantage AI Sales Coach" />
         </div>
+
+        {recording?.id && f.use_for_sales_coach && <div className="space-y-2 border-t border-border pt-3">
+          <Badge tone={recording.sales_coach_learning_status === "ready" ? "green" : recording.sales_coach_learning_status === "failed" ? "red" : "amber"}>{recording.sales_coach_learning_status === "ready" ? "Client behavior lessons ready" : recording.sales_coach_learning_status === "failed" ? "Learning needs retry" : "Waiting for transcript & client behavior lessons"}</Badge>
+          {recording.sales_coach_learning_error && <p role="alert" className="text-sm text-destructive">{recording.sales_coach_learning_error}</p>}
+          <Button size="sm" variant="secondary" disabled={busy || !recording.use_for_sales_coach} onClick={async () => { setBusy(true); try { const result = await refreshLearningFn({ data: { id: recording.id } }); notify.success(result.sales_coach_learning_status === "ready" ? "Client behavior lessons updated." : "Waiting for a completed transcript."); onSaved(recording.id); } catch (e) { notify.error(e instanceof Error ? e.message : "Couldn't update learning."); } finally { setBusy(false); } }}>Update Sales Coach learning</Button>
+        </div>}
 
         {recording?.id && (
           <TranscriptPanel ownerType="recording" ownerId={recording.id} sourceUrl={f.video_url} />
