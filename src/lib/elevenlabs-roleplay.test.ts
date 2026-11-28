@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createProspectScenario } from "./roleplay-scenario.server";
-import { prospectAgentConfig, prospectInitiation, prospectVoice } from "./elevenlabs-roleplay.server";
+import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectVoice } from "./elevenlabs-roleplay.server";
 
 describe("ElevenLabs prospect roleplay", () => {
   const generated = createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "intermediate", coverage: "without" });
@@ -25,7 +25,11 @@ describe("ElevenLabs prospect roleplay", () => {
   it("delivers a usual one and maximum two sensitive objections in the live prompt", () => {
     expect(deliveredRules().sensitiveObjections).toEqual({ usual: 1, max: 2 });
   });
-  it("delivers the 1–3 sentence response limit in the live prompt", () => {
-    expect(deliveredRules().replies).toEqual({ minSentences: 1, maxSentences: 3 });
+  it("delivers a brief default reply budget without requiring full sentences", () => {
+    expect(deliveredRules().replies).toEqual({ defaultMaxWords: 12, maxSentences: 2, maxTokens: 80 });
+  });
+  it("caps output for both newly created and refreshed existing agents", () => {
+    expect(prospectAgentConfig().conversation_config.agent.prompt.max_tokens).toBe(80);
+    expect(prospectModelConfig().max_tokens).toBe(80);
   });
 });

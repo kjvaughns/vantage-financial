@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Correct over-answering with short question-scoped replies and private partial coverage recall; two signed-in spoken calls answer briefly, covered client admits unknown policy type, acknowledgments do not trigger disclosure, saved history reads back; 34 tests pass, one startup timeout retried successfully; grading unchanged
+
 - [x] Analyze all 17 published recorded presentations and opt them into client learning; all saved guidance ready, draft TEST excluded
 - [x] Improve short natural client responses and balanced learning from every recording without changing grading; live session confirms 17-source private guidance, natural acknowledgments, spoken ending and saved readback; 35 tests pass and synthetic verification removed
 

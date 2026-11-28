@@ -39,6 +39,11 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     dateOfBirth: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`,
   };
   const coverage = setup.coverage === "random" ? pick(["with", "without"] as const) : setup.coverage;
+  const coverageRecall = pick([
+    { level: "vague", knowsType: false, knowsAmount: false, knowsPremium: false },
+    { level: "partial", knowsType: false, knowsAmount: true, knowsPremium: true },
+    { level: "clear", knowsType: true, knowsAmount: true, knowsPremium: true },
+  ] as const);
   const existingCoverage = coverage === "with"
     ? pick([
       { type: "Whole life", amount: 5000, monthlyPremium: 38, premiumRecall: "Knows approximate premium", reason: "Worries current benefit will not cover funeral costs" },
@@ -68,6 +73,7 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     military: setup.leadType === "veteran" ? pick(["Army veteran", "Navy veteran", "Air Force veteran", "Marine Corps veteran"]) : "No military background",
     ...familyProfile,
     coverage,
+    coverageRecall,
     existingCoverage,
     ...medical,
     ...finances,

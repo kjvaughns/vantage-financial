@@ -55,6 +55,19 @@ describe("Fictional roleplay client", () => {
     expect(withCoverage.existingCoverage.amount).toBeGreaterThan(0);
     expect(withCoverage.existingCoverage.monthlyPremium).toBeGreaterThan(0);
   });
+  it("separates client recall from coverage ground truth and keeps it private", () => {
+    for (let i = 0; i < 40; i++) {
+      const s = createProspectScenario({ ...setup, coverage: "with" });
+      const expected = {
+        vague: { level: "vague", knowsType: false, knowsAmount: false, knowsPremium: false },
+        partial: { level: "partial", knowsType: false, knowsAmount: true, knowsPremium: true },
+        clear: { level: "clear", knowsType: true, knowsAmount: true, knowsPremium: true },
+      };
+      expect(s.coverageRecall).toEqual(expected[s.coverageRecall.level]);
+      expect(s.existingCoverage.amount).toBeGreaterThan(0);
+      expect(publicProspectClient(s)).not.toHaveProperty("coverageRecall");
+    }
+  });
   it("uses only invalid fictional Social Security prefixes from 900 through 999", () => {
     for (let i = 0; i < 100; i++) expect(createProspectScenario(setup).fictionalSsn).toMatch(/^9\d{2}-\d{2}-\d{4}$/);
   });
