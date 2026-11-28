@@ -4,7 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
  * Same-origin byte-range proxy for large Google Drive videos used in Academy
  * content. Drive serves big files with Cross-Origin-Resource-Policy: same-site,
  * which stops browsers from playing them directly in the Vantage player.
- * Only Drive files referenced by published lessons or recordings are proxied.
+ * Only Drive files referenced by Academy, training or Call Coach content are proxied.
  */
 export const Route = createFileRoute("/api/public/media/drive/$id")({
   server: {
@@ -14,11 +14,15 @@ export const Route = createFileRoute("/api/public/media/drive/$id")({
         if (!/^[\w-]{10,100}$/.test(id)) return new Response("Not found", { status: 404 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const pattern = `%${id}%`;
-        const [l, r] = await Promise.all([
-          supabaseAdmin.from("course_lessons").select("id").eq("is_published", true).ilike("video_url", pattern).limit(1),
-          supabaseAdmin.from("recordings").select("id").ilike("video_url", pattern).limit(1),
-        ]);
-        if (!l.data?.length && !r.data?.length) return new Response("Not found", { status: 404 });
+        // Every place the Vantage player shows a Drive video.
+        const sources: Array<[string, string]> = [
+          ["course_lessons", "video_url"], ["recordings", "video_url"], ["training_days", "video_url"],
+          ["training_submissions", "link_url"], ["call_reviews", "media_url"],
+          ["coach_reference_calls", "media_url"], ["library_resources", "url"],
+        ];
+        const hits = await Promise.all(sources.map(([t, c]) =>
+          (supabaseAdmin as any).from(t).select("id").ilike(c, pattern).limit(1)));
+        if (!hits.some((h: any) => h.data?.length)) return new Response("Not found", { status: 404 });
 
         const headers: Record<string, string> = {};
         const range = request.headers.get("range");
