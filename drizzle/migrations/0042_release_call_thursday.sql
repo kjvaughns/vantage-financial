@@ -1,0 +1,1 @@
+UPDATE public.training_days SET day_label = 'Thursday' WHERE slug = 'release';

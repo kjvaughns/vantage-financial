@@ -295,6 +295,13 @@
       "when": 1795879443124,
       "tag": "0041_label_on_demand_scorecards",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795887816694,
+      "tag": "0042_release_call_thursday",
+      "breakpoints": true
     }
   ]
 }

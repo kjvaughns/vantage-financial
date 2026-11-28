@@ -238,7 +238,7 @@ function CompletionPanel() {
       <h2 className="p-card-title">Onboarding complete</h2>
       <p className="p-secondary mx-auto mt-2 max-w-[460px]">
         You&apos;re ready for Vantage New Agent Live Training. Your Training tab follows your live
-        training days: Monday–Thursday lessons and daily roleplay homework, then your Friday release
+        training days: Monday–Thursday lessons and daily roleplay homework, then your Thursday release
         call. Each next day opens after the previous day&apos;s homework is approved. Pass your release
         call to be cleared to call.
       </p>
