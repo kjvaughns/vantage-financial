@@ -3,12 +3,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronRight, Copy, Lock, Play, Users } from "lucide-react";
+import { Check, ChevronRight, Lock, Play, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, Field, Input, PageBody, Panel, TextSkeleton, Textarea, btnClass, notify } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, PageBody, Panel, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
 import { STATE_LABEL, STATE_TONE } from "@/components/vantage/training-panel";
-import { getMyTraining, submitHomework, type TrainingDay } from "@/lib/training.functions";
-import { isGoogleDriveRecordingLink } from "@/lib/training-homework";
+import { getMyTraining, type TrainingDay } from "@/lib/training.functions";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
 import { PersonalLessonNotes } from "@/components/vantage/academy/personal-lesson-notes";
 import { DayKnowledgeCheck } from "@/components/vantage/academy/day-knowledge-check";
@@ -91,7 +90,7 @@ function PendingCoachReview({ review, onChange }: { review: { id: string; status
 export const Route = createFileRoute("/_authenticated/portal/training")({
   validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
   head: () => ({
-    meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Complete Vantage's daily roleplay training and submit recording homework for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Daily roleplay training, recording homework and release call progress." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Watch live training lessons, pass each quiz, and submit your best automatically recorded roleplay for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Live lessons, knowledge checks, recorded AI roleplay attempts, and trainer-reviewed homework." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
   component: TrainingPage,
 });
@@ -139,7 +138,7 @@ function TrainingPage() {
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
             {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="divide-y divide-border">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
-            <div className="border-t border-border pt-4"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room and headset ready</li><li>Separate device ready for Voice Memos</li><li>Google Drive sharing ready for homework</li></ul><Link to="/portal/onboarding" className={btnClass("secondary", "sm")}>Open onboarding checklist</Link></div>
+            <div className="border-t border-border pt-4"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose your best recorded roleplay for homework</li></ul><Link to="/portal/onboarding" className={btnClass("secondary", "sm")}>Open onboarding checklist</Link></div>
           </section>
         ) : q.isLoading ? (
           <Panel><TextSkeleton lines={5} /></Panel>
@@ -215,49 +214,28 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
   const player = useRef<VantageMediaHandle>(null);
   const practiceReady = day.is_release || state === "approved" || state === "submitted" || (!!knowledge.data && (!knowledge.data.required || knowledge.data.passed));
   const complete = useMutation({ mutationFn: () => progressFn({ data: { targetType: "day", targetId: day.id, positionMs: Math.floor(currentMs), complete: true } }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["learning-state", "day", day.id] }); }, onError: (e: Error) => notify.error("Couldn't save lesson progress", e.message) });
-  const copy = async () => {
-    await navigator.clipboard.writeText(day.prompt ?? "");
-    notify.success("Prompt copied", "Open ChatGPT, turn on voice mode and paste it.");
-  };
   return (
     <div className="space-y-4 text-[14px]">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Live lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
+      <p className="text-muted-foreground">Join this lesson live during training. It stays here so you can rewatch it whenever you want a refresher.</p>
       {day.video_url ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]"><div className="min-w-0"><VantageMedia ref={player} url={day.video_url} kind="video" title={day.title} onTime={setCurrentMs} /></div><PersonalLessonNotes targetType="day" targetId={day.id} currentMs={currentMs} onSeek={ms => player.current?.seek(ms)} /></div>
       ) : null}
-      {day.objective && <div><div className="p-label mb-1">Objective</div>{day.objective}</div>}
-      {day.instructions && <div><div className="p-label mb-1">How to do it</div><p className="whitespace-pre-line">{day.instructions}</p></div>}
+      {day.objective && <div><div className="p-label mb-1">Training objective</div>{day.objective}</div>}
+      <div><div className="p-label mb-1">How it works</div><p>{day.is_release ? "Complete your release roleplay with the Vantage AI Sales Coach. Every attempt is recorded automatically. Review your attempts and submit the one you want your trainer to evaluate for release." : "Watch the lesson, pass the knowledge check, then practice with the Vantage AI Sales Coach. Every roleplay is recorded automatically. Make as many attempts as you want, then choose your best one and submit it for homework."}</p></div>
       <Button size="sm" disabled={!!learning.data?.completedAt} loading={complete.isPending} onClick={() => complete.mutate()}>{learning.data?.completedAt ? <Check size={14} /> : null}{learning.data?.completedAt ? "Lesson complete" : "Mark lesson complete"}</Button>
       {!day.is_release && <DayKnowledgeCheck dayId={day.id} />}
-      <h3 className="border-t border-border pt-5 font-semibold">03 / Practice</h3>
-      {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the knowledge check to continue."}</p>}
+      <h3 className="border-t border-border pt-5 font-semibold">03 / Recorded roleplay</h3>
+      <p className="text-sm text-muted-foreground">Your roleplay starts recording automatically. You can stop, review, and try again as many times as you like before {day.is_release ? "choosing the attempt to submit for release review" : "submitting homework"}.</p>
+      {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the knowledge check to unlock recorded roleplay."}</p>}
       {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved" && (state !== "submitted" || day.is_release)} />}
-      {practiceReady && day.prompt && (
-        <details>
-          <summary className="cursor-pointer text-sm text-muted-foreground">Practice with ChatGPT instead</summary>
-          <div className="mb-1 flex items-center justify-between">
-            <span className="p-label">Roleplay prompt</span>
-            <Button size="sm" variant="primary" onClick={copy}><Copy size={14} aria-hidden /> Copy prompt</Button>
-          </div>
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-muted/40 p-3 text-[12.5px]">{day.prompt}</pre>
-        </details>
-      )}
       {day.checklist?.length > 0 && (
         <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
       )}
       {latest?.feedback && (
         <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
       )}
-      <h3 className="border-t border-border pt-5 font-semibold">04 / {day.is_release ? "Submit release call" : "Submit homework"}</h3>
-      {state === "approved" ? null : state === "submitted" ? (
-        <div className="space-y-3">
-          <p className="text-muted-foreground">{day.is_release ? "Release call submitted — your trainer will review it. You can upload another attempt anytime." : "Submitted. Your trainer will review it soon."}</p>
-          {latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}
-          {day.is_release && <SubmitForm day={day} />}
-        </div>
-      ) : (
-        practiceReady ? <SubmitForm day={day} /> : <p className="text-sm text-muted-foreground">Homework submission opens after you pass the knowledge check.</p>
-      )}
+      {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your chosen release attempt was submitted. Your trainer will review that recording. You can still practice and submit another release attempt." : "Your chosen attempt was submitted for homework. Your trainer will review that recording; your other attempts remain in your practice history."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
     </div>
   );
 }
@@ -281,38 +259,6 @@ function CoachAnalysis({ reviewId, review }: { reviewId: string; review: { statu
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3 text-[13px]">
       <Badge tone={scoreTone(review.overall ?? 0, 100)}>Coach score {review.overall ?? "—"}/100</Badge>
       <Link to="/portal/coach/$id" params={{ id: reviewId }} className="text-primary underline">View full scorecard</Link>
-    </div>
-  );
-}
-
-function SubmitForm({ day }: { day: TrainingDay }) {
-  const qc = useQueryClient();
-  const submitFn = useServerFn(submitHomework);
-  const [link, setLink] = useState("");
-  const [note, setNote] = useState("");
-  const m = useMutation({
-    mutationFn: () => submitFn({ data: { dayId: day.id, linkUrl: link.trim() || null, note: note.trim() || null } }),
-    onSuccess: () => {
-      notify.success(day.is_release ? "Release call submitted" : "Homework submitted"); setLink(""); setNote("");
-      qc.invalidateQueries({ queryKey: ["my-training"] });
-    },
-    onError: (e: Error) => notify.error("Couldn't submit", e.message),
-  });
-
-  return (
-    <div className="space-y-3 rounded-md border border-border p-3">
-      <div className="p-label">{day.is_release ? "Upload a release call attempt" : "Submit your homework"}</div>
-      <ol className="list-decimal space-y-2 pl-5 text-[13px]">
-        <li>{day.is_release ? "Run the full call from intro to close — you can attempt your release call anytime." : "Copy today's prompt into ChatGPT and start the roleplay in voice mode."}</li>
-        <li>Use Voice Memos on a separate device to record the full roleplay. Make sure both your voice and ChatGPT's voice can be heard clearly.</li>
-        <li>Upload the voice memo recording to Google Drive.</li>
-        <li>In Google Drive, open Share, set General access to “Anyone with the link” and the role to “Viewer,” then copy the link.</li>
-        <li>Paste that recording's shareable link below and submit it for today's review.</li>
-      </ol>
-      <Field label="Google Drive recording link" hint="Share the recording file, not a folder or ChatGPT conversation."><Input type="url" placeholder="https://drive.google.com/file/d/.../view" value={link} onChange={(e) => setLink(e.target.value)} /></Field>
-      {link.trim() && !isGoogleDriveRecordingLink(link) && <p role="alert" className="text-[13px] text-destructive">Enter a Google Drive recording file's shareable link.</p>}
-      <Field label="Note (optional)"><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      <Button variant="primary" loading={m.isPending} disabled={!isGoogleDriveRecordingLink(link)} onClick={() => m.mutate()}>{day.is_release ? "Submit release call" : "Submit for review"}</Button>
     </div>
   );
 }

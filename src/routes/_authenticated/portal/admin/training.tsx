@@ -381,7 +381,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
         </div>
         <Field label="Lesson video link" hint="YouTube, Loom, Vimeo or any link." className="sm:col-span-2"><Input value={f.video_url} onChange={(e) => set("video_url", e.target.value)} /></Field>
         <Field label="Objective" className="sm:col-span-2"><Input value={f.objective} onChange={(e) => set("objective", e.target.value)} /></Field>
-        <Field label="ChatGPT roleplay prompt" hint="Agents get a one-click Copy button." className="sm:col-span-2"><Textarea rows={6} value={f.prompt} onChange={(e) => set("prompt", e.target.value)} /></Field>
+        <Field label="Legacy roleplay prompt" hint="Retained for existing content; the Training Hub now uses the Vantage AI Sales Coach." className="sm:col-span-2"><Textarea rows={6} value={f.prompt} onChange={(e) => set("prompt", e.target.value)} /></Field>
         <Field label="Instructions" className="sm:col-span-2"><Textarea rows={3} value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
         <Field label="Checklist (one per line)" className="sm:col-span-2"><Textarea rows={3} value={f.checklist} onChange={(e) => set("checklist", e.target.value)} /></Field>
         <div className="flex flex-wrap gap-6 sm:col-span-2">
