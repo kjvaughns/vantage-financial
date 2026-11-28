@@ -30,7 +30,7 @@ function TeamPage() {
   return (
     <PortalShell>
       <PageBody>
-        <BackLink to="/portal/training" search={{ tab: "coach" }} className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden /> Call Coach</BackLink>
+        <BackLink to="/portal/training" search={{ tab: "practice" }} className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden /> AI Sales Coach</BackLink>
         <PageHeader title="Team Coaching" description="Every call your downline submits, with averages and the pillar each agent needs most help on." />
         <Panel padded={false}>
           {q.isLoading ? <div className="p-4"><TextSkeleton lines={5} /></div> : !q.data?.agents.length ? (

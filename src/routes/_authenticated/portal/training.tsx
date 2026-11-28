@@ -19,7 +19,7 @@ import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { VoicePractice } from "@/components/vantage/academy/voice-practice";
 import { getLearningProfile } from "@/lib/learning-profile.functions";
 
-/** Call Coach lives inside the Training Hub as its own tab. */
+/** Call review tools live inside the AI Sales Coach tab. */
 function CoachTab() {
   const navigate = useNavigate();
   const fn = useServerFn(listMyReviews);
@@ -106,12 +106,20 @@ function PracticeTab() {
       ) : (
         <EmptyState title="Practice is temporarily unavailable" />
       )}
+      <details className="border-t border-border pt-5">
+        <summary className="cursor-pointer text-sm font-semibold">Call review & uploads</summary>
+        <p className="mb-4 mt-2 text-sm text-muted-foreground">Upload another call, review all scorecards, and track your coaching averages.</p>
+        <CoachTab />
+      </details>
     </div>
   );
 }
 
 export const Route = createFileRoute("/_authenticated/portal/training")({
-  validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start", "practice"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
+  validateSearch: (search: Record<string, unknown>) => {
+    const requested = String(search["tab"]);
+    return { tab: requested === "coach" ? "practice" : ["start", "practice"].includes(requested) ? requested : "days" };
+  },
   head: () => ({
     meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Watch live training lessons, pass each quiz, and submit your best automatically recorded roleplay for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Live lessons, knowledge checks, recorded AI roleplay attempts, and trainer-reviewed homework." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
@@ -154,10 +162,8 @@ function TrainingPage() {
           </div>
           <div className="mt-5 flex items-center gap-3"><progress className="h-2 w-full accent-primary" max={100} value={pct} aria-label="Training progress" /><span className="text-xs tabular-nums text-muted-foreground">{pct}%</span></div>
         </section>
-        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "practice", label: "AI Sales Coach" }, { value: "coach", label: "Call Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
-        {tab === "coach" ? (
-          <div className="space-y-4"><Link to="/portal/training" search={{ tab: "days" }} className={btnClass("ghost", "sm")}>← Sales Training</Link><CoachTab /></div>
-        ) : tab === "practice" ? (
+        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "practice", label: "AI Sales Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
+        {tab === "practice" ? (
           <PracticeTab />
         ) : tab === "start" ? (
           <section className="space-y-4">

@@ -50,7 +50,7 @@ function ReviewPage() {
   return (
     <PortalShell>
       <PageBody>
-        <BackLink to="/portal/training" search={{ tab: "coach" }} className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden /> Call Coach</BackLink>
+        <BackLink to="/portal/training" search={{ tab: "practice" }} className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"><ArrowLeft size={14} aria-hidden /> AI Sales Coach</BackLink>
         {q.isLoading ? <Panel><TextSkeleton lines={6} /></Panel> : q.error || !r ? (
           <Panel><EmptyState title="Couldn't load this call" description={(q.error as Error)?.message} /></Panel>
         ) : (
