@@ -71,7 +71,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
   const recording = usePracticeRecording(blob => { void saveRecording(blob); });
   const handleEvent = (event: LiveEvent) => {
     if (event.type === "app.stopping" || event.type === "app.closed") { recording.stop(); recording.cancelPreparation(); }
-    if ((event.type === "session.usage.updated" || event.type === "session.closed") && typeof event.usage?.seconds === "number") setUsage(Math.max(15, event.usage.seconds));
+    if ((event.type === "session.usage.updated" || event.type === "session.closed") && typeof event.usage?.seconds === "number") setUsage(Math.max(0, event.usage.seconds));
     if ((event.type === "session.input_transcript.delta" || event.type === "session.output_transcript.delta") && typeof event["delta"] === "string") {
       const row: RoleplayTranscript = { speaker: event.type === "session.input_transcript.delta" ? "Agent" : "Prospect", text: event["delta"], start: typeof event["start_ms"] === "number" ? event["start_ms"] : 0, end: typeof event["end_ms"] === "number" ? event["end_ms"] : 0 };
       setCaptions(rows => appendRoleplayTranscript(rows, row));
@@ -113,7 +113,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease }: { dayId: string; 
       <div><span className="text-2xl font-semibold tabular-nums">{formatLearningTime(elapsed * 1000)}</span><p role="status" className="text-xs text-muted-foreground">{preparing ? "Preparing practice…" : saving ? "Saving recording…" : voice.status === "connected" ? "Live roleplay" : voice.status === "connecting" ? "Connecting…" : voice.status === "stopping" ? "Finishing call…" : "Ready to practice"}</p></div>
       <div className="flex flex-wrap items-center gap-2"><IconButton label={voice.muted ? "Unmute microphone" : "Mute microphone"} disabled={voice.status !== "connected"} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</IconButton>{active || preparing ? <Button variant="destructive" disabled={voice.status === "stopping"} onClick={end}><PhoneOff size={15} /> End call</Button> : <Button variant="primary" disabled={saving || !!retained.current} onClick={() => { void start(); }}><Phone size={15} /> Start roleplay</Button>}</div>
     </div>
-    <audio ref={voice.audioRef} controls className="h-9 w-full" aria-label="Prospect audio" />
+    <p className="text-xs text-muted-foreground">Microphone access is used for your voice and practice recording.</p>
     {voice.playbackBlocked && <Button onClick={voice.resumePlayback}><Play size={15} /> Play prospect audio</Button>}
     {(voice.error || recording.error) && <p role="alert" className="text-sm text-destructive">{voice.error || recording.error}</p>}
     {usage !== null && <p className="text-xs text-muted-foreground">Voice usage: {usage.toFixed(0)} seconds{voice.finalized === false ? " · Final usage unconfirmed" : ""}</p>}

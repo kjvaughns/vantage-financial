@@ -1,9 +1,13 @@
 # Roadmap
 
+- [x] Switch live prospect roleplay to linked ElevenLabs while retaining private scenarios, mixed recordings and existing grading
+- [x] Verify ElevenLabs session, two-way spoken exchange, stored transcript, recording playback after reload and mobile layout; 30 regression tests pass; temporary test calls removed
+
 - [x] Academy Phase 2: implement authenticated live AI prospect roleplay with randomized Veteran/Final Expense scenarios and difficulty
 - [x] Implement mixed-voice recording, transcript persistence and practice history linked to existing Gold Standard Call Coach
 - [x] Implement owner-selected Intermediate attempts for homework with existing quiz/onboarding gates and trainer release authority
-- [ ] Verify audible conversation, recording save/readback and actual attempt submission — sandbox browser reached voice session creation but media could not connect; no successful audio exchange or homework submission verified; hosted verification awaits publishing
+- [x] Verify two-way conversation and recording save/readback — ElevenLabs spoken test and reloaded playback verified
+- [ ] Verify actual selected attempt submission after a full graded training call — short synthetic verification call was not submitted as homework
 - [x] Verify 27 rule tests and build; signed-in practice controls render and failed startup remains on practice page with error
 
 - [x] Academy Phase 1: reorganize Training Hub into Getting Started, Sales Training and Resources

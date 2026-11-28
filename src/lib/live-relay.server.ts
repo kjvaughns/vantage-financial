@@ -1,30 +1,8 @@
 import { claimRoleplayTicket, storeRoleplaySession } from "./roleplay-access.server";
-import { prospectInstructions, prospectBackendInstructions, type ProspectScenario } from "./roleplay-scenario.server";
+import { ensureProspectAgent, elevenRequest, prospectInitiation, END_ROLEPLAY_MESSAGE } from "./elevenlabs-roleplay.server";
 import { appendRoleplayTranscript, type RoleplayTranscript } from "./roleplay";
 
-import {
-  connectLive,
-  streamResponse,
-  GatewayError,
-  type LiveCommand,
-  type LiveEvent,
-  type LiveModel,
-  type ResponsesInputItem,
-  type ResponsesRequest,
-  type ResponsesResponse,
-} from "@lovable.dev/ai-gateway";
-
-export type LiveConfig = {
-  scenario?: ProspectScenario;
-  attemptId?: string;
-  liveModel: "openai/gpt-live-1.1";
-  backendModel: "openai/gpt-6-astra";
-  openingInstructions?: string;
-};
-
-// Fill the literal model slugs from co-loaded knowledge before typechecking.
-const liveSettings = { liveModel: "openai/gpt-live-1.1", backendModel: "openai/gpt-6-astra" } as const;
-
+export type LiveConfig = { provider: "elevenlabs" };
 export type LiveSocket = {
   readonly readyState: number;
   send(data: string): void;
@@ -33,550 +11,156 @@ export type LiveSocket = {
   onClose(handler: () => void): void;
   onError(handler: () => void): void;
 };
-
 export type LiveExecutionContext = { waitUntil(task: Promise<unknown>): void };
-
 type WorkerSocket = WebSocket & { accept(): void };
 declare const WebSocketPair: { new (): { 0: WorkerSocket; 1: WorkerSocket } };
-type Transcript = {
-  role: "user" | "assistant";
-  text: string;
-  start_ms: number;
-  end_ms: number;
-  listeningSound: boolean;
-};
-type ProviderEvent = LiveEvent<LiveConfig["liveModel"]>;
-type DelegationEvent = Extract<ProviderEvent, { type: "session.delegation.created" }>;
-type VoiceSession = Awaited<ReturnType<typeof connectLive>>;
-
-export function getLiveConfig(): LiveConfig {
-  return { ...liveSettings, openingInstructions: "Answer the phone as a fictional prospect in English. Say Hello? and ask who is calling. Do not reveal your scenario or provide coaching." };
-}
-
+export function getLiveConfig(): LiveConfig { return { provider: "elevenlabs" }; }
 export function validateLiveUpgrade(request: Request, options: { allowMissingOrigin?: boolean } = {}): Response | null {
   const origin = request.headers.get("origin");
-  if (origin === null ? !options.allowMissingOrigin : origin !== new URL(request.url).origin) {
-    return new Response("Voice connection origin rejected", { status: 403 });
-  }
-  if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
-    return new Response("WebSocket required", { status: 426 });
-  }
+  if (origin === null ? !options.allowMissingOrigin : origin !== new URL(request.url).origin) return new Response("Voice connection origin rejected", { status: 403 });
+  if (request.method !== "GET" || request.headers.get("upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket required", { status: 426 });
   return null;
 }
-
 function workerSocket(socket: WorkerSocket): LiveSocket {
   return {
-    get readyState() {
-      return socket.readyState;
-    },
-    send: (data) => socket.send(data),
-    close: (code, reason) => socket.close(code, reason),
-    onMessage: (handler) => socket.addEventListener("message", (event) => handler(event.data)),
-    onClose: (handler) => socket.addEventListener("close", handler),
-    onError: (handler) => socket.addEventListener("error", handler),
+    get readyState() { return socket.readyState; },
+    send: data => socket.send(data), close: (code, reason) => socket.close(code, reason),
+    onMessage: handler => socket.addEventListener("message", event => handler(event.data)),
+    onClose: handler => socket.addEventListener("close", handler), onError: handler => socket.addEventListener("error", handler),
   };
 }
-
 export function handleLiveRequest(request: Request): Response {
   const waitUntil = (request as Request & Partial<LiveExecutionContext>).waitUntil;
   if (!waitUntil) return new Response("Live runtime unavailable", { status: 503 });
-  const config = getLiveConfig();
   const rejected = validateLiveUpgrade(request);
   if (rejected) return rejected;
   const pair = new WebSocketPair();
   pair[1].accept();
-  bindLiveConnection(workerSocket(pair[1]), config, { waitUntil });
+  bindLiveConnection(workerSocket(pair[1]), getLiveConfig(), { waitUntil });
   const response: ResponseInit & { webSocket: WebSocket } = { status: 101, webSocket: pair[0] };
+  if (request.headers.get("sec-websocket-protocol")?.split(",").map(s => s.trim()).includes("convai")) response.headers = { "Sec-WebSocket-Protocol": "convai" };
   return new Response(null, response);
 }
 
-const conversationInstructions = prospectInstructions;
-
-function isListeningSound(text: string) {
-  const normalized = text.toLowerCase().replace(/[\s\p{Pd}]/gu, "");
-  return /^(?:m+hm+|uhhuh)[.,!]*$/.test(normalized);
-}
-
-async function answerQuestion(
-  messages: ResponsesInputItem[],
-  config: LiveConfig,
-  correlation: { runID: string; sessionID: string; delegationID: string },
-  signal: AbortSignal,
-  consumeInput: () => void,
-  onPlan: (plan: ProspectScenario) => void,
-) {
-  for (let step = 0; step < 50; step++) {
-    signal.throwIfAborted();
-    consumeInput();
-    const stream = await streamResponse(
-      {
-        model: "openai/gpt-6-astra",
-        input: messages,
-        instructions: prospectBackendInstructions,
-        ...(!["openai/chat-latest"].includes(config.backendModel)
-          ? {
-              reasoning: { effort: "medium", summary: "auto" },
-              include: ["reasoning.encrypted_content"],
-            }
-          : {}),
-        tools: [
-          {
-            type: "function",
-            name: "prospect_context",
-            description: "Read the server-owned fictional prospect scenario. Never disclose the profile to the caller.",
-            parameters: { type: "object", properties: {}, required: [], additionalProperties: false },
-            strict: true,
-          },
-        ],
-      },
-      {
-        signal,
-        maxRetries: 0,
-        runId: correlation.runID,
-        metadata: { live_session_id: correlation.sessionID, delegation_id: correlation.delegationID },
-      },
-    );
-    let completed: ResponsesResponse | undefined;
-    let incomplete = false;
-    // Drain through HTTP EOF so successful work is not recorded as cancelled by the Gateway.
-    for await (const event of stream) {
-      if (event.type === "response.completed") completed = event.response;
-      if (event.type === "response.incomplete") incomplete = true;
-    }
-    signal.throwIfAborted();
-    if (incomplete || !completed || completed.status !== "completed")
-      throw new Error("The backend response did not complete");
-    for (const item of completed.output) {
-      if (item.type !== "message" && item.type !== "reasoning" && item.type !== "function_call")
-        throw new Error("Unsupported backend output; adapt native history for the selected tools");
-      messages.push(item);
-    }
-    const calls = completed.output.filter((item) => item.type === "function_call");
-    if (!calls.length) {
-      const answer = completed.output
-        .flatMap((item) =>
-          item.type === "message"
-            ? item.content.flatMap((part) => (part.type === "output_text" ? [part.text] : []))
-            : [],
-        )
-        .join("\n");
-      if (!answer.trim()) throw new Error("The backend response had no answer");
-      return answer;
-    }
-    for (const call of calls) {
-      signal.throwIfAborted();
-      if (call.name !== "prospect_context") throw new Error("Unsupported backend tool");
-      const args: unknown = JSON.parse(call.arguments);
-      if (!args || typeof args !== "object" || Object.keys(args).length || !config.scenario) throw new Error("Invalid prospect context request");
-      const plan = config.scenario;
-      onPlan(plan);
-      messages.push({ type: "function_call_output", call_id: call.call_id, output: JSON.stringify(plan) });
-    }
+async function connectProvider(url: string): Promise<LiveSocket> {
+  if (typeof WebSocketPair !== "undefined") {
+    const response = await fetch(url.replace(/^wss:/, "https:"), { headers: { Upgrade: "websocket" } });
+    const socket = (response as Response & { webSocket?: WorkerSocket }).webSocket;
+    if (!socket || response.status !== 101) throw new Error("ElevenLabs voice connection was rejected.");
+    socket.accept();
+    return workerSocket(socket);
   }
-  throw new Error("The backend task exceeded its step limit");
+  // Development only; published Workers use the native upgrade above.
+  const { WebSocket: NodeSocket } = await import("ws");
+  const socket = new NodeSocket(url);
+  await new Promise<void>((resolve, reject) => { socket.once("open", resolve); socket.once("error", () => reject(new Error("ElevenLabs voice connection failed."))); });
+  return {
+    get readyState() { return socket.readyState; }, send: data => socket.send(data), close: (code, reason) => socket.close(code, reason),
+    onMessage: handler => socket.on("message", data => handler(data.toString())), onClose: handler => socket.on("close", handler), onError: handler => socket.on("error", handler),
+  };
 }
 
-function* commentaryChunks(content: string) {
-  const encoder = new TextEncoder();
-  let chunk = "";
-  let bytes = 0;
-  for (const [word] of content.matchAll(/\S+\s*|\s+/gu)) {
-    // Chunks stay well inside the provider's per-append size limit.
-    if (chunk && bytes + encoder.encode(word).length > 480) {
-      yield chunk;
-      chunk = "";
-      bytes = 0;
-    }
-    for (const character of word) {
-      const size = encoder.encode(character).length;
-      if (bytes + size > 480) {
-        yield chunk;
-        chunk = "";
-        bytes = 0;
-      }
-      chunk += character;
-      bytes += size;
-    }
-  }
-  if (chunk) yield chunk;
-}
-
-export function bindLiveConnection(
-  browser: LiveSocket,
-  configuration: LiveConfig,
-  execution: LiveExecutionContext,
-): void {
-  const config = { ...configuration };
-  const runID = crypto.randomUUID();
-  const setupAbort = new AbortController();
-  let gateway: VoiceSession | undefined;
-  let sessionID: string | undefined;
+export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, execution: LiveExecutionContext): void {
+  let provider: LiveSocket | undefined;
+  let attemptId: string | undefined;
+  let sessionId: string | undefined;
   let starting = false;
   let closing = false;
-  let finished = false;
-  let revision = 0;
-  let task: AbortController | undefined;
-  const pendingDelegations: Array<{
-    event: DelegationEvent;
-    plan?: ProspectScenario;
-  }> = [];
-  let completedDelegation: (typeof pendingDelegations)[number] | undefined;
-  const backendMessages: ResponsesInputItem[] = [];
-  let transcriptCursor = 0;
-  let restartTimer: ReturnType<typeof setTimeout> | undefined;
-  let browserReady = false;
-  let greetingRequested = false;
-  let greetingCommand: { id: string; type: "instructions" | "commentary" } | undefined;
-  let greetingTimer: ReturnType<typeof setTimeout> | undefined;
-  const startTimer = setTimeout(() => {
-    emit({ type: "app.error", error: { message: "Voice startup message timed out" } });
-    stop();
-  }, 5000);
-  const transcripts: Transcript[] = [];
-  let recorded: RoleplayTranscript[] = [];
   let intentional = false;
-  let terminalFailure = false;
-  let finalSeconds = 0;
+  let failure: string | undefined;
+  let started = Date.now();
+  let lastHeartbeat = Date.now();
+  let transcript: RoleplayTranscript[] = [];
   let saveQueue = Promise.resolve();
-  function persist(ended = false) {
-    const attemptId = config.attemptId;
-    if (!attemptId) return;
-    const transcript = [...recorded];
-    saveQueue = saveQueue.catch(() => {}).then(() => storeRoleplaySession(attemptId, { transcript, ...(sessionID ? { sessionId: sessionID } : {}), runId: runID, seconds: finalSeconds, ended, intentional: intentional && !terminalFailure }));
+  const runId = crypto.randomUUID();
+  let startupTimer: ReturnType<typeof setTimeout> | undefined;
+  const heartbeat = setInterval(() => { if (Date.now() - lastHeartbeat > 20000) void finish("Voice connection was lost."); }, 5000);
+  function emit(event: object) { if (browser.readyState === 1) browser.send(JSON.stringify(event)); }
+  function persist(ended = false, seconds = (Date.now() - started) / 1000) {
+    if (!attemptId) return saveQueue;
+    const id = attemptId;
+    const rows = [...transcript];
+    saveQueue = saveQueue.catch(() => {}).then(() => storeRoleplaySession(id, { transcript: rows, runId, ...(sessionId ? { sessionId } : {}), seconds, ended, intentional, ...(failure ? { error: failure } : {}) }));
     execution.waitUntil(saveQueue);
+    return saveQueue;
   }
-  const delegations = new Set<string>();
-
-  function emit(event: object) {
-    if (browser.readyState !== 1) return;
-    try {
-      browser.send(JSON.stringify(event));
-    } catch {
-      stop();
-    }
-  }
-
-  function close(socket?: LiveSocket) {
-    if (!socket || socket.readyState === 3) return;
-    try {
-      socket.close(1000, "Call ended");
-    } catch {
-      return;
-    }
-  }
-
-  function clearGreeting() {
-    clearTimeout(greetingTimer);
-    greetingCommand = undefined;
-  }
-
-  function requestGreeting() {
-    const content = (
-      config.openingInstructions ??
-      "Start the conversation now in your configured language and role. Give a brief greeting suited to this app's purpose, ask one relevant opening question, then listen."
-    ).trim();
-    if (!content || !browserReady || !sessionID || greetingRequested || closing) return;
-    greetingRequested = true;
-    if (new TextEncoder().encode(content).length > 480) {
-      emit({ type: "app.greeting.error", error: { message: "The opening instructions are too long" } });
-      return;
-    }
-    greetingCommand = { id: crypto.randomUUID(), type: "instructions" };
-    greetingTimer = setTimeout(() => {
-      clearGreeting();
-      emit({ type: "app.greeting.error", error: { message: "The opening could not be confirmed" } });
-    }, 10_000);
-    sendGateway({
-      type: "session.instructions.append",
-      event_id: greetingCommand.id,
-      delegation_id: null,
-      content,
-    });
-  }
-
-  function discardPendingWork() {
-    pendingDelegations.length = 0;
-    completedDelegation = undefined;
-    clearTimeout(restartTimer);
-    task?.abort();
-  }
-
-  function finish() {
-    if (finished) return;
-    finished = closing = true;
-    persist(true);
-    clearTimeout(startTimer);
-    clearTimeout(restartTimer);
-    clearGreeting();
-    discardPendingWork();
-    setupAbort.abort();
-    if (gateway) execution.waitUntil(gateway.close());
-    close(browser);
-  }
-
-  function stop() {
+  async function finish(error?: string) {
     if (closing) return;
     closing = true;
-    discardPendingWork();
-    clearTimeout(startTimer);
-    clearGreeting();
-    if (gateway) execution.waitUntil(gateway.close());
-    else finish();
-  }
-
-  function sendGateway(event: LiveCommand<LiveConfig["liveModel"]>) {
-    if (!gateway || closing) return;
-    execution.waitUntil(
-      gateway.send(event).catch(() => {
-        emit({ type: "app.error", error: { message: "Voice command could not be sent" } });
-        stop();
-      }),
-    );
-  }
-
-  function scheduleDelegation() {
-    clearTimeout(restartTimer);
-    if (closing || task || pendingDelegations.length === 0) return;
-    restartTimer = setTimeout(() => void runDelegation(), 300);
-  }
-
-  function deliverResult(delegationID: string, answer: string, plan?: ProspectScenario) {
-    if (closing) return;
-    if (!gateway) return stop();
-    try {
-      for (const content of commentaryChunks(answer)) {
-        sendGateway({
-          type: "session.commentary.append",
-          event_id: crypto.randomUUID(),
-          delegation_id: delegationID,
-          content,
-        });
-      }
-      // Scenario context is server-private and must never be emitted to the agent.
-      void plan;
-      completedDelegation = pendingDelegations.shift();
-    } catch {
-      stop();
+    failure = error;
+    clearTimeout(startupTimer); clearInterval(heartbeat);
+    if (provider?.readyState === 1) provider.close(1000, "Call ended");
+    // Preserve captions already in flight, then read authoritative provider history when available.
+    await new Promise(resolve => setTimeout(resolve, 300));
+    let seconds = Math.max(0, (Date.now() - started) / 1000);
+    if (sessionId) {
+      try {
+        const details = await (await elevenRequest(`/convai/conversations/${encodeURIComponent(sessionId)}`)).json() as { metadata?: { call_duration_secs?: number }; transcript?: { role: string; message?: string; time_in_call_secs?: number }[] };
+        if (typeof details.metadata?.call_duration_secs === "number" && details.metadata.call_duration_secs > 0) seconds = details.metadata.call_duration_secs;
+        if (details.transcript?.length) transcript = details.transcript.flatMap(row => row.message ? [{ speaker: row.role === "user" ? "Agent" as const : "Prospect" as const, text: row.message, start: (row.time_in_call_secs ?? 0) * 1000, end: (row.time_in_call_secs ?? 0) * 1000 }] : []);
+      } catch { /* Live captions still persist when provider history is processing. */ }
     }
+    try { await persist(true, seconds); }
+    catch { failure = "Couldn't save the practice transcript."; }
+    if (browser.readyState === 1) browser.close(failure ? 1011 : 1000, failure ?? "Practice saved");
   }
-
-  async function runDelegation() {
-    const pending = pendingDelegations[0];
-    const event = pending?.event;
-    const id = event?.delegation?.id;
-    if (!pending || !event || !id || !sessionID || closing || task) return;
-    if (!transcripts.some(({ role, text }) => role === "user" && text.trim())) return;
-    const controller = new AbortController();
-    task = controller;
-    let taskRevision = revision;
-    try {
-      const answer = await answerQuestion(
-        backendMessages,
-        config,
-        { runID, sessionID, delegationID: id },
-        controller.signal,
-        () => {
-          const updates = transcripts.slice(transcriptCursor);
-          if (updates.some(({ role, listeningSound }) => role === "user" && !listeningSound)) delete pending.plan;
-          backendMessages.push(...updates.map(({ role, text }) => ({ role, content: text })));
-          transcriptCursor = transcripts.length;
-          taskRevision = revision;
-        },
-        (plan) => {
-          pending.plan = plan;
-        },
-      );
-      if (closing || controller.signal.aborted) return;
-      if (taskRevision !== revision) return;
-      deliverResult(id, answer.trim(), pending.plan);
-    } catch {
-      if (closing || controller.signal.aborted) return;
-      backendMessages.push({
-        role: "assistant",
-        content:
-          "The backend attempt failed. Completed tool results remain valid; verify uncertain external actions before any retry.",
-      });
-      if (taskRevision !== revision) return;
-      deliverResult(id, "The backend could not finish the answer. Ask whether the user wants to try again.");
-    } finally {
-      if (task === controller) task = undefined;
-      scheduleDelegation();
-    }
-  }
-
-  function queueDelegation(event: DelegationEvent) {
-    pendingDelegations.push({ event });
-    emit({ type: "app.delegation.pending", delegation_id: event.delegation?.id });
-    scheduleDelegation();
-  }
-
-  function receiveGateway(event: ProviderEvent) {
-    try {
-      if (browser.readyState === 1) browser.send(JSON.stringify(event));
-      if ((event.type === "session.closed" || event.type === "session.usage.updated") && event.usage) { finalSeconds = event.usage.seconds ?? finalSeconds; }
-      // Retain final caption fragments during Stop's drain, without restarting delegation.
-      if (closing && (event.type === "session.input_transcript.delta" || event.type === "session.output_transcript.delta") && event.delta) {
-        recorded = appendRoleplayTranscript(recorded, { speaker: event.type === "session.input_transcript.delta" ? "Agent" : "Prospect", text: event.delta, start: event.start_ms ?? 0, end: event.end_ms ?? 0 });
-      }
-      if (event.type === "session.closed") return finish();
-      if (event.type === "gateway.session.closing" || event.type === "gateway.error") {
-        if (!intentional) terminalFailure = true;
-        return stop();
-      }
-      if (closing) return;
-      if (event.type === "gateway.session.created") {
-        sessionID = event.session?.id;
-        persist();
-        requestGreeting();
-      }
-      if (
-        greetingCommand &&
-        event.type === `session.${greetingCommand.type}.appended` &&
-        "client_event_id" in event &&
-        event.client_event_id === greetingCommand.id
-      ) {
-        if (greetingCommand.type === "instructions") {
-          greetingCommand = { id: crypto.randomUUID(), type: "commentary" };
-          sendGateway({
-            type: "session.commentary.append",
-            event_id: greetingCommand.id,
-            delegation_id: null,
-            content: "Begin the conversation now, following the instructions provided.",
-          });
-        } else {
-          clearGreeting();
-          emit({ type: "app.greeting.accepted" });
+  startupTimer = setTimeout(() => { execution.waitUntil(finish("Voice startup timed out.")); }, 45000);
+  async function start(event: { dynamic_variables?: { vantage_ticket?: unknown } }) {
+    const attempt = await claimRoleplayTicket(event.dynamic_variables?.vantage_ticket);
+    attemptId = attempt.id;
+    if (closing) { await persist(true); return; }
+    const agentId = await ensureProspectAgent();
+    const result = await (await elevenRequest(`/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`)).json() as { signed_url?: string };
+    if (!result.signed_url) throw new Error("ElevenLabs didn't return a voice connection.");
+    const connected = await connectProvider(result.signed_url);
+    if (closing) { connected.close(); return; }
+    provider = connected;
+    provider.onMessage(data => {
+      try {
+        if (typeof data !== "string") return;
+        const incoming = JSON.parse(data);
+        const type = incoming.type;
+        if (type === "conversation_initiation_metadata") {
+          sessionId = incoming.conversation_initiation_metadata_event?.conversation_id;
+          started = Date.now(); clearTimeout(startupTimer); void persist();
         }
-      } else if (greetingCommand && event.type === "error" && event.error?.client_event_id === greetingCommand.id) {
-        clearGreeting();
-        emit({ type: "app.greeting.error", error: { message: event.error.message ?? "The opening was rejected" } });
-      }
-      if (event.type === "session.input_transcript.delta" || event.type === "session.output_transcript.delta") {
-        const role = event.type === "session.input_transcript.delta" ? "user" : "assistant";
-        if (!event.delta) return;
-        recorded = appendRoleplayTranscript(recorded, { speaker: role === "user" ? "Agent" : "Prospect", text: event.delta, start: event.start_ms ?? 0, end: event.end_ms ?? 0 });
-        if (recorded.length % 5 === 0) persist();
-        const listeningSound = role === "user" && Boolean(task) && isListeningSound(event.delta);
-        transcripts.push({
-          role,
-          text: event.delta,
-          start_ms: event.start_ms ?? 0,
-          end_ms: event.end_ms ?? 0,
-          listeningSound,
-        });
-        if (listeningSound) return;
-        if (role === "user") {
-          revision++;
-          const offset = completedDelegation?.event.offset_ms;
-          // Live has no transcript watermark; completed handoffs can receive late context.
-          if (
-            pendingDelegations.length === 0 &&
-            completedDelegation &&
-            typeof offset === "number" &&
-            Number.isFinite(offset) &&
-            offset >= 0 &&
-            typeof event.start_ms === "number" &&
-            Number.isFinite(event.start_ms) &&
-            event.start_ms >= 0 &&
-            event.start_ms <= offset
-          ) {
-            pendingDelegations.push(completedDelegation);
-            completedDelegation = undefined;
-          }
-          if (pendingDelegations.length) {
-            emit({ type: "app.delegation.pending", delegation_id: pendingDelegations[0]?.event.delegation?.id });
+        if (type === "user_transcript" || type === "agent_response") {
+          const text = type === "user_transcript" ? incoming.user_transcription_event?.user_transcript : incoming.agent_response_event?.agent_response;
+          if (typeof text === "string" && text.trim()) {
+            const time = Date.now() - started;
+            transcript = appendRoleplayTranscript(transcript, { speaker: type === "user_transcript" ? "Agent" : "Prospect", text: `${text} `, start: time, end: time });
+            void persist();
           }
         }
-        scheduleDelegation();
-      } else if (event.type === "session.delegation.created") {
-        const id = event.delegation?.id;
-        if (id && event.delegation?.target === "client" && !delegations.has(id)) {
-          delegations.add(id);
-          queueDelegation(event);
-        }
-      }
-    } catch {
-      emit({ type: "app.error", error: { message: "Invalid voice event or lost connection" } });
-      stop();
-    }
+        // Explicit allowlist: private prompts, provider debugging and tools never reach trainees.
+        if (["conversation_initiation_metadata", "audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "ping", "vad_score"].includes(type)) emit(incoming);
+      } catch { execution.waitUntil(finish("Invalid voice service response.")); }
+    });
+    provider.onClose(() => execution.waitUntil(finish()));
+    provider.onError(() => execution.waitUntil(finish("ElevenLabs voice connection failed.")));
+    provider.send(JSON.stringify(prospectInitiation(attempt.scenario)));
   }
-
-  async function startSession(sdp: string, ticket: unknown) {
-    const attempt = await claimRoleplayTicket(ticket);
-    config.scenario = attempt.scenario;
-    config.attemptId = attempt.id;
-    if (closing || browser.readyState !== 1) return;
-    clearTimeout(startTimer);
-    const accepted = await connectLive(
-      {
-        type: "session.start",
-        session: {
-          model: config.liveModel,
-          instructions: conversationInstructions,
-          audio: { output: { voice: "marin" } },
-          delegation: { type: "client" },
-        },
-        transport: { type: "webrtc", sdp },
-      },
-      { signal: setupAbort.signal, runId: runID },
-    );
-    if (closing || browser.readyState !== 1) {
-      execution.waitUntil(accepted.close());
-      return;
-    }
-    gateway = accepted;
-    execution.waitUntil(
-      (async () => {
-        try {
-          for await (const event of accepted) receiveGateway(event);
-        } catch {
-          if (!closing) emit({ type: "app.error", error: { message: "Voice gateway connection failed" } });
-        } finally {
-          finish();
-        }
-      })(),
-    );
-  }
-
-  browser.onMessage((data) => {
+  browser.onMessage(raw => {
     try {
-      if (typeof data !== "string" || data.length > 64 * 1024) throw new Error("Invalid client message");
-      const event = JSON.parse(data);
-      if (event.type === "session.close") { if (!closing) intentional = true; return stop(); }
+      if (typeof raw !== "string" || raw.length > 128 * 1024) throw new Error("Invalid voice message.");
+      const event = JSON.parse(raw);
+      lastHeartbeat = Date.now();
       if (closing) return;
-      if (!gateway) {
-        if (starting || event.type !== "app.start" || typeof event.sdp !== "string" || !event.sdp.trim()) {
-          throw new Error("Voice startup message required");
-        }
+      if (!starting) {
+        if (event.type !== "conversation_initiation_client_data") throw new Error("Secure voice startup required.");
         starting = true;
-        execution.waitUntil(
-          startSession(event.sdp, event.ticket).catch((error) => {
-            if (error instanceof GatewayError) console.error("Voice startup failed", error.code, error.httpStatus, error.ids);
-            else console.error("Voice startup failed", error instanceof Error ? error.message : "Unknown failure");
-            if (!closing)
-              emit({
-                type: "app.error",
-                error: { message: "Voice practice could not start. Check your training access and try again." },
-              });
-            stop();
-          }),
-        );
+        execution.waitUntil(start(event).catch(error => { console.error("ElevenLabs voice startup failed", error instanceof Error ? error.message : "Unknown failure"); return finish(error instanceof Error ? error.message : "Voice practice couldn't start."); }));
         return;
       }
-      if (event.type === "app.ready") {
-        browserReady = true;
-        requestGreeting();
-        return;
-      }
-      if (event.type !== "gateway.heartbeat") {
-        throw new Error("Unsupported client event");
-      }
-      sendGateway({ type: "gateway.heartbeat" });
-    } catch {
-      emit({ type: "app.error", error: { message: "Voice connection could not be started or continued" } });
-      stop();
-    }
+      if (event.type === "contextual_update" && event.text === END_ROLEPLAY_MESSAGE) { intentional = true; execution.waitUntil(finish()); return; }
+      if (!provider || provider.readyState !== 1) return;
+      // No client-provided prompt, voice, persona, tools, or difficulty overrides are forwarded.
+      if (typeof event.user_audio_chunk === "string" && Object.keys(event).length === 1) provider.send(JSON.stringify({ user_audio_chunk: event.user_audio_chunk }));
+      else if (event.type === "pong" && typeof event.event_id === "number") provider.send(JSON.stringify({ type: "pong", event_id: event.event_id }));
+      else if (event.type === "user_activity") { /* same-origin connection heartbeat */ }
+      else throw new Error("Unsupported voice command.");
+    } catch { execution.waitUntil(finish("Voice connection could not continue.")); }
   });
-  browser.onClose(stop);
-  browser.onError(stop);
+  browser.onClose(() => execution.waitUntil(finish()));
+  browser.onError(() => execution.waitUntil(finish("Voice control connection failed.")));
 }
