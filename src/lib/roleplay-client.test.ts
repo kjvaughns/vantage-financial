@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { createProspectScenario, publicProspectClient } from "./roleplay-scenario.server";
+const setup = { dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran" as const, difficulty: "intermediate" as const, coverage: "without" as const };
+describe("Fictional roleplay client", () => {
+  it("generates every requested contact field with safe fictional email and telephone values", () => {
+    const c = createProspectScenario(setup).client;
+    expect(c.firstName.length).toBeGreaterThan(0);
+    expect(c.lastName.length).toBeGreaterThan(0);
+    expect(c.email).toMatch(/^[a-z]+\.[a-z]+\.[a-f0-9]{8}@example\.com$/);
+    expect(c.phone).toMatch(/^\(\d{3}\) 555-01\d{2}$/);
+    expect(c.address).toMatch(/^\d+ Vantage Practice Lane$/);
+    expect(c.state).toMatch(/^[A-Z]{2}$/);
+    expect(c.zip).toMatch(/^\d{5}$/);
+    expect(c.dateOfBirth).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("keeps city, state and ZIP coherent", () => {
+    const locations: Record<string, string> = { GA: "Atlanta:30303", TX: "Dallas:75201", FL: "Tampa:33602", OH: "Columbus:43215", NC: "Charlotte:28202", AZ: "Phoenix:85004", MO: "Kansas City:64106", TN: "Nashville:37203" };
+    for (let i = 0; i < 40; i++) {
+      const c = createProspectScenario(setup).client;
+      expect(`${c.city}:${c.zip}`).toBe(locations[c.state]);
+    }
+  });
+  it("keeps date of birth consistent with the prospect age", () => {
+    const now = new Date("2026-11-28T15:34:00Z");
+    for (let i = 0; i < 40; i++) {
+      const s = createProspectScenario(setup, now);
+      const birth = new Date(`${s.client.dateOfBirth}T00:00:00Z`);
+      const upcoming = now.getUTCMonth() < birth.getUTCMonth() || (now.getUTCMonth() === birth.getUTCMonth() && now.getUTCDate() < birth.getUTCDate());
+      expect(now.getUTCFullYear() - birth.getUTCFullYear() - Number(upcoming)).toBe(s.age);
+      expect(s.client.age).toBe(s.age);
+    }
+  });
+  it("does not expose scenario answers or private guidance in the lead sheet", () => {
+    const scenario = createProspectScenario(setup);
+    expect(Object.keys(publicProspectClient(scenario)).sort()).toEqual(["firstName", "lastName", "gender", "age", "email", "phone", "address", "city", "state", "zip", "dateOfBirth"].sort());
+    expect(publicProspectClient(scenario).firstName).toBe(scenario.firstName);
+  });
+  it("randomizes a new client for each call", () => {
+    const first = createProspectScenario(setup);
+    const second = createProspectScenario(setup);
+    expect(first.client.email).not.toBe(second.client.email);
+  });
+});

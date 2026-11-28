@@ -62,6 +62,14 @@ export function liveVoiceDev(): Plugin {
   return {
     name: "live-voice-dev",
     apply: "serve",
+    handleHotUpdate({ file, server }) {
+      // The upgrade handler uses the legacy SSR module loader, separate from
+      // TanStack's app environment; invalidate it when relay dependencies change.
+      if (file.includes("/src/lib/") && file.endsWith(".server.ts")) {
+        server.moduleGraph.invalidateAll();
+        server.environments["ssr"]?.moduleGraph.invalidateAll();
+      }
+    },
     configureServer(server) {
       const httpServer = server.httpServer;
       // Vitest uses a middleware-only Vite instance; there is no browser upgrade server.

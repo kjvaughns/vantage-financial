@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Replace British prospect voices and match voice gender to each generated fictional client; use mature American male voice for older men
+- [x] Show randomized fictional name, email, phone, address/state/ZIP and birth date when roleplay starts without revealing hidden objections or grading guidance
+- [x] Verify sequential male/female live calls confirming the displayed name and birth date, actual American voice overrides, randomized details and mobile layout; 32 regression tests pass; remove synthetic calls and recordings
+
 - [x] Add on-demand AI practice independent of daily homework and quiz/onboarding gates for active signed-in users
 - [x] Add personal profile training overview with course lesson completion, homework/quiz scores and recording/attempt history
 - [x] Verify signed-in course/quiz progress, live on-demand conversation, persisted score and recording playback/seek, scorecard navigation and mobile layout; 40 regression tests pass; synthetic test call removed; official homework gates preserved

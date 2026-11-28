@@ -13,6 +13,8 @@ import { submitHomework } from "@/lib/training.functions";
 import { VantageMedia } from "@/components/media/VantageMedia";
 import { useReviewPolling } from "@/components/vantage/coach";
 import { formatLearningTime } from "@/lib/training-learning";
+import type { RoleplayClient } from "@/lib/roleplay-client";
+import { RoleplayClientDetails } from "./roleplay-client";
 
 type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
@@ -28,6 +30,8 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
   const [elapsed, setElapsed] = useState(0);
   const [usage, setUsage] = useState<number | null>(null);
   const [captions, setCaptions] = useState<RoleplayTranscript[]>([]);
+  const [client, setClient] = useState<RoleplayClient | null>(null);
+  const clientCard = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const session = useRef<{ attemptId: string; profileId: string } | null>(null);
@@ -77,6 +81,9 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
   };
   const voice = useLiveVoice({ onEvent: handleEvent, onStreams: recording.capture });
   const active = ["connecting", "connected", "stopping"].includes(voice.status);
+  useEffect(() => {
+    if (client) clientCard.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [client]);
   useEffect(() => { if (recording.error && active) voice.stop(); }, [recording.error, active, voice.stop]);
   useEffect(() => {
     if (voice.status !== "connected") return;
@@ -86,12 +93,13 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
   }, [voice.status]);
   const start = async () => {
     cancelled.current = false;
-    setPreparing(true); setCaptions([]); setUsage(null); setElapsed(0); setSaveError(null); retained.current = null;
+    setPreparing(true); setClient(null); setCaptions([]); setUsage(null); setElapsed(0); setSaveError(null); retained.current = null;
     try {
       recording.prepare();
       const prepared = await prepareFn({ data: { dayId, practiceOnly, ...setup } });
       if (cancelled.current || !mounted.current) { recording.cancelPreparation(); return; }
       session.current = prepared;
+      setClient(prepared.client);
       voice.start(prepared.ticket);
     } catch (e) { recording.cancelPreparation(); notify.error("Couldn't start practice", e instanceof Error ? e.message : "Try again."); }
     finally { if (mounted.current) setPreparing(false); }
@@ -110,6 +118,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
       <div><span className="text-2xl font-semibold tabular-nums">{formatLearningTime(elapsed * 1000)}</span><p role="status" className="text-xs text-muted-foreground">{preparing ? "Preparing practice…" : saving ? "Saving recording…" : voice.status === "connected" ? "Live roleplay" : voice.status === "connecting" ? "Connecting…" : voice.status === "stopping" ? "Finishing call…" : "Ready to practice"}</p></div>
       <div className="flex flex-wrap items-center gap-2"><IconButton label={voice.muted ? "Unmute microphone" : "Mute microphone"} disabled={voice.status !== "connected"} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</IconButton>{active || preparing ? <Button variant="destructive" disabled={voice.status === "stopping"} onClick={end}><PhoneOff size={15} /> End call</Button> : <Button variant="primary" disabled={saving || !!retained.current} onClick={() => { void start(); }}><Phone size={15} /> Start roleplay</Button>}</div>
     </div>
+    {client && <div ref={clientCard} className="scroll-mt-20"><RoleplayClientDetails client={client} /></div>}
     <p className="text-xs text-muted-foreground">Microphone access is used for your voice and practice recording.</p>
     {voice.playbackBlocked && <Button onClick={voice.resumePlayback}><Play size={15} /> Play prospect audio</Button>}
     {(voice.error || recording.error) && <p role="alert" className="text-sm text-destructive">{voice.error || recording.error}</p>}

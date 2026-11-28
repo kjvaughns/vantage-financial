@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertTrainingQuizPassed } from "./training-learning.server";
-import { createProspectScenario, type ProspectScenario } from "./roleplay-scenario.server";
+import { createProspectScenario, publicProspectClient, type ProspectScenario } from "./roleplay-scenario.server";
 import { roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
 import { z } from "zod";
 
@@ -34,7 +34,7 @@ export async function prepareRoleplay(client: SupabaseClient<Database>, profileI
   if (error) throw new Error("Couldn't prepare voice practice.");
   const { error: ticketError } = await supabaseAdmin.from("training_voice_tickets").insert({ attempt_id: attempt.id, token_hash: await hashVoiceTicket(ticket), persona: { ...scenario, learningGuidance } });
   if (ticketError) throw new Error("Couldn't prepare a secure voice connection.");
-  return { attemptId: attempt.id, ticket, profileId };
+  return { attemptId: attempt.id, ticket, profileId, client: publicProspectClient(scenario) };
 }
 
 export async function claimRoleplayTicket(ticket: unknown) {
