@@ -40,4 +40,31 @@ describe("Fictional roleplay client", () => {
     const second = createProspectScenario(setup);
     expect(first.client.email).not.toBe(second.client.email);
   });
+  it("generates veteran ages from 65 through 82 inclusive", () => {
+    for (let i = 0; i < 100; i++) {
+      const s = createProspectScenario(setup);
+      expect(s.age).toBeGreaterThanOrEqual(65);
+      expect(s.age).toBeLessThanOrEqual(82);
+    }
+  });
+  it("keeps existing coverage and premium coherent with the selected coverage branch", () => {
+    const without = createProspectScenario(setup);
+    expect(without.existingCoverage.amount).toBe(0);
+    expect(without.existingCoverage.monthlyPremium).toBe(0);
+    const withCoverage = createProspectScenario({ ...setup, coverage: "with" });
+    expect(withCoverage.existingCoverage.amount).toBeGreaterThan(0);
+    expect(withCoverage.existingCoverage.monthlyPremium).toBeGreaterThan(0);
+  });
+  it("uses only invalid fictional Social Security prefixes from 900 through 999", () => {
+    for (let i = 0; i < 100; i++) expect(createProspectScenario(setup).fictionalSsn).toMatch(/^9\d{2}-\d{2}-\d{4}$/);
+  });
+  it("uses the specified deliberately invalid bank numbers and stable account holder", () => {
+    const s = createProspectScenario(setup);
+    expect(s.banking.routingNumber).toBe("000000000");
+    expect(s.banking.accountNumber).toBe("000123456789");
+    expect(s.banking.accountHolder).toBe(`${s.client.firstName} ${s.client.lastName}`);
+    expect(publicProspectClient(s)).not.toHaveProperty("banking");
+    expect(publicProspectClient(s)).not.toHaveProperty("fictionalSsn");
+    expect(publicProspectClient(s)).not.toHaveProperty("existingCoverage");
+  });
 });

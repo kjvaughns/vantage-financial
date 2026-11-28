@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Apply the uploaded veteran customer rules to live roleplay, consistent private scenarios and explicit spoken ending; retain existing Gold Standard grading
+- [x] Verify live SSN/banking trigger timing, immediate cooperation after reassurance, stable fictional numbers and spoken ending; saved attempts read back after reload, 39 regression tests pass and three synthetic calls/recordings removed
+
 - [x] Replace British prospect voices and match voice gender to each generated fictional client; use mature American male voice for older men
 - [x] Show randomized fictional name, email, phone, address/state/ZIP and birth date when roleplay starts without revealing hidden objections or grading guidance
 - [x] Verify sequential male/female live calls confirming the displayed name and birth date, actual American voice overrides, randomized details and mobile layout; 32 regression tests pass; remove synthetic calls and recordings

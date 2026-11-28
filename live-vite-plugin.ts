@@ -83,6 +83,10 @@ export function liveVoiceDev(): Plugin {
         timer.unref();
         void (async () => {
           try {
+            // SSR-only changes need not emit client HMR, so refresh this separate
+            // legacy loader at each new call, not only in handleHotUpdate.
+            server.moduleGraph.invalidateAll();
+            server.environments["ssr"]?.moduleGraph.invalidateAll();
             const relay = (await server.ssrLoadModule(
               "/src/lib/live-relay.server.ts",
             )) as typeof import("./src/lib/live-relay.server");

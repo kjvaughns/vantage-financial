@@ -13,4 +13,19 @@ describe("ElevenLabs prospect roleplay", () => {
     expect(prospectAgentConfig().conversation_config.tts.voice_id).toBe("CwhRBWXzGAHq8TQ4Fs17");
   });
   it("injects the stored scenario server-side rather than using client overrides", () => { const init = prospectInitiation(scenario); expect(init.conversation_config_override.agent.prompt.prompt).toContain(JSON.stringify(scenario)); expect(init.conversation_config_override.tts.voice_id).toBe("CwhRBWXzGAHq8TQ4Fs17"); });
+  function deliveredRules() {
+    const prompt = prospectInitiation(scenario).conversation_config_override.agent.prompt.prompt;
+    const json = prompt.split("\n").find(line => line.startsWith('{"veteranAge":'));
+    if (!json) throw new Error("Authoritative customer rules missing from live initiation");
+    return JSON.parse(json);
+  }
+  it("delivers the moderate 2–4 objection budget in the live server prompt", () => {
+    expect(deliveredRules().moderateObjections).toEqual({ min: 2, max: 4 });
+  });
+  it("delivers a usual one and maximum two sensitive objections in the live prompt", () => {
+    expect(deliveredRules().sensitiveObjections).toEqual({ usual: 1, max: 2 });
+  });
+  it("delivers the 1–3 sentence response limit in the live prompt", () => {
+    expect(deliveredRules().replies).toEqual({ minSentences: 1, maxSentences: 3 });
+  });
 });

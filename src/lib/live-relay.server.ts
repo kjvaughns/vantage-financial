@@ -1,6 +1,7 @@
 import { claimRoleplayTicket, storeRoleplaySession } from "./roleplay-access.server";
 import { ensureProspectAgent, elevenRequest, prospectInitiation, END_ROLEPLAY_MESSAGE } from "./elevenlabs-roleplay.server";
 import { appendRoleplayTranscript, type RoleplayTranscript } from "./roleplay";
+import { createRoleplayEndDetector } from "./prospect-rules.server";
 
 export type LiveConfig = { provider: "elevenlabs" };
 export type LiveSocket = {
@@ -71,6 +72,7 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
   let started = Date.now();
   let lastHeartbeat = Date.now();
   let transcript: RoleplayTranscript[] = [];
+  const isRoleplayEnd = createRoleplayEndDetector();
   let saveQueue = Promise.resolve();
   const runId = crypto.randomUUID();
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -120,6 +122,7 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
         if (typeof data !== "string") return;
         const incoming = JSON.parse(data);
         const type = incoming.type;
+        if (closing && ["audio", "agent_response"].includes(type)) return;
         if (type === "conversation_initiation_metadata") {
           sessionId = incoming.conversation_initiation_metadata_event?.conversation_id;
           started = Date.now(); clearTimeout(startupTimer); void persist();
@@ -130,6 +133,12 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
             const time = Date.now() - started;
             transcript = appendRoleplayTranscript(transcript, { speaker: type === "user_transcript" ? "Agent" : "Prospect", text: `${text} `, start: time, end: time });
             void persist();
+            if (type === "user_transcript" && isRoleplayEnd(text)) {
+              emit(incoming);
+              intentional = true;
+              execution.waitUntil(finish());
+              return;
+            }
           }
         }
         // Explicit allowlist: private prompts, provider debugging and tools never reach trainees.
