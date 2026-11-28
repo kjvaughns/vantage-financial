@@ -50,7 +50,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Growth",
     items: [
       { to: "/portal/training", label: "Training Hub", icon: Target },
-      { to: "/portal/practice", label: "AI Sales Coach", icon: Phone },
       { to: "/portal/academy", label: "Academy", icon: GraduationCap },
       { to: "/portal/leaderboard", label: "Leaderboard", icon: Trophy },
       { to: "/portal/organization", label: "Organization", icon: Network },

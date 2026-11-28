@@ -17,6 +17,7 @@ import { PillarBars, ScoreRing, StatusBadge, SubmitCallForm, useReviewPolling } 
 import { listMyReviews } from "@/lib/coach.functions";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { VoicePractice } from "@/components/vantage/academy/voice-practice";
+import { getLearningProfile } from "@/lib/learning-profile.functions";
 
 /** Call Coach lives inside the Training Hub as its own tab. */
 function CoachTab() {
@@ -87,8 +88,30 @@ function PendingCoachReview({ review, onChange }: { review: { id: string; status
   return null;
 }
 
+/** On-demand AI Sales Coach lives inside the Training Hub as its own tab. */
+function PracticeTab() {
+  const q = useQuery({ queryKey: ["learning-profile"], queryFn: () => getLearningProfile(), staleTime: 0 });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2"><Badge tone="gold">Vantage AI Sales Coach</Badge><Badge>Practice only · no homework credit</Badge></div>
+        <Link to="/portal/profile" search={{ tab: "practice" }} className={btnClass("secondary", "sm")}>My practice history</Link>
+      </div>
+      {q.isLoading ? (
+        <Panel><TextSkeleton lines={4} /></Panel>
+      ) : q.error ? (
+        <EmptyState title="Couldn't load practice" action={<Button onClick={() => q.refetch()}>Retry</Button>} />
+      ) : q.data?.practiceDayId ? (
+        <VoicePractice dayId={q.data.practiceDayId} practiceOnly canSubmit={false} isRelease={false} />
+      ) : (
+        <EmptyState title="Practice is temporarily unavailable" />
+      )}
+    </div>
+  );
+}
+
 export const Route = createFileRoute("/_authenticated/portal/training")({
-  validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
+  validateSearch: (search: Record<string, unknown>) => ({ tab: ["coach", "start", "practice"].includes(String(search["tab"])) ? String(search["tab"]) : "days" }),
   head: () => ({
     meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Watch live training lessons, pass each quiz, and submit your best automatically recorded roleplay for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Live lessons, knowledge checks, recorded AI roleplay attempts, and trainer-reviewed homework." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
@@ -123,7 +146,7 @@ function TrainingPage() {
               <div className="mt-2 flex flex-wrap gap-2"><Badge tone={q.data?.clearedAt ? "green" : "gold"}>{q.data?.clearedAt ? "Cleared to call" : q.data?.unlocked ? "In training" : "Getting started"}</Badge><span className="text-sm text-muted-foreground">{approvedCount} of {track.length} assignments approved</span></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link to="/portal/practice" className={btnClass("primary", "sm")}><Play size={14} /> Practice now</Link>
+              <Link to="/portal/training" search={{ tab: "practice" }} className={btnClass("primary", "sm")}><Play size={14} /> Practice now</Link>
               <Link to="/portal/profile" search={{ tab: "courses" }} className={btnClass("ghost", "sm")}>My progress</Link>
               {canReview && <Link to="/portal/admin/training" className={btnClass("secondary", "sm")}><Users size={14} /> Training Admin</Link>}
               {currentEntry && tab === "days" && <Button variant="primary" onClick={() => setOpenId(currentEntry.day.id)}><Play size={14} /> Continue training</Button>}
@@ -131,9 +154,11 @@ function TrainingPage() {
           </div>
           <div className="mt-5 flex items-center gap-3"><progress className="h-2 w-full accent-primary" max={100} value={pct} aria-label="Training progress" /><span className="text-xs tabular-nums text-muted-foreground">{pct}%</span></div>
         </section>
-        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "coach", label: "Call Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
+        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "practice", label: "AI Sales Coach" }, { value: "coach", label: "Call Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
         {tab === "coach" ? (
           <div className="space-y-4"><Link to="/portal/training" search={{ tab: "days" }} className={btnClass("ghost", "sm")}>← Sales Training</Link><CoachTab /></div>
+        ) : tab === "practice" ? (
+          <PracticeTab />
         ) : tab === "start" ? (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
