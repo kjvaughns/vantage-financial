@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Align Training Admin content editing and homework review with live lessons, quizzes, automatic recordings, selected submissions, and shared training links; signed-in lesson save/read-back, quiz editing, existing trainee review and mobile layout verified; approval and release rules preserved
+
 - [x] Replace outdated Voice Memos/Google Drive homework instructions with live lessons, quiz-gated automatic roleplay recordings, multiple attempts, and selected-attempt homework submission; signed-in Training Hub wording, release submission area, mobile layout and 20 regression tests verified
 
 - [x] Fix intermittent voice startup timeout by retaining early socket metadata across open/upgrade; add one quiet speaker-only ding on confirmed connection for on-demand and daily/release practice. Three signed-in calls connected in 6.5–8.6 seconds, stayed live and saved/read back; cue verified once each, no metadata warnings; access and prior records unchanged

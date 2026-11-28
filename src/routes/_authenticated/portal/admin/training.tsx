@@ -3,17 +3,19 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Loader2 } from "lucide-react";
+import { BookOpen, ClipboardCheck, ExternalLink, Loader2, Mic, Send } from "lucide-react";
 import { VantageMedia } from "@/components/media/VantageMedia";
 import { PillarBars, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
-import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Select, Tabs, TextSkeleton, Textarea, Toggle, notify } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
 import { scoreTone } from "@/lib/coach-scoring";
 import { getAgentTrainingReview, listReviewAgents, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, type TrainingDay } from "@/lib/training.functions";
 import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
+import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
+import { getMe } from "@/lib/portal.functions";
 
 export const Route = createFileRoute("/_authenticated/portal/admin/training")({
   head: () => ({
-    meta: [{ title: "Training Review — Vantage Portal" }, { name: "description", content: "Review Vantage training recordings, approve daily homework and manage release calls." }, { property: "og:title", content: "Training Review — Vantage Portal" }, { property: "og:description", content: "Review agent recordings and manage training approvals and release calls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Training Admin — Vantage Portal" }, { name: "description", content: "Manage live lesson replays and quizzes, review selected recorded roleplay homework, and approve release evaluations." }, { property: "og:title", content: "Training Admin — Vantage Portal" }, { property: "og:description", content: "Live lessons, quizzes, selected homework recordings, trainer feedback and release evaluations." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
   component: AdminTrainingPage,
 });
@@ -29,17 +31,17 @@ function AdminTrainingPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Training Admin" description="Click a trainee to see every attempt and review it." />
+        <PageHeader title="Training Admin" description="Review the recording each trainee selected for homework." actions={<Link to="/portal/training" search={{ tab: "days" }} className={btnClass("secondary", "sm")}><ExternalLink size={14} /> Training Hub</Link>} />
         <Tabs
           value={view}
           onChange={setView}
           tabs={[
             { value: "agents", label: `Trainees${total ? ` (${total} to review)` : ""}` },
             { value: "cleared", label: "Cleared to call" },
-            { value: "content", label: "Training content" },
+            { value: "content", label: "Lessons & quizzes" },
           ]}
         />
-        <div className="mt-4">{view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
+        <div className="mt-4">{view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : agentsQ.error ? <EmptyState title="Couldn't load trainees" action={<Button onClick={() => agentsQ.refetch()}>Retry</Button>} /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
       </PageBody>
     </PortalShell>
   );
@@ -49,6 +51,7 @@ function ClearedList() {
   const listFn = useServerFn(listTrainingReview);
   const q = useQuery({ queryKey: ["training-review", "cleared"], queryFn: () => listFn({ data: { filter: "cleared" } }) });
   if (q.isLoading) return <Panel><TextSkeleton lines={4} /></Panel>;
+  if (q.error) return <EmptyState title="Couldn't load cleared trainees" action={<Button onClick={() => q.refetch()}>Retry</Button>} />;
   const rows = (q.data?.cleared ?? []) as any[];
   if (!rows.length) return <Panel><EmptyState title="Nobody cleared yet" /></Panel>;
   return (
@@ -95,15 +98,15 @@ function AgentReview({ agents, loading }: { agents: Agent[]; loading: boolean })
             const waiting = a.waiting + a.release;
             return (
               <li key={a.profile_id}>
-                <button type="button" onClick={() => setPicked(a.profile_id)} className="flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-0 hover:bg-muted/40">
+                <Button variant="ghost" type="button" onClick={() => setPicked(a.profile_id)} className="!h-auto !justify-start !rounded-none !whitespace-normal w-full gap-3 border-b border-border px-4 py-3 text-left last:border-0">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14.5px] font-medium">{a.name}</div>
-                    <div className="text-[12.5px] text-muted-foreground">{a.attempts} attempt{a.attempts === 1 ? "" : "s"} · {a.approved} approved · last {ago(a.last)}</div>
+                    <div className="text-[12.5px] text-muted-foreground">{a.attempts} homework submission{a.attempts === 1 ? "" : "s"} · {a.approved} approved · last {ago(a.last)}</div>
                   </div>
                   {a.release > 0 && <Badge tone="gold">Release call</Badge>}
                   {waiting > 0 ? <Badge tone="amber">{waiting} to review</Badge> : <Badge tone="neutral">Up to date</Badge>}
                   <span className="text-muted-foreground" aria-hidden>›</span>
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -115,7 +118,7 @@ function AgentReview({ agents, loading }: { agents: Agent[]; loading: boolean })
 
 const STATE_STYLE: Record<string, { label: string; tone: "green" | "amber" | "red" | "neutral" | "gold" }> = {
   approved: { label: "Approved", tone: "green" },
-  submitted: { label: "Waiting", tone: "amber" },
+  submitted: { label: "Homework submitted", tone: "amber" },
   redo: { label: "Sent back", tone: "red" },
   open: { label: "Not started", tone: "neutral" },
   locked: { label: "Locked", tone: "neutral" },
@@ -159,16 +162,16 @@ function AgentPanel({ profileId, onDoneAll }: { profileId: string; onDoneAll: ()
             const st = STATE_STYLE[d.state] ?? STATE_STYLE.open;
             const on = active?.day.id === d.day.id;
             return (
-              <button key={d.day.id} type="button" onClick={() => setDayId(d.day.id)} className={`flex min-w-[96px] flex-col items-start rounded-md border px-3 py-2 text-left text-[12.5px] ${on ? "border-primary bg-primary/10" : "border-border hover:bg-muted/40"}`}>
-                <span className="font-medium">{d.day.is_release ? "Release" : d.day.day_label ?? d.day.title}</span>
+              <Button key={d.day.id} variant="ghost" type="button" onClick={() => setDayId(d.day.id)} className={`!h-auto !whitespace-normal min-w-[96px] flex-col items-start border px-3 py-2 text-left text-[12.5px] ${on ? "border-primary bg-primary/10" : "border-border"}`}>
+                <span className="font-medium">{d.day.is_release ? `${d.day.day_label ?? "Thursday"} · Release` : d.day.day_label ?? d.day.title}</span>
                 <Badge tone={st.tone}>{st.label}{d.attempts.length > 1 ? ` · ${d.attempts.length}` : ""}</Badge>
-              </button>
+              </Button>
             );
           })}
         </div>
       </Panel>
+      {active && !active.day.is_release && <Panel title="Quiz results"><ul className="space-y-2 text-sm">{q.data.quizAttempts.filter(attempt => attempt.day_id === active.day.id).map(attempt => <li key={attempt.id} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(attempt.created_at).toLocaleString()}</span><Badge tone={attempt.passed ? "green" : "amber"}>{attempt.score}% · {attempt.passed ? "Passed" : "Not passed"}</Badge></li>)}</ul>{!q.data.quizAttempts.some(attempt => attempt.day_id === active.day.id) && <p className="text-sm text-muted-foreground">No quiz attempts for this day.</p>}</Panel>}
       {active && <DayAttempts key={active.day.id} entry={active} onReviewed={afterReview} />}
-      {active && <Panel title="Knowledge check results"><ul className="space-y-2 text-sm">{q.data.quizAttempts.filter(attempt => attempt.day_id === active.day.id).map(attempt => <li key={attempt.id} className="flex flex-wrap items-center justify-between gap-2"><span>{new Date(attempt.created_at).toLocaleString()}</span><Badge tone={attempt.passed ? "green" : "amber"}>{attempt.score}% · {attempt.passed ? "Passed" : "Not passed"}</Badge></li>)}</ul>{!q.data.quizAttempts.some(attempt => attempt.day_id === active.day.id) && <p className="text-sm text-muted-foreground">No knowledge check attempts for this day.</p>}</Panel>}
     </div>
   );
 }
@@ -187,14 +190,14 @@ function DayAttempts({ entry, onReviewed }: { entry: any; onReviewed: () => void
     <div className="space-y-4">
       {pending.map((s, i) => <ReviewCard key={s.id} s={s} day={entry.day} attemptNo={attempts.length - attempts.indexOf(s)} onReviewed={onReviewed} highlight={i === 0} />)}
       {history.length > 0 && (
-        <Panel title="Past attempts">
+        <Panel title="Reviewed homework">
           <div className="grid gap-3 md:grid-cols-2">
             {history.map((s) => {
               const cr = s.call_review;
               return (
                 <div key={s.id} className="space-y-2 rounded-md border border-border p-3 text-[13px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">Attempt #{attempts.length - attempts.indexOf(s)}</span>
+                    <span className="font-medium">Submission #{attempts.length - attempts.indexOf(s)}</span>
                     <div className="flex items-center gap-2">
                       {cr?.status === "done" && <Badge tone={scoreTone(cr.overall ?? 0, 100)}>{cr.overall}/100</Badge>}
                       <Badge tone={s.status === "approved" ? "green" : "red"}>{s.status === "approved" ? "Approved" : "Sent back"}</Badge>
@@ -264,7 +267,7 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
   const addChip = (c: string) => setFeedback((f) => (f.includes(c) ? f : f ? `${f.trim()}\n• ${c}` : `• ${c}`));
   return (
     <Panel
-      title={<span>{isRelease ? "Release call" : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Attempt #{attemptNo}</span></span>}
+      title={<span>{isRelease ? `${day?.day_label ?? "Thursday"} · Release evaluation` : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Submission #{attemptNo}</span></span>}
       actions={<span className="text-[12px] text-muted-foreground">{highlight ? <Badge tone="amber">Up next</Badge> : null} {ago(s.created_at)}</span>}
     >
       <div className="space-y-4 text-[14px]">
@@ -277,7 +280,8 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
             {!cr ? (
               <p className="text-[13px] text-muted-foreground">No AI score for this submission.</p>
             ) : cr.status === "failed" ? (
-              <p className="text-[13px] text-muted-foreground">AI analysis couldn't run (check the Drive link is shared).</p>
+              <p className="text-[13px] text-muted-foreground">AI analysis couldn't finish. Review the recording directly or open the scorecard to retry.</p>
+              
             ) : cr.status !== "done" ? (
               <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Analyzing the call…</p>
             ) : (
@@ -297,7 +301,7 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
         <div>
           <div className="mb-2 flex flex-wrap gap-1.5">
             {CHIPS.map((c) => (
-              <button key={c} type="button" onClick={() => addChip(c)} className="rounded-full border border-border px-2.5 py-1 text-[12px] hover:border-primary hover:text-primary">+ {c}</button>
+              <Button key={c} variant="outline" size="sm" type="button" onClick={() => addChip(c)} className="!h-auto !whitespace-normal px-2.5 py-1 text-[12px]">+ {c}</Button>
             ))}
           </div>
           <Textarea rows={3} placeholder="Feedback for the agent (required to send back)" value={feedback} onChange={(e) => setFeedback(e.target.value)} />
@@ -312,14 +316,22 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
 }
 
 function ContentEditor() {
+  const meFn = useServerFn(getMe);
+  const me = useQuery({ queryKey: ["me"], queryFn: () => meFn() });
   const listFn = useServerFn(listTrainingDaysAdmin);
   const q = useQuery({ queryKey: ["training-days-admin"], queryFn: () => listFn() });
   const [adding, setAdding] = useState(false);
   if (q.isLoading) return <Panel><TextSkeleton lines={4} /></Panel>;
   if (q.error) return <Panel><EmptyState title="You can't edit training content" description={(q.error as Error).message} /></Panel>;
-  const days = q.data!;
+  const days = q.data ?? [];
   return (
     <div className="space-y-3">
+      <section className="space-y-4 border-b border-border pb-5">
+        <h2 className="text-lg font-semibold">Getting Started</h2>
+        <TrainingReferenceLinks canEdit={(me.data?.roles ?? []).some((role: string) => ["admin", "super_admin"].includes(role))} />
+        <Link to="/portal/training" search={{ tab: "start" }} className={btnClass("ghost", "sm")}>Open Getting Started <ExternalLink size={14} /></Link>
+      </section>
+      <h2 className="pt-2 text-lg font-semibold">Sales Training</h2>
       {days.map((d) => <DayEditor key={d.id} day={d} />)}
       {adding ? (
         <DayEditor day={{ title: "", position: (days.at(-1)?.position ?? 0) + 1, checklist: [], is_release: false, is_published: false } as any} onDone={() => setAdding(false)} />
@@ -364,6 +376,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
     onSuccess: () => {
       notify.success("Training day saved");
       qc.invalidateQueries({ queryKey: ["training-days-admin"] });
+      qc.invalidateQueries({ queryKey: ["my-training"] });
       onDone?.();
     },
     onError: (e: Error) => notify.error("Couldn't save", e.message),
@@ -374,26 +387,30 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
       actions={<div className="flex items-center gap-2">{f.is_release && <Badge tone="gold">Release</Badge>}{!f.is_published && <Badge>Hidden</Badge>}</div>}
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold sm:col-span-2"><BookOpen size={16} /> 01 / Live lesson & replay</h3>
         <Field label="Title"><Input value={f.title} onChange={(e) => set("title", e.target.value)} /></Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Day label"><Input value={f.day_label} placeholder="Monday" onChange={(e) => set("day_label", e.target.value)} /></Field>
           <Field label="Order"><Input type="number" value={f.position} onChange={(e) => set("position", e.target.value)} /></Field>
         </div>
-        <Field label="Lesson video link" hint="YouTube, Loom, Vimeo or any link." className="sm:col-span-2"><Input value={f.video_url} onChange={(e) => set("video_url", e.target.value)} /></Field>
-        <Field label="Objective" className="sm:col-span-2"><Input value={f.objective} onChange={(e) => set("objective", e.target.value)} /></Field>
-        <Field label="Legacy roleplay prompt" hint="Retained for existing content; the Training Hub now uses the Vantage AI Sales Coach." className="sm:col-span-2"><Textarea rows={6} value={f.prompt} onChange={(e) => set("prompt", e.target.value)} /></Field>
-        <Field label="Instructions" className="sm:col-span-2"><Textarea rows={3} value={f.instructions} onChange={(e) => set("instructions", e.target.value)} /></Field>
-        <Field label="Checklist (one per line)" className="sm:col-span-2"><Textarea rows={3} value={f.checklist} onChange={(e) => set("checklist", e.target.value)} /></Field>
+        <Field label="Lesson replay link" hint="Recording of the live lesson, available for optional rewatching." className="sm:col-span-2"><Input type="url" value={f.video_url} onChange={(e) => set("video_url", e.target.value)} placeholder="https://" /></Field>
+        <Field label="Training objective" className="sm:col-span-2"><Textarea rows={2} value={f.objective} onChange={(e) => set("objective", e.target.value)} /></Field>
+        <Field label="Homework review checklist (one item per line)" className="sm:col-span-2"><Textarea rows={3} value={f.checklist} onChange={(e) => set("checklist", e.target.value)} /></Field>
         <div className="flex flex-wrap gap-6 sm:col-span-2">
           <Toggle checked={f.is_published} onChange={(v: boolean) => set("is_published", v)} label="Visible to agents" />
-          <Toggle checked={f.is_release} onChange={(v: boolean) => set("is_release", v)} label="This is the release call" />
+          <Toggle checked={f.is_release} onChange={(v: boolean) => set("is_release", v)} label="Release evaluation" />
         </div>
       </div>
       <div className="mt-3 flex gap-2">
         <Button variant="primary" loading={m.isPending} disabled={!f.title.trim()} onClick={() => m.mutate()}>Save</Button>
         {onDone && <Button variant="ghost" onClick={onDone}>Cancel</Button>}
       </div>
-      {day.id && !f.is_release && <details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-primary">Edit knowledge check</summary><TrainingQuizEditor dayId={day.id} /></details>}
+      <div className="mt-5 space-y-4 border-t border-border pt-4">
+        {!f.is_release && <div><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardCheck size={16} /> 02 / Quiz</h3>{day.id ? <details><summary className="cursor-pointer text-sm font-medium text-primary">Edit quiz questions</summary><TrainingQuizEditor dayId={day.id} /></details> : <p className="text-sm text-muted-foreground">Save the lesson before adding quiz questions.</p>}</div>}
+        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Mic size={16} /> 03 / Recorded roleplay</h3><p className="text-sm text-muted-foreground">{f.is_release ? "Practice the full presentation and objections for release evaluation." : "After passing the quiz, trainees practice with the Vantage AI Sales Coach."} Every attempt records automatically; trainees can review and retry.</p></div>
+        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Send size={16} /> 04 / Homework review</h3><p className="text-sm text-muted-foreground">Trainees choose an Intermediate recording and select Submit for homework. Review that submission and its scorecard, then approve it or return feedback. Unsubmitted attempts remain practice history.</p></div>
+      </div>
+      <details className="mt-5 border-t border-border pt-3"><summary className="cursor-pointer text-xs text-muted-foreground">Archived instructions</summary><div className="mt-3 space-y-3"><Field label="Previous roleplay prompt"><Textarea rows={4} value={f.prompt} readOnly /></Field><Field label="Previous instructions"><Textarea rows={3} value={f.instructions} readOnly /></Field></div></details>
     </Panel>
   );
 }
