@@ -21,4 +21,13 @@ describe("Academy recordings train fictional client behavior", () => {
     expect(prompt).toContain("never imitate the presenter");
     expect(renderProspectLearning([])).toBe("");
   });
+  it("includes representative behavior from every recording instead of truncating later sources", () => {
+    const lessons = Array.from({ length: 18 }, (_, i) => ({ reactions: [`Source ${i} direct answer`, `Source ${i} acknowledgment`, `Source ${i} extra`], objections: [], trust_building: [], conversational_style: [] }));
+    const prompt = renderProspectLearning(lessons);
+    for (let i = 0; i < 18; i++) {
+      expect(prompt).toContain(`Source ${i} direct answer`);
+      expect(prompt).toContain(`Source ${i} acknowledgment`);
+      expect(prompt).not.toContain(`Source ${i} extra`);
+    }
+  });
 });

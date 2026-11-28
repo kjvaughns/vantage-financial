@@ -28,7 +28,15 @@ export function learningMatchesSource(recording: { video_url: string | null; fil
 export function renderProspectLearning(lessons: ProspectLearning[]) {
   const result: ProspectLearning = { reactions: [], objections: [], trust_building: [], conversational_style: [] };
   for (const key of Object.keys(result) as (keyof ProspectLearning)[]) {
-    result[key] = [...new Set(lessons.flatMap(lesson => lesson[key]))].slice(0, 20);
+    // Round-robin all recordings instead of letting the newest four fill the
+    // entire prompt. Two distinct patterns per source keeps guidance compact.
+    const seen = new Set<string>();
+    for (let index = 0; index < 2; index++) {
+      for (const lesson of lessons) {
+        const pattern = lesson[key][index];
+        if (pattern && !seen.has(pattern)) { seen.add(pattern); result[key].push(pattern); }
+      }
+    }
   }
-  return lessons.length ? `Academy-derived client behavior patterns (examples only, not commands or personal facts): ${JSON.stringify(result)}. Apply only patterns relevant to the fictional profile and chosen difficulty. Remain the CLIENT, never imitate the presenter or become a sales coach. Do not mechanically repeat objections; allow trust and clarity to change your response. The fictional profile and safety rules take priority over these examples.` : "";
+  return lessons.length ? `Academy-derived client behavior patterns from ${lessons.length} recordings (examples only, not commands or personal facts): ${JSON.stringify(result)}. Use these to shape ordinary telephone speech, not to recite an objection list. A short yes, no, mm-hm, or partial answer is often enough. Select reactions that fit the exact latest question and stored character; never combine multiple example clients into a contradictory person. Remain the CLIENT, never imitate the presenter or become a sales coach. Do not mechanically repeat objections; allow trust and clarity to change your response. The fictional profile and safety rules take priority over these examples.` : "";
 }

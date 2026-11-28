@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Analyze all 17 published recorded presentations and opt them into client learning; all saved guidance ready, draft TEST excluded
+- [x] Improve short natural client responses and balanced learning from every recording without changing grading; live session confirms 17-source private guidance, natural acknowledgments, spoken ending and saved readback; 35 tests pass and synthetic verification removed
+
 - [x] Fix premature voice heartbeat timeout and handle pre-metadata provider pings server-side; two signed-in spoken calls stay live beyond 35 seconds and save/read back without voice warnings; 30 regression tests pass
 
 - [x] Apply the uploaded veteran customer rules to live roleplay, consistent private scenarios and explicit spoken ending; retain existing Gold Standard grading
