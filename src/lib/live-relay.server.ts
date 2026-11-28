@@ -65,6 +65,7 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
   let provider: LiveSocket | undefined;
   let attemptId: string | undefined;
   let sessionId: string | undefined;
+  let providerReady = false;
   let starting = false;
   let closing = false;
   let intentional = false;
@@ -76,7 +77,8 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
   let saveQueue = Promise.resolve();
   const runId = crypto.randomUUID();
   let startupTimer: ReturnType<typeof setTimeout> | undefined;
-  const heartbeat = setInterval(() => { if (Date.now() - lastHeartbeat > 20000) void finish("Voice connection was lost."); }, 5000);
+  // The SDK cannot send its heartbeat until conversation metadata completes startup.
+  const heartbeat = setInterval(() => { if (providerReady && Date.now() - lastHeartbeat > 20000) execution.waitUntil(finish("Voice connection was lost.")); }, 5000);
   function emit(event: object) { if (browser.readyState === 1) browser.send(JSON.stringify(event)); }
   function persist(ended = false, seconds = (Date.now() - started) / 1000) {
     if (!attemptId) return saveQueue;
@@ -117,15 +119,28 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
     const connected = await connectProvider(result.signed_url);
     if (closing) { connected.close(); return; }
     provider = connected;
+    const startupEvents: object[] = [];
     provider.onMessage(data => {
       try {
         if (typeof data !== "string") return;
         const incoming = JSON.parse(data);
         const type = incoming.type;
+        // Provider pings may precede metadata. The browser SDK requires metadata
+        // as its very first message; answer transport pings here on both paths.
+        if (type === "ping") {
+          const eventId = incoming.ping_event?.event_id;
+          if (typeof eventId === "number") connected.send(JSON.stringify({ type: "pong", event_id: eventId }));
+          return;
+        }
         if (closing && ["audio", "agent_response"].includes(type)) return;
         if (type === "conversation_initiation_metadata") {
           sessionId = incoming.conversation_initiation_metadata_event?.conversation_id;
-          started = Date.now(); clearTimeout(startupTimer); void persist();
+          providerReady = true;
+          started = Date.now(); lastHeartbeat = started; clearTimeout(startupTimer); void persist();
+          emit(incoming);
+          for (const queued of startupEvents) emit(queued);
+          startupEvents.length = 0;
+          return;
         }
         if (type === "user_transcript" || type === "agent_response") {
           const text = type === "user_transcript" ? incoming.user_transcription_event?.user_transcript : incoming.agent_response_event?.agent_response;
@@ -142,7 +157,13 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
           }
         }
         // Explicit allowlist: private prompts, provider debugging and tools never reach trainees.
-        if (["conversation_initiation_metadata", "audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "ping", "vad_score"].includes(type)) emit(incoming);
+        if (["audio", "interruption", "user_transcript", "agent_response", "agent_response_correction", "vad_score"].includes(type)) {
+          if (providerReady) emit(incoming);
+          else {
+            if (startupEvents.length >= 64) throw new Error("Voice metadata missing.");
+            startupEvents.push(incoming);
+          }
+        }
       } catch { execution.waitUntil(finish("Invalid voice service response.")); }
     });
     provider.onClose(() => execution.waitUntil(finish()));

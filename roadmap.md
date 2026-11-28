@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Fix premature voice heartbeat timeout and handle pre-metadata provider pings server-side; two signed-in spoken calls stay live beyond 35 seconds and save/read back without voice warnings; 30 regression tests pass
+
 - [x] Apply the uploaded veteran customer rules to live roleplay, consistent private scenarios and explicit spoken ending; retain existing Gold Standard grading
 - [x] Verify live SSN/banking trigger timing, immediate cooperation after reassurance, stable fictional numbers and spoken ending; saved attempts read back after reload, 39 regression tests pass and three synthetic calls/recordings removed
 

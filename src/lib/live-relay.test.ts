@@ -1,0 +1,57 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ sockets: [] as Array<{ sent: string[]; callbacks: Record<string, (data?: string) => void> }>, claim: vi.fn(), store: vi.fn() }));
+vi.mock("./roleplay-access.server", () => ({ claimRoleplayTicket: mocks.claim, storeRoleplaySession: mocks.store }));
+vi.mock("./elevenlabs-roleplay.server", () => ({
+  ensureProspectAgent: async () => "agent", elevenRequest: async () => new Response(JSON.stringify({ signed_url: "wss://example.test" })),
+  prospectInitiation: () => ({ type: "conversation_initiation_client_data" }), END_ROLEPLAY_MESSAGE: "__vantage_roleplay_end__",
+}));
+vi.mock("ws", () => ({ WebSocket: class {
+  readyState = 1; sent: string[] = []; callbacks: Record<string, (data?: string) => void> = {};
+  constructor() { mocks.sockets.push(this); }
+  once(event: string, callback: () => void) { if (event === "open") queueMicrotask(callback); }
+  on(event: string, callback: (data?: string) => void) { this.callbacks[event] = callback; }
+  send(data: string) { this.sent.push(data); }
+  close() { this.readyState = 3; }
+} }));
+import { bindLiveConnection, type LiveSocket } from "./live-relay.server";
+
+async function connect() {
+  vi.useFakeTimers(); mocks.sockets.length = 0;
+  mocks.claim.mockResolvedValue({ id: "attempt", scenario: {}, learningGuidance: "" }); mocks.store.mockResolvedValue(undefined);
+  let receive: (data: unknown) => void = () => {};
+  const send = vi.fn(); const close = vi.fn();
+  const socket: LiveSocket = { readyState: 1, send, close, onMessage: callback => { receive = callback; }, onClose: () => {}, onError: () => {} };
+  bindLiveConnection(socket, { provider: "elevenlabs" }, { waitUntil: task => { void task.catch(() => {}); } });
+  receive(JSON.stringify({ type: "conversation_initiation_client_data" }));
+  await vi.advanceTimersByTimeAsync(0);
+  const provider = mocks.sockets[0];
+  if (!provider) throw new Error("Provider was not connected");
+  const event = (value: object) => provider.callbacks["message"]?.(JSON.stringify(value));
+  return { send, close, provider, event, receive };
+}
+afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
+describe("Voice startup lifecycle", () => {
+  it("answers early pings without letting them precede metadata in the browser", async () => {
+    const c = await connect();
+    c.event({ type: "ping", ping_event: { event_id: 42 } });
+    c.event({ type: "vad_score", vad_score_event: { vad_score: 0 } });
+    expect(c.provider.sent).toContain(JSON.stringify({ type: "pong", event_id: 42 }));
+    expect(c.send).not.toHaveBeenCalled();
+    c.event({ type: "conversation_initiation_metadata", conversation_initiation_metadata_event: { conversation_id: "session" } });
+    expect(JSON.parse(c.send.mock.calls[0]?.[0] as string).type).toBe("conversation_initiation_metadata");
+    expect(JSON.parse(c.send.mock.calls[1]?.[0] as string).type).toBe("vad_score");
+  });
+  it("allows startup longer than 20 seconds and starts heartbeat timing only after metadata", async () => {
+    const c = await connect();
+    await vi.advanceTimersByTimeAsync(25000);
+    expect(c.close).not.toHaveBeenCalled();
+    c.event({ type: "conversation_initiation_metadata" });
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(c.close).not.toHaveBeenCalled();
+    c.receive(JSON.stringify({ type: "user_activity" }));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(c.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(11000);
+    expect(c.close).toHaveBeenCalledWith(1011, "Voice connection was lost.");
+  });
+});
