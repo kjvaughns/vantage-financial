@@ -4,18 +4,29 @@ import { prospectBehaviorInstructions, prospectRules } from "./prospect-rules.se
 export const PROSPECT_AGENT_NAME = "Vantage Academy Prospect v1";
 export const END_ROLEPLAY_MESSAGE = "__vantage_roleplay_end__";
 
-export const PROSPECT_TTS_MODEL = "eleven_turbo_v2";
+export const PROSPECT_TTS_MODEL = "eleven_v3_conversational";
 
 export function prospectVoiceSettings(scenario: ProspectScenario) {
   const style = scenario.speakingStyle;
   return { voice_id: prospectVoice(scenario), speed: style.speed, stability: style.stability, similarity_boost: 0.75 };
 }
 
+// Natural American Voice Library voices; agents reject live-moderated voices, so check before adding (added to the ElevenLabs account), grouped by client age/gender.
+export const PROSPECT_VOICES = {
+  olderMale: ["TTyZrDYo6LQowrH8mixJ", "11mTCySXpsQ4LnXRqaqE"], // Joseph (raspy), Kenny (talkative)
+  olderFemale: ["5u41aNhyCU6hXOcjPPv0", "xIzR6egd3S3LJZbVW0c1"], // Carol, Margaret
+  male: ["1SM7GgM6IMuvQlz2BwM3"], // Mark: casual middle-aged
+  female: ["kdnRe2koJdOK4Ovxn2DI"], // Eryn: genuine middle-aged
+} as const;
+export const DEFAULT_PROSPECT_VOICE = PROSPECT_VOICES.olderMale[0];
+
 export function prospectVoice(scenario: ProspectScenario) {
-  return scenario.client.gender === "female"
-    ? "XrExE9yKIg1WjnnlVkGX" // Matilda
-    : scenario.age >= 65 ? "pqHfZKP75CvOlQylNhV4" // Bill: mature American
-    : "CwhRBWXzGAHq8TQ4Fs17"; // Roger: middle-aged American
+  const female = scenario.client.gender === "female";
+  const older = scenario.age >= 65;
+  const pool = female ? (older ? PROSPECT_VOICES.olderFemale : PROSPECT_VOICES.female) : (older ? PROSPECT_VOICES.olderMale : PROSPECT_VOICES.male);
+  const key = `${scenario.client.firstName}${scenario.client.lastName ?? ""}`;
+  let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length];
 }
 
 export function elevenProspectPrompt(scenario?: ProspectScenario, learningGuidance = "") {
@@ -37,7 +48,7 @@ export function prospectAgentConfig() {
     name: PROSPECT_AGENT_NAME,
     conversation_config: {
       agent: { first_message: "Hello?", language: "en", prompt: prospectModelConfig() },
-      tts: { voice_id: "CwhRBWXzGAHq8TQ4Fs17", model_id: PROSPECT_TTS_MODEL, agent_output_audio_format: "pcm_16000", stability: 0.45, similarity_boost: 0.75, speed: 1 },
+      tts: { voice_id: DEFAULT_PROSPECT_VOICE, model_id: PROSPECT_TTS_MODEL, agent_output_audio_format: "pcm_16000", stability: 0.45, similarity_boost: 0.75, speed: 1 },
       conversation: { max_duration_seconds: 1200, client_events: ["audio", "interruption", "user_transcript", "agent_response", "agent_response_correction"] },
     },
     platform_settings: {
