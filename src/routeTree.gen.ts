@@ -81,6 +81,7 @@ import { Route as AuthenticatedPortalAcademyCoursesSlugRouteImport } from './rou
 import { Route as AuthenticatedPortalAcademyLibrarySlugRouteImport } from './routes/_authenticated/portal/academy/library.$slug'
 import { Route as AuthenticatedPortalAcademyPresentationsSlugRouteImport } from './routes/_authenticated/portal/academy/presentations.$slug'
 import { Route as AuthenticatedPortalAdminUsersUserIdRouteImport } from './routes/_authenticated/portal/admin/users.$userId'
+import { Route as ApiPublicMediaDriveIdRouteImport } from './routes/api/public/media/drive.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -491,6 +492,11 @@ const AuthenticatedPortalAdminUsersUserIdRoute =
     path: '/$userId',
     getParentRoute: () => AuthenticatedPortalAdminUsersRoute,
   } as any)
+const ApiPublicMediaDriveIdRoute = ApiPublicMediaDriveIdRouteImport.update({
+  id: '/api/public/media/drive/$id',
+  path: '/api/public/media/drive/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -564,6 +570,7 @@ export interface FileRoutesByFullPath {
   '/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -629,6 +636,7 @@ export interface FileRoutesByTo {
   '/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -704,6 +712,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/_authenticated/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/_authenticated/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -779,6 +788,7 @@ export interface FileRouteTypes {
     | '/portal/academy/library/$slug'
     | '/portal/academy/presentations/$slug'
     | '/portal/admin/users/$userId'
+    | '/api/public/media/drive/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -844,6 +854,7 @@ export interface FileRouteTypes {
     | '/portal/academy/library/$slug'
     | '/portal/academy/presentations/$slug'
     | '/portal/admin/users/$userId'
+    | '/api/public/media/drive/$id'
   id:
     | '__root__'
     | '/'
@@ -918,6 +929,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/academy/library/$slug'
     | '/_authenticated/portal/academy/presentations/$slug'
     | '/_authenticated/portal/admin/users/$userId'
+    | '/api/public/media/drive/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -944,6 +956,7 @@ export interface RootRouteChildren {
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
+  ApiPublicMediaDriveIdRoute: typeof ApiPublicMediaDriveIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1452,6 +1465,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalAdminUsersUserIdRouteImport
       parentRoute: typeof AuthenticatedPortalAdminUsersRoute
     }
+    '/api/public/media/drive/$id': {
+      id: '/api/public/media/drive/$id'
+      path: '/api/public/media/drive/$id'
+      fullPath: '/api/public/media/drive/$id'
+      preLoaderRoute: typeof ApiPublicMediaDriveIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1711,6 +1731,7 @@ const rootRouteChildren: RootRouteChildren = {
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
+  ApiPublicMediaDriveIdRoute: ApiPublicMediaDriveIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

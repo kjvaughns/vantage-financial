@@ -53,12 +53,12 @@ export const VantageMedia = forwardRef<VantageMediaHandle, Props>(function Vanta
     retry: false,
   });
 
-  // Files too large to copy into storage stream straight from Drive into the
+  // Files too large to copy into storage stream from Drive through a same-origin proxy (Drive blocks direct cross-site playback) into the
   // Vantage player (Drive supports byte ranges); the Drive embed is only a last resort.
   const [streamFailed, setStreamFailed] = useState(false);
   const driveId = media.kind === "drive" ? media.fetchUrl?.match(/id=([\w-]+)/)?.[1] ?? null : null;
   const driveStream = needsCache && cache.isFetched && !cache.data?.url && driveId && !streamFailed
-    ? `https://drive.usercontent.google.com/download?id=${driveId}&export=download&confirm=t`
+    ? `/api/public/media/drive/${driveId}`
     : null;
   const nativeSrc = directSrc ?? (needsCache ? cache.data?.url ?? driveStream : media.kind === "direct" || media.kind === "unknown" ? media.playbackUrl : null);
   const embedUrl = !nativeSrc && !(needsCache && cache.isLoading) ? media.embedUrl : null;
