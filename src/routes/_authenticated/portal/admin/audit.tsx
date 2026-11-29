@@ -38,7 +38,7 @@ function AuditPage() {
     return (
       <PortalShell>
         <PageBody>
-          <PageHeader title="Audit log" description="System activity across the portal." />
+          <PageHeader title="Audit log" description="A record of important changes made across the portal." />
           <TableSkeleton rows={8} cols={3} />
         </PageBody>
       </PortalShell>
@@ -49,7 +49,7 @@ function AuditPage() {
     return (
       <PortalShell>
         <PageBody>
-          <PageHeader title="Audit log" description="System activity across the portal." />
+          <PageHeader title="Audit log" description="A record of important changes made across the portal." />
           <TableWrap>
             <ErrorState description="We couldn't load the audit log." onRetry={() => q.refetch()} />
           </TableWrap>
@@ -61,7 +61,7 @@ function AuditPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Audit log" description="System activity across the portal." />
+        <PageHeader title="Audit log" description="A record of important changes made across the portal." />
         <Toolbar className="mb-4">
           <Select value={action} onChange={(e) => setAction(e.target.value)} className="h-9 w-auto text-[12.5px]">
             {ACTIONS.map((a) => (

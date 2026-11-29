@@ -65,8 +65,8 @@ function DialerPage() {
 
   return (
     <PortalShell>
-      <PageHeader title="Dialer Support" description="Manage your dialer lead types and states. Dialer support reviews requests every morning." />
       <PageBody>
+      <PageHeader title="Dialer Support" description="See your dialer login and request the lead types and states you want. Requests are reviewed every morning." />
         {q.data?.isSuperAdmin && (
           <div className="mb-4 flex flex-wrap items-center gap-2 rounded-[10px] border px-3 py-2" style={{ borderColor: "var(--p-gold)", background: "color-mix(in oklab, var(--p-gold) 8%, transparent)" }}>
             <span className="p-label">Acting for</span>

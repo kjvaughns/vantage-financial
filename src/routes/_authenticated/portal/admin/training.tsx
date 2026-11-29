@@ -31,12 +31,12 @@ function AdminTrainingPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Training Admin" description="Review the recording each trainee selected for homework." actions={<Link to="/portal/training" search={{ tab: "days" }} className={btnClass("secondary", "sm")}><ExternalLink size={14} /> Training Hub</Link>} />
+        <PageHeader title="Training Admin" description="Review each trainee’s submitted homework recording, then approve it or ask for another rep." actions={<Link to="/portal/training" search={{ tab: "days" }} className={btnClass("secondary", "sm")}><ExternalLink size={14} /> Training Hub</Link>} />
         <Tabs
           value={view}
           onChange={setView}
           tabs={[
-            { value: "agents", label: `Trainees${total ? ` (${total} to review)` : ""}` },
+            { value: "agents", label: `Review queue${total ? ` (${total})` : ""}` },
             { value: "cleared", label: "Cleared to call" },
             { value: "content", label: "Lessons & quizzes" },
           ]}

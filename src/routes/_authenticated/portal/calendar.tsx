@@ -118,7 +118,7 @@ function CalendarPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Calendar" description="Appointments and tasks across your pipeline." />
+        <PageHeader title="Calendar" description="Your interviews, appointments and task due dates. Today is highlighted in gold." />
 
         <Toolbar className="mb-4">
           <SegmentedControl

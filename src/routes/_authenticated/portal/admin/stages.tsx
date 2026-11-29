@@ -38,7 +38,7 @@ function StagesPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Pipeline stages" description="Configure the recruiting pipeline stages, colors, and order." />
+        <PageHeader title="Pipeline stages" description="Set the recruiting stages applicants move through, with their colors and order." />
         <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
           {isLoading ? (
             <TableSkeleton rows={5} cols={5} />

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { PageHeader, PageBody, TableWrap, Table, THead, TH, TR, TD } from "@/components/portal/ui";
+import { PageHeader, PageBody } from "@/components/portal/ui";
 
 export const Route = createFileRoute("/_authenticated/portal/admin/")({
   head: () => ({ meta: [{ title: "Admin — Vantage Portal" }, { name: "robots", content: "noindex" }] }),
@@ -22,43 +22,19 @@ function AdminHome() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Admin" description="Platform controls" />
-        <TableWrap>
-          <Table>
-            <THead>
-              <TH>Area</TH>
-              <TH>Description</TH>
-              <TH align="right" />
-            </THead>
-            <tbody>
-              {CARDS.map((c) => (
-                <TR key={c.to}>
-                  <TD>
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] text-[14px]"
-                        style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}
-                      >
-                        {c.icon}
-                      </span>
-                      <span className="p-card-title truncate">{c.label}</span>
-                    </div>
-                  </TD>
-                  <TD className="p-secondary">{c.desc}</TD>
-                  <TD align="right">
-                    <Link
-                      to={c.to}
-                      className="p-focus text-[13px] font-semibold"
-                      style={{ color: "var(--p-gold)" }}
-                    >
-                      Manage →
-                    </Link>
-                  </TD>
-                </TR>
-              ))}
-            </tbody>
-          </Table>
-        </TableWrap>
+        <PageHeader title="Admin" description="Manage users, recruiting stages, training, emails and settings for the whole agency." />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {CARDS.map((c) => (
+            <Link key={c.to} to={c.to} className="p-panel p-focus flex items-start gap-3 px-4 py-4 transition-colors hover:[border-color:var(--p-border-strong)]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-[15px]" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}>{c.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="p-card-title block truncate">{c.label}</span>
+                <span className="p-secondary mt-0.5 block text-[13px] leading-snug">{c.desc}</span>
+              </span>
+              <span className="shrink-0 text-[13px] font-semibold" style={{ color: "var(--p-gold)" }} aria-hidden>→</span>
+            </Link>
+          ))}
+        </div>
       </PageBody>
     </PortalShell>
   );

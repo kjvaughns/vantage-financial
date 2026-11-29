@@ -228,7 +228,7 @@ function LandingPage() {
               Build a real career in <span className="vantage-gold-text">life insurance</span>
             </h1>
 
-            <div className="mt-9 w-full overflow-hidden rounded-[8px] border border-vantage-gold/30 bg-black shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+            <div className="mt-9 w-full overflow-hidden rounded-[14px] border border-vantage-gold/30 bg-black shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
               <iframe
                 className="aspect-video w-full"
                 src="https://www.youtube-nocookie.com/embed/F6PHSd9JtQs?rel=0"
@@ -280,7 +280,7 @@ function LandingPage() {
       </div>
 
       {/* KEY OPPORTUNITY HIGHLIGHTS */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead kicker="The Opportunity" title="Why serious agents apply" />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {highlights.map((o) => (
@@ -303,7 +303,7 @@ function LandingPage() {
       </div>
 
       {/* WHAT IS Vantage */}
-      <div id="about" className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div id="about" className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead
           kicker="Who We Are"
           title="What is Vantage Financial?"
@@ -323,7 +323,7 @@ function LandingPage() {
       </div>
 
       {/* WHY SERIOUS AGENTS CHOOSE Vantage */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead kicker="Built for Producers" title="Why serious agents choose Vantage" />
         <div className="grid gap-4 md:grid-cols-3">
           {whyCols.map((c) => (
@@ -346,7 +346,7 @@ function LandingPage() {
       </div>
 
       {/* LICENSED & UNLICENSED PATHS */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead kicker="Two Ways In" title="Licensed or unlicensed, there's a path forward" />
         <div className="grid gap-4 md:grid-cols-2">
           <div className="vantage-card flex flex-col gap-4 p-8">
@@ -391,7 +391,7 @@ function LandingPage() {
       </div>
 
       {/* 1-ON-1 INTERVIEW CTA */}
-      <div id="interview" className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div id="interview" className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <div className="vantage-card vantage-card-gold grid gap-8 p-10 md:grid-cols-2 md:p-14">
           <div>
             <div className="mb-3 vantage-kicker">The Full Opportunity</div>
@@ -438,7 +438,7 @@ function LandingPage() {
 
 
       {/* WHO THIS IS FOR */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead kicker="Selective by Design" title="Who we are looking for" />
         <div className="vantage-card p-8 md:p-10">
           <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -457,7 +457,7 @@ function LandingPage() {
       </div>
 
       {/* TESTIMONIALS */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <SectionHead kicker="Agent Voices" title="Results from our agents" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {testimonials.map((t) => (
@@ -481,7 +481,7 @@ function LandingPage() {
       </div>
 
       {/* AGENCY OWNERS */}
-      <div className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <div className="vantage-card flex flex-col items-start justify-between gap-6 p-8 md:flex-row md:items-center md:p-10">
           <div>
             <div className="mb-2 vantage-kicker">Powered by InsuraCloud</div>
@@ -493,7 +493,7 @@ function LandingPage() {
       </div>
 
       {/* FAQ */}
-      <div id="faq" className="mx-auto max-w-[900px] px-6 pt-24 md:px-8">
+      <div id="faq" className="mx-auto max-w-[900px] px-6 pt-20 md:px-8">
         <SectionHead kicker="FAQ" title="The straight answers" />
         <div className="flex flex-col gap-3">
           {faqs.map((f, i) => (
@@ -522,7 +522,7 @@ function LandingPage() {
       </div>
 
       {/* APPLY CTA */}
-      <div id="apply" className="mx-auto max-w-[1240px] px-6 pt-24 md:px-8">
+      <div id="apply" className="mx-auto max-w-[1240px] px-6 pt-20 md:px-8">
         <div className="vantage-card vantage-card-gold grid gap-8 p-10 md:grid-cols-2 md:p-14">
           <div>
             <h2 className="font-display text-[clamp(40px,5vw,70px)] leading-[0.94]">

@@ -285,6 +285,31 @@ export function ApplicantRecord({
           </Badge>
         </div>
 
+        {/* At-a-glance summary */}
+        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-4">
+          <div className="min-w-0"><div className="p-label mb-0.5">License</div><div className="truncate font-medium">{a.licensed ? "Licensed" : "Not licensed yet"}</div></div>
+          <div className="min-w-0"><div className="p-label mb-0.5">Recruiter</div><div className="truncate font-medium">{usersQ.data?.users.find((u) => u.id === a.assigned_recruiter_id)?.name ?? "—"}</div></div>
+          <div className="min-w-0"><div className="p-label mb-0.5">Upline</div><div className="truncate font-medium">{leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "—"}</div></div>
+          <div className="min-w-0"><div className="p-label mb-0.5">In this stage</div><div className="truncate font-medium">{a.stage_entered_at ? `${Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000))} days` : "—"}</div></div>
+        </div>
+        {(() => {
+          const next = !a.overview_scheduled_at && !a.overview_completed_at
+            ? "Book their interview or overview meeting."
+            : !a.overview_completed_at
+              ? "Mark the overview meeting complete once it happens."
+              : !a.portal_profile_id
+                ? "Promote them to agent to start onboarding."
+                : !a.assigned_agentlink_link_id
+                  ? "Assign an AgentLink contracting link."
+                  : "Follow their onboarding and training progress.";
+          return (
+            <div className="flex items-center gap-3 rounded-[10px] border px-4 py-3 text-[13.5px]" style={{ borderColor: "var(--p-gold)", background: "var(--p-gold-soft)" }}>
+              <span className="p-label shrink-0" style={{ color: "var(--p-gold-hi)" }}>Next step</span>
+              <span className="min-w-0">{next}</span>
+            </div>
+          );
+        })()}
+
         {/* Quick actions */}
         <div className="flex flex-wrap gap-1.5">
           <QuickAction href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />

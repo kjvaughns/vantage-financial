@@ -62,7 +62,7 @@ function SettingsPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="System settings" description="Global platform configuration and defaults." />
+        <PageHeader title="System settings" description="Agency-wide settings and defaults." />
         <Panel title="Recruiting links" description="Default scheduling links used across the recruiting flow." padded>
           {isLoading ? (
             <TextSkeleton lines={6} />

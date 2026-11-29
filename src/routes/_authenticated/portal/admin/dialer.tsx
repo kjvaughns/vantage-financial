@@ -45,9 +45,9 @@ function AdminDialer() {
 
   return (
     <PortalShell>
+      <PageBody>
       <PageHeader title="Dialer Access" description="Every active agent on the platform. Activate agents who already have a login in the sheet, or turn access off."
         actions={<a href={DIALER_SHEET_URL} target="_blank" rel="noreferrer" className={btnClass("primary")}>Open sheet</a>} />
-      <PageBody>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agents" className="h-8 max-w-[220px] text-[13px]" />
           {FILTERS.map((f) => (

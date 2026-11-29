@@ -8,6 +8,7 @@ import { listTasks, createTask, toggleTask, deleteTask } from "@/lib/portal.func
 import { DateTimePicker } from "@/components/vantage/date-time-picker";
 import {
   PageHeader,
+  MetricCard,
   PageBody,
   Panel,
   Button,
@@ -158,6 +159,22 @@ function TasksPage() {
               />
             </Field>
           </Panel>
+
+          {(() => {
+            const now = new Date();
+            const endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
+            const open = tasks.filter((t: any) => !t.completed_at);
+            const overdue = open.filter((t: any) => t.due_at && new Date(t.due_at) < now).length;
+            const today = open.filter((t: any) => t.due_at && new Date(t.due_at) >= now && new Date(t.due_at) <= endOfDay).length;
+            const upcoming = open.filter((t: any) => !t.due_at || new Date(t.due_at) > endOfDay).length;
+            return (
+              <div className="grid grid-cols-3 gap-3">
+                <MetricCard label="Overdue" value={overdue} accent={overdue > 0} />
+                <MetricCard label="Due today" value={today} />
+                <MetricCard label="Upcoming" value={upcoming} />
+              </div>
+            );
+          })()}
 
           <Toolbar>
             <SegmentedControl

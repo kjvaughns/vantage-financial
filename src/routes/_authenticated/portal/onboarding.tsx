@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import {
   PageHeader,
+  StepTrack,
   PageBody,
   Panel,
   Button,
@@ -189,6 +190,15 @@ function OnboardingPage() {
               />
             </div>
           </Panel>
+
+          <StepTrack
+            label="Onboarding steps"
+            steps={defs.map((d, i) => ({
+              key: d.step_key,
+              title: d.title,
+              state: stepState(steps, d.step_key).completed ? "done" : i === currentIndex ? "current" : "open",
+            }))}
+          />
 
           {allDone && <CompletionPanel />}
 

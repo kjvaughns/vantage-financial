@@ -83,7 +83,7 @@ function UsersPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Users & roles" description="Grant admin, manager, or agent access; toggle activation and teams." />
+        <PageHeader title="Users & roles" description="Give people the right access, assign teams, and turn accounts on or off." />
         <Toolbar className="mb-4">
           <SearchField value={q} onChange={setQ} placeholder="Search name or email…" />
           <div className="ml-auto p-muted">{users.length} user(s)</div>
