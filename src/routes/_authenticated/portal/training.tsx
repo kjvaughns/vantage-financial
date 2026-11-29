@@ -197,7 +197,7 @@ function TrainingPage() {
             {nextPreparation && content.data?.course && <Link to="/portal/academy/courses/$slug" params={{ slug: content.data.course.slug ?? "vantage-onboarding-course" }} search={{ lesson: nextPreparation.id }} className={btnClass("primary", "sm")}><Play size={14} /> {nextPreparation.title}</Link>}
           </Panel>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {q.data?.clearedAt && (
               <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="green">Cleared to call</Badge> You passed your release call. Get on the phones.</div></Panel>
             )}
@@ -226,49 +226,57 @@ function DayCard({
   const { day, state, latest } = entry;
   const locked = state === "locked";
   return (
-    <Panel
-      title={
-        <Button variant="ghost" type="button" onClick={locked ? undefined : onToggle} className="!h-auto !whitespace-normal text-left" disabled={locked}>
-          {locked ? <Lock size={14} aria-hidden /> : state === "approved" ? <Check size={14} aria-hidden /> : null}
-          <span>{day.day_label ? `${day.day_label} · ` : ""}{day.title}</span>
-        </Button>
-      }
-      actions={<div className="flex items-center gap-2"><NewContentBadge createdAt={day.created_at} /><Badge tone={STATE_TONE[state]}>{STATE_LABEL[state]}</Badge></div>}
-    >
-      {locked ? (
-        <p className="text-[13px] text-muted-foreground">Available after onboarding is complete.</p>
-      ) : !open ? (
-        <Button size="sm" variant="ghost" onClick={onToggle}>Open <ChevronRight size={14} /></Button>
-      ) : (
-        <DayBody day={day} state={state} latest={latest} />
+    <div className={open ? "p-panel" : "p-panel overflow-hidden"}>
+      <button
+        type="button"
+        onClick={locked ? undefined : onToggle}
+        disabled={locked}
+        aria-expanded={open}
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-60 sm:px-5"
+      >
+        <span className="flex min-w-0 items-center gap-2 text-[14px] font-medium">
+          {locked ? <Lock size={14} aria-hidden className="shrink-0" /> : state === "approved" ? <Check size={14} aria-hidden className="shrink-0 text-[var(--p-green)]" /> : null}
+          <span className="truncate">{day.day_label ? `${day.day_label} · ` : ""}{day.title}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          <NewContentBadge createdAt={day.created_at} />
+          <Badge tone={STATE_TONE[state]}>{STATE_LABEL[state]}</Badge>
+          {!locked && <ChevronRight size={16} aria-hidden className={open ? "rotate-90 transition-transform" : "transition-transform"} />}
+        </span>
+      </button>
+      {open && !locked && (
+        <div className="border-t border-border px-4 py-4 sm:px-5">
+          <DayBody day={day} state={state} latest={latest} />
+        </div>
       )}
-    </Panel>
+    </div>
   );
 }
 
-/** Slim "where you are today" line: one small numbered step per stage, wrapping instead of truncating. */
-function DayStepLine({ flow, firstOpen }: { flow: { key: string; title: string; done: boolean }[]; firstOpen: number }) {
-  const tone = (state: "done" | "current" | "open") =>
-    state === "done"
-      ? { ring: "var(--p-green)", bg: "rgba(63,179,127,0.14)", fg: "var(--p-green)" }
-      : state === "current"
-        ? { ring: "var(--p-gold)", bg: "var(--p-gold-soft)", fg: "var(--p-gold-hi)" }
-        : { ring: "var(--p-border)", bg: "var(--p-raised)", fg: "var(--p-text-3)" };
+type StepKey = "watch" | "quiz" | "roleplay";
+
+/** Clickable step switcher: shows one step of the day at a time so the page stays short. */
+function DayStepLine({ flow, active, onSelect }: { flow: { key: StepKey; title: string; done: boolean }[]; active: StepKey; onSelect: (k: StepKey) => void }) {
   return (
-    <ol aria-label="Day steps" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+    <ol aria-label="Day steps" className="flex flex-wrap items-center gap-2 text-[13px]">
       {flow.map((f, i) => {
-        const state: "done" | "current" | "open" = f.done ? "done" : i === firstOpen ? "current" : "open";
-        const t = tone(state);
+        const isActive = f.key === active;
         return (
-          <li key={f.key} aria-current={state === "current" ? "step" : undefined} className="flex items-center gap-2">
-            <span
-              className="grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-semibold tabular-nums"
-              style={{ borderColor: t.ring, background: t.bg, color: t.fg }}
-              aria-hidden
+          <li key={f.key}>
+            <button
+              type="button"
+              onClick={() => onSelect(f.key)}
+              aria-current={isActive ? "step" : undefined}
+              className="flex items-center gap-2 rounded-full border px-3 py-1.5 transition-colors"
+              style={{
+                borderColor: isActive ? "var(--p-gold)" : "var(--p-border)",
+                background: isActive ? "var(--p-gold-soft)" : "var(--p-raised)",
+                color: isActive ? "var(--p-gold-hi)" : f.done ? "var(--p-green)" : "var(--p-text-2)",
+              }}
             >
-              {f.done ? "✓" : i + 1}
-            </span>
-            <span style={{ color: state === "open" ? "var(--p-text-3)" : "var(--p-text)" }}>{f.title}</span>
+              <span className="text-[11px] font-semibold tabular-nums" aria-hidden>{f.done ? "✓" : i + 1}</span>
+              {f.title}
+            </button>
           </li>
         );
       })}
@@ -290,36 +298,44 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
   const watched = !!learning.data?.completedAt;
   const quizPassed = day.is_release || (!!knowledge.data && (!knowledge.data.required || knowledge.data.passed));
   const submitted = state === "submitted" || state === "approved";
-  const flow: { key: string; title: string; done: boolean }[] = [
-    { key: "watch", title: "Watch lesson", done: watched },
-    ...(day.is_release ? [] : [{ key: "quiz", title: "Pass quiz", done: quizPassed }]),
-    { key: "roleplay", title: "Roleplay", done: submitted },
-    { key: "submit", title: day.is_release ? "Submit for release" : "Submit homework", done: submitted },
+  const flow: { key: StepKey; title: string; done: boolean }[] = [
+    { key: "watch", title: day.is_release ? "Prepare" : "Watch lesson", done: watched },
+    ...(day.is_release ? [] : [{ key: "quiz" as StepKey, title: "Pass quiz", done: quizPassed }]),
+    { key: "roleplay", title: day.is_release ? "Roleplay & submit for release" : "Roleplay & submit homework", done: submitted },
   ];
-  const firstOpen = flow.findIndex((f) => !f.done);
+  const suggested = flow.find((f) => !f.done)?.key ?? "roleplay";
+  const [picked, setPicked] = useState<StepKey | null>(null);
+  const active = picked ?? suggested;
   return (
     <div className="space-y-4 text-[14px]">
-      <DayStepLine flow={flow} firstOpen={firstOpen} />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Live lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
-      <p className="text-muted-foreground">Join this lesson live during training. It stays here so you can rewatch it whenever you want a refresher.</p>
-      {day.video_url ? (
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]"><div className="min-w-0"><VantageMedia ref={player} url={day.video_url} kind="video" title={day.title} onTime={setCurrentMs} /></div><PersonalLessonNotes targetType="day" targetId={day.id} currentMs={currentMs} onSeek={ms => player.current?.seek(ms)} /></div>
-      ) : null}
-      {day.objective && <div><div className="p-label mb-1">Training objective</div>{day.objective}</div>}
-      <div><div className="p-label mb-1">How it works</div><p>{day.is_release ? "Complete your release roleplay with the Vantage AI Sales Coach. Every attempt is recorded automatically. Review your attempts and submit the one you want your trainer to evaluate for release." : "Watch the lesson, pass the knowledge check, then practice with the Vantage AI Sales Coach. Every roleplay is recorded automatically. Make as many attempts as you want, then choose your best one and submit it for homework."}</p></div>
-      <Button size="sm" disabled={!!learning.data?.completedAt} loading={complete.isPending} onClick={() => complete.mutate()}>{learning.data?.completedAt ? <Check size={14} /> : null}{learning.data?.completedAt ? "Lesson complete" : "Mark lesson complete"}</Button>
-      {!day.is_release && <DayKnowledgeCheck dayId={day.id} />}
-      <h3 className="border-t border-border pt-5 font-semibold">03 / Recorded roleplay</h3>
-      <p className="text-sm text-muted-foreground">Your roleplay starts recording automatically. You can stop, review, and try again as many times as you like before {day.is_release ? "choosing the attempt to submit for release review" : "submitting homework"}.</p>
-      {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the knowledge check to unlock recorded roleplay."}</p>}
-      {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved" && (state !== "submitted" || day.is_release)} />}
-      {day.checklist?.length > 0 && (
-        <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
+      <DayStepLine flow={flow} active={active} onSelect={setPicked} />
+      {active === "watch" && (
+        <div className="space-y-4">
+          {day.video_url ? (
+            <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]"><div className="min-w-0"><VantageMedia ref={player} url={day.video_url} kind="video" title={day.title} onTime={setCurrentMs} /></div><PersonalLessonNotes targetType="day" targetId={day.id} currentMs={currentMs} onSeek={ms => player.current?.seek(ms)} /></div>
+          ) : <p className="text-muted-foreground">This lesson happens live during training. A replay will appear here.</p>}
+          {day.objective && <div><div className="p-label mb-1">Objective</div>{day.objective}</div>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" disabled={watched} loading={complete.isPending} onClick={() => complete.mutate()}>{watched ? <Check size={14} /> : null}{watched ? "Lesson complete" : "Mark lesson complete"}</Button>
+            {watched && <Button size="sm" variant="ghost" onClick={() => setPicked(day.is_release ? "roleplay" : "quiz")}>Next step <ChevronRight size={14} /></Button>}
+          </div>
+        </div>
       )}
-      {latest?.feedback && (
-        <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
+      {active === "quiz" && !day.is_release && <DayKnowledgeCheck dayId={day.id} />}
+      {active === "roleplay" && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">Every attempt records automatically. Try as many times as you like, then submit your best one{day.is_release ? " for release review" : " for homework"}.</p>
+          {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the quiz to unlock the roleplay."}</p>}
+          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved" && (state !== "submitted" || day.is_release)} />}
+          {day.checklist?.length > 0 && (
+            <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
+          )}
+          {latest?.feedback && (
+            <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
+          )}
+          {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your release attempt was submitted for trainer review. You can still practice and submit another." : "Your chosen attempt was submitted for homework. Your trainer will review it."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
+        </div>
       )}
-      {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your chosen release attempt was submitted. Your trainer will review that recording. You can still practice and submit another release attempt." : "Your chosen attempt was submitted for homework. Your trainer will review that recording; your other attempts remain in your practice history."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
     </div>
   );
 }
