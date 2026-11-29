@@ -1597,6 +1597,7 @@ export type Database = {
       }
       interview_calendars: {
         Row: {
+          audience: string
           created_at: string
           enabled: boolean
           encrypted_api_key: string
@@ -1610,6 +1611,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          audience?: string
           created_at?: string
           enabled?: boolean
           encrypted_api_key: string
@@ -1623,6 +1625,7 @@ export type Database = {
           username: string
         }
         Update: {
+          audience?: string
           created_at?: string
           enabled?: boolean
           encrypted_api_key?: string
@@ -3292,6 +3295,10 @@ export type Database = {
           _username: string
         }
         Returns: string
+      }
+      replace_interview_calendars: {
+        Args: { _events: Json; _owner: string }
+        Returns: undefined
       }
       resend_invitation: { Args: { _id: string }; Returns: Json }
       resolve_applicant_upline: {

@@ -4,10 +4,10 @@ import { SarahContact } from "@/components/vantage/sarah-contact";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { LicensedNextSteps } from "@/components/vantage/next-steps-sections";
 import { PublicShell } from "@/components/vantage/brand";
 import { trackApplicationLead } from "@/lib/meta-pixel";
 import { CalBookingCard } from "@/components/vantage/cal-booking-card";
-import { DISCORD_INVITE_URL } from "@/lib/next-steps";
 import {
   getOverviewBooking,
   getSchedulingContext,
@@ -114,56 +114,7 @@ function LicensedComplete() {
           scheduled={String(ctx.scheduling_status ?? "").includes("sched")}
         />
 
-        {/* Licensed-agent resources — prep for the call and the team Discord */}
-        <div className="mt-6 grid gap-4 text-left md:grid-cols-2">
-          <div className="vantage-card flex flex-col gap-3 p-6">
-            <div className="font-display text-[20px] leading-tight text-vantage-ivory">
-              Have these ready for the call
-            </div>
-            <ul className="flex flex-col gap-2.5">
-              {CALL_PREP.map((p) => (
-                <li key={p} className="flex items-start gap-3 text-[14px] leading-relaxed text-vantage-fog">
-                  <span className="mt-[7px] h-1.5 w-1.5 flex-none rounded-full bg-vantage-gold" />
-                  {p}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="vantage-card flex flex-col gap-3 p-6">
-            <div className="font-display text-[20px] leading-tight text-vantage-ivory">
-              Join the Vantage Discord
-            </div>
-            <p className="text-[13.5px] leading-relaxed text-vantage-dim">
-              Training, carrier updates, announcements, and the producers who'll help you get writing
-              business fast.
-            </p>
-            <a
-              href={DISCORD_INVITE_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="vantage-btn-ghost mt-auto px-5 py-3 text-center text-[14px]"
-            >
-              Join the Discord →
-            </a>
-          </div>
-        </div>
-
-        {/* What happens next — licensed producer track, no pre-licensing */}
-        <div className="mt-12 text-left">
-          <div className="vantage-kicker mb-4">What happens next</div>
-          <div className="grid gap-4 md:grid-cols-3">
-            {LICENSED_STEPS.map((s) => (
-              <div key={s.n} className="vantage-card flex flex-col gap-2.5 p-6">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-vantage-gold/50 font-display text-[18px] text-vantage-gold">
-                  {s.n}
-                </div>
-                <div className="font-display text-[20px] leading-tight text-vantage-ivory">{s.t}</div>
-                <div className="text-[13.5px] leading-relaxed text-vantage-dim">{s.d}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <LicensedNextSteps />
 
         <SarahContact publicView firstName={firstName} />
         <div className="mt-8">
@@ -174,28 +125,3 @@ function LicensedComplete() {
   );
 }
 
-const CALL_PREP = [
-  "Your NPN (National Producer Number)",
-  "States you're licensed in, plus any lines beyond life",
-  "Carriers you're currently appointed with and your release status",
-  "Roughly what you're writing now, and what you want to be writing",
-  "If you have agents joining you, how many and where they're licensed",
-];
-
-const LICENSED_STEPS = [
-  {
-    n: "1",
-    t: "Watch the video, then take the call",
-    d: "The video covers the opportunity so we can spend the call on your business, not the basics.",
-  },
-  {
-    n: "2",
-    t: "Get contracted",
-    d: "We handle carrier contracting and appointments, and set your comp level and override structure.",
-  },
-  {
-    n: "3",
-    t: "Onboard and start writing",
-    d: "AgentLink contracting, lead flow turned on, and live training with the team — usually within days.",
-  },
-];

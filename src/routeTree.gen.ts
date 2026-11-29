@@ -15,10 +15,12 @@ import { Route as AgencyRouteImport } from './routes/agency'
 import { Route as ApplicationCompleteRouteImport } from './routes/application-complete'
 import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as EvaluationRouteImport } from './routes/evaluation'
+import { Route as LicensedRouteImport } from './routes/licensed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as UnlicensedRouteImport } from './routes/unlicensed'
 import { Route as WatchRouteImport } from './routes/watch'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AuthenticatedPortalRouteRouteImport } from './routes/_authenticated/portal/route'
@@ -114,6 +116,11 @@ const EvaluationRoute = EvaluationRouteImport.update({
   path: '/evaluation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LicensedRoute = LicensedRouteImport.update({
+  id: '/licensed',
+  path: '/licensed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -132,6 +139,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ScheduleRoute = ScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UnlicensedRoute = UnlicensedRouteImport.update({
+  id: '/unlicensed',
+  path: '/unlicensed',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WatchRoute = WatchRouteImport.update({
@@ -518,10 +530,12 @@ export interface FileRoutesByFullPath {
   '/application-complete': typeof ApplicationCompleteRouteWithChildren
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/portal': typeof AuthenticatedPortalRouteRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -592,10 +606,12 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/agency/apply': typeof AgencyApplyRoute
@@ -664,10 +680,12 @@ export interface FileRoutesById {
   '/application-complete': typeof ApplicationCompleteRouteWithChildren
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRouteRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -742,10 +760,12 @@ export interface FileRouteTypes {
     | '/application-complete'
     | '/apply'
     | '/evaluation'
+    | '/licensed'
     | '/login'
     | '/mcp'
     | '/reset-password'
     | '/schedule'
+    | '/unlicensed'
     | '/watch'
     | '/portal'
     | '/.well-known/oauth-protected-resource'
@@ -816,10 +836,12 @@ export interface FileRouteTypes {
     | '/'
     | '/apply'
     | '/evaluation'
+    | '/licensed'
     | '/login'
     | '/mcp'
     | '/reset-password'
     | '/schedule'
+    | '/unlicensed'
     | '/watch'
     | '/.well-known/oauth-protected-resource'
     | '/agency/apply'
@@ -887,10 +909,12 @@ export interface FileRouteTypes {
     | '/application-complete'
     | '/apply'
     | '/evaluation'
+    | '/licensed'
     | '/login'
     | '/mcp'
     | '/reset-password'
     | '/schedule'
+    | '/unlicensed'
     | '/watch'
     | '/_authenticated/portal'
     | '/.well-known/oauth-protected-resource'
@@ -965,10 +989,12 @@ export interface RootRouteChildren {
   ApplicationCompleteRoute: typeof ApplicationCompleteRouteWithChildren
   ApplyRoute: typeof ApplyRoute
   EvaluationRoute: typeof EvaluationRoute
+  LicensedRoute: typeof LicensedRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScheduleRoute: typeof ScheduleRoute
+  UnlicensedRoute: typeof UnlicensedRoute
   WatchRoute: typeof WatchRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   CoursePurchasedTokenRoute: typeof CoursePurchasedTokenRoute
@@ -1029,6 +1055,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EvaluationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/licensed': {
+      id: '/licensed'
+      path: '/licensed'
+      fullPath: '/licensed'
+      preLoaderRoute: typeof LicensedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -1055,6 +1088,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/schedule'
       preLoaderRoute: typeof ScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/unlicensed': {
+      id: '/unlicensed'
+      path: '/unlicensed'
+      fullPath: '/unlicensed'
+      preLoaderRoute: typeof UnlicensedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/watch': {
@@ -1757,10 +1797,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApplicationCompleteRoute: ApplicationCompleteRouteWithChildren,
   ApplyRoute: ApplyRoute,
   EvaluationRoute: EvaluationRoute,
+  LicensedRoute: LicensedRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ScheduleRoute: ScheduleRoute,
+  UnlicensedRoute: UnlicensedRoute,
   WatchRoute: WatchRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,

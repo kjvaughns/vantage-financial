@@ -14,3 +14,13 @@ export function bookingPayload(input: { startIso: string; name: string; email: s
     bookingFieldsResponses: { ...(!calendar.custom ? { "Recruit-Status": input.licensed ? "Licensed" : "Unlicensed", ...(input.instagram ? { "Instagram-Handle": input.instagram } : {}) } : {}), ...(input.notes ? { notes: input.notes } : {}) },
   };
 }
+export type CalendarAudience = "both" | "licensed" | "unlicensed";
+/** Whether a leader's interview event takes applicants with this license status. */
+export function audienceCovers(audience: string, licensed: boolean) {
+  return audience === "both" || audience === (licensed ? "licensed" : "unlicensed");
+}
+/** Each applicant group may be covered by at most one event per leader. */
+export function audienceConflict(audiences: string[]) {
+  for (const group of [true, false]) if (audiences.filter((a) => audienceCovers(a, group)).length > 1) return `Only one event can be for ${group ? "licensed" : "unlicensed"} applicants.`;
+  return null;
+}

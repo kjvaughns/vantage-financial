@@ -27,3 +27,20 @@ describe("team interview calendar rules", () => {
     expect(bookingPayload({ startIso: "2026-11-19T18:00:00Z", name: "Applicant", email: "applicant@example.com", licensed: false }, { username: "kjvaughns", eventSlug: "15min", timezone: "America/Chicago", custom: false }).bookingFieldsResponses["Recruit-Status"]).toBe("Unlicensed");
   });
 });
+
+import { audienceCovers, audienceConflict } from "./rules";
+describe("leader calendar audiences", () => {
+  it("an unlicensed-only link passes licensed applicants upline", () => {
+    expect(audienceCovers("unlicensed", true)).toBe(false);
+    expect(audienceCovers("unlicensed", false)).toBe(true);
+  });
+  it("a both link takes licensed and unlicensed applicants", () => {
+    expect(audienceCovers("both", true)).toBe(true);
+    expect(audienceCovers("both", false)).toBe(true);
+  });
+  it("allows separate licensed and unlicensed events", () => expect(audienceConflict(["licensed", "unlicensed"])).toBeNull());
+  it("rejects two events for the same applicants", () => {
+    expect(audienceConflict(["both", "unlicensed"])).not.toBeNull();
+    expect(audienceConflict(["licensed", "licensed"])).not.toBeNull();
+  });
+});

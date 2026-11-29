@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { audienceCovers } from "./rules";
 export type InterviewCalendar = { id: string | null; ownerId: string | null; username: string; eventSlug: string; eventTypeId?: number; timezone: string; apiKey: string; custom: boolean; format: InterviewFormat };
 export type InterviewFormat = "one_on_one" | "group";
 export function primaryCalendar(): InterviewCalendar {
@@ -26,37 +27,59 @@ export async function calendarById(id: string): Promise<InterviewCalendar> {
   if (error || !data) throw new Error("This interview calendar is unavailable. Please contact your team.");
   return { id: data.id, ownerId: data.owner_id, username: data.username, eventSlug: data.event_slug, eventTypeId: data.event_type_id, timezone: data.timezone, apiKey: await decryptApiKey(data.encrypted_api_key), custom: !(data.username === "kjvaughns" && data.event_slug === "15min"), format: data.interview_format === "group" ? "group" : "one_on_one" };
 }
-/** Unlicensed applicants join the company-wide group session when one is enabled. */
+/**
+ * Walk up from the nearest recruiting leader: the first leader whose event covers the applicant's
+ * license status books them; otherwise unlicensed applicants use the company group session, then the company calendar.
+ */
 export async function calendarForApplicant(recruiterId: string | null | undefined, licensed: boolean | null | undefined): Promise<InterviewCalendar> {
+  let leader: string | null = null;
+  if (recruiterId) {
+    const { data: recruiter, error: recruiterError } = await supabaseAdmin.from("profiles").select("id,is_active,can_receive_applicants").eq("id", recruiterId).maybeSingle();
+    if (recruiterError) throw new Error("Could not check your recruiting team.");
+    if (recruiter?.is_active && recruiter.can_receive_applicants) {
+      const { data, error } = await supabaseAdmin.rpc("resolve_applicant_upline", { _recruiter: recruiterId });
+      if (error) throw new Error("Could not resolve your team's interview calendar.");
+      leader = data;
+    }
+  }
+  return calendarFromLeaderChain(leader, licensed);
+}
+/** Agency strategy calls (licensed null) use licensed routing and never the unlicensed group session. */
+async function calendarFromLeaderChain(start: string | null | undefined, licensed: boolean | null | undefined): Promise<InterviewCalendar> {
+  const isLicensed = licensed !== false;
+  const seen = new Set<string>();
+  let leader = start ?? null;
+  while (leader && !seen.has(leader) && seen.size < 25) {
+    seen.add(leader);
+    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", leader).eq("purpose", "interview").eq("enabled", true);
+    if (error) throw new Error("Could not load the interview calendar.");
+    const match = (data ?? []).find((c) => audienceCovers(c.audience, isLicensed));
+    if (match) return calendarById(match.id);
+    const { data: profile, error: pError } = await supabaseAdmin.from("profiles").select("parent_user_id,manager_id").eq("id", leader).maybeSingle();
+    if (pError) throw new Error("Could not resolve your team's interview calendar.");
+    const parent = profile?.parent_user_id ?? profile?.manager_id;
+    if (!parent) break;
+    const { data: next, error: nError } = await supabaseAdmin.rpc("resolve_applicant_upline", { _recruiter: parent });
+    if (nError) throw new Error("Could not resolve your team's interview calendar.");
+    leader = next;
+  }
   if (licensed === false) {
     const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("purpose", "unlicensed_group").eq("enabled", true).maybeSingle();
     if (error) throw new Error("Could not load the group session calendar.");
     if (data) return calendarById(data.id);
   }
-  return calendarForRecruiter(recruiterId);
+  return primaryCalendar();
 }
 export async function calendarForRecruiter(recruiterId?: string | null): Promise<InterviewCalendar> {
-  if (!recruiterId) return primaryCalendar();
-  const { data: recruiter, error: recruiterError } = await supabaseAdmin.from("profiles").select("id,is_active,can_receive_applicants").eq("id", recruiterId).maybeSingle();
-  if (recruiterError) throw new Error("Could not check your recruiting team.");
-  if (!recruiter?.is_active || !recruiter.can_receive_applicants) return primaryCalendar();
-  const { data: leader, error } = await supabaseAdmin.rpc("resolve_applicant_upline", { _recruiter: recruiterId });
-  if (error) throw new Error("Could not resolve your team's interview calendar.");
-  return calendarForLeader(leader);
-}
-async function calendarForLeader(leader?: string | null): Promise<InterviewCalendar> {
-  if (!leader) return primaryCalendar();
-  const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("owner_id", leader).eq("purpose", "interview").eq("enabled", true).maybeSingle();
-  if (error) throw new Error("Could not load the interview calendar.");
-  return data ? calendarById(data.id) : primaryCalendar();
+  return calendarForApplicant(recruiterId, true);
 }
 export async function calendarForApplicantToken(token: string, forNewBooking = false): Promise<InterviewCalendar> {
-  const { data, error } = await supabaseAdmin.from("applicants").select("interview_calendar_id,scheduled_event_id,assigned_manager_id").eq("confirmation_token", token).is("archived_at", null).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("applicants").select("interview_calendar_id,scheduled_event_id,assigned_manager_id,licensed,agency_track").eq("confirmation_token", token).is("archived_at", null).maybeSingle();
   if (error || !data) throw new Error("This interview link is unavailable.");
   if (data.interview_calendar_id) return calendarById(data.interview_calendar_id);
   // Legacy bookings were made with the primary calendar. Never re-route a booked interview after hierarchy edits.
   if (data.scheduled_event_id && !forNewBooking) return primaryCalendar();
-  return calendarForLeader(data.assigned_manager_id);
+  return calendarFromLeaderChain(data.assigned_manager_id, data.agency_track ? null : data.licensed);
 }
 export async function validateConnection(input: { username: string; eventSlug: string; apiKey: string; timezone: string }) {
   const response = await fetch("https://api.cal.com/v2/event-types", { headers: { Authorization: `Bearer ${input.apiKey}`, "cal-api-version": "2024-06-14" }, signal: AbortSignal.timeout(15000) });
