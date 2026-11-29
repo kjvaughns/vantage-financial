@@ -102,7 +102,7 @@ export function UnlicensedNextSteps() {
               ))}
             </div>
             <p className="mt-4 text-[12.5px] leading-relaxed text-vantage-faint">
-              You don't need to finish licensing before we talk — the call is your main next
+              You don't need to finish licensing before the group session — it's your main next
               appointment. Getting a head start just means you move faster once you're in.
             </p>
           </div>
@@ -172,23 +172,23 @@ export function LicensedNextSteps() {
 const NEXT_STEPS = [
   {
     n: "1",
-    t: "Lock in your call",
-    d: "Confirm your 1:1 interview call using the button above.",
+    t: "Reserve your seat",
+    d: "Book a seat in the next group session — Mondays and Thursdays at 6:00 PM Central. Already booked? You're set.",
   },
   {
     n: "2",
     t: "Get a head start",
-    d: "Start your pre-licensing course, check your state requirements, and join the Discord.",
+    d: "Join the Discord, start your pre-licensing course with partner code VANTAGE, and check your state requirements.",
   },
   {
     n: "3",
     t: "Attend & join",
-    d: "Attend the call. If it's a fit, you'll get a short form to officially join the team.",
+    d: "Come to the session with your questions. If it's a fit, you'll get a short form to officially join the team.",
   },
 ];
 
 const LICENSING_CHECKLIST = [
-  "Attend your 1:1 interview call",
+  "Attend the group session",
   "Join the Vantage Discord",
   "Life Insurance Pre Licensing — start the course",
   "Complete the required education",
