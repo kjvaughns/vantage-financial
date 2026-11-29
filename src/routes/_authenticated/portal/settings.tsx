@@ -471,7 +471,7 @@ function RecruitingSection() {
   return (
     <div className="space-y-4">
       <RecruitingLinkCard />
-      {calendarLeader && <InterviewCalendarSettings showCompanyGroup={!!me.data?.roles.includes("super_admin")} />}
+      {calendarLeader && <InterviewCalendarSettings />}
       <TeamRecruitingLinksCard />
       <AgentLinkSettingsPanel />
     </div>

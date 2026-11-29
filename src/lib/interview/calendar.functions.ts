@@ -22,14 +22,26 @@ export const getInterviewCalendarSettings = createServerFn({ method: "POST" }).m
   const { data: rows, error } = await admin.from("interview_calendars").select("username,event_slug,timezone,interview_format,audience").eq("owner_id", owner).eq("purpose", "interview").eq("enabled", true).order("created_at");
   if (error) throw new Error("Could not load calendar settings.");
   const first = rows?.[0];
+  if (!first && await isCompanyOwner(admin, owner)) {
+    // The company account books through the built-in company calendar until its events are saved here.
+    const { primaryCalendar } = await import("./calendar.server");
+    const c = primaryCalendar();
+    return { username: c.username, timezone: c.timezone, events: [{ eventSlug: c.eventSlug, format: "one_on_one", audience: "both" }] as EventSetting[], connected: !!c.apiKey };
+  }
   const events: EventSetting[] = (rows ?? []).map((r) => ({ eventSlug: r.event_slug, format: r.interview_format === "group" ? "group" : "one_on_one", audience: (["licensed", "unlicensed"].includes(r.audience) ? r.audience : "both") as EventSetting["audience"] }));
   return { username: first?.username ?? "", timezone: first?.timezone ?? "America/Chicago", events, connected: !!first };
 });
+const COMPANY_OWNER_EMAIL = "kjvaughns13@gmail.com";
+async function isCompanyOwner(admin: Awaited<ReturnType<typeof authorize>>["admin"], owner: string) {
+  const { data } = await admin.from("profiles").select("email").eq("id", owner).maybeSingle();
+  return data?.email?.toLowerCase() === COMPANY_OWNER_EMAIL;
+}
 async function storedKey(admin: Awaited<ReturnType<typeof authorize>>["admin"], owner: string) {
-  const { decryptApiKey } = await import("./calendar.server");
+  const { decryptApiKey, primaryCalendar } = await import("./calendar.server");
   const { data: row, error } = await admin.from("interview_calendars").select("encrypted_api_key").eq("owner_id", owner).eq("purpose", "interview").eq("enabled", true).limit(1).maybeSingle();
   if (error) throw new Error("Could not read calendar connection.");
-  return row ? decryptApiKey(row.encrypted_api_key) : "";
+  if (row) return decryptApiKey(row.encrypted_api_key);
+  return (await isCompanyOwner(admin, owner)) ? primaryCalendar().apiKey : "";
 }
 export const testInterviewCalendar = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => connectionSchema.parse(input)).handler(async ({ context, data }) => {
   const { owner, admin } = await authorize(context, data.ownerId);

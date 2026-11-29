@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Plus, Trash2, Unplug } from "lucide-react";
 import { Panel, Button, Field, Input, Select, Badge, ErrorState, TextSkeleton, notify } from "@/components/portal/ui";
-import { getInterviewCalendarSettings, saveInterviewCalendar, testInterviewCalendar, disconnectInterviewCalendar, getUnlicensedGroupSettings, saveUnlicensedGroupCalendar, disconnectUnlicensedGroupCalendar } from "@/lib/interview/calendar.functions";
+import { getInterviewCalendarSettings, saveInterviewCalendar, testInterviewCalendar, disconnectInterviewCalendar } from "@/lib/interview/calendar.functions";
 type Audience = "both" | "licensed" | "unlicensed";
 type EventForm = { eventSlug: string; format: "one_on_one" | "group"; audience: Audience };
 const AUDIENCES: [Audience, string][] = [["both", "Licensed & unlicensed"], ["licensed", "Licensed only"], ["unlicensed", "Unlicensed only"]];
-export function InterviewCalendarSettings({ ownerId, showCompanyGroup = false }: { ownerId?: string; showCompanyGroup?: boolean }) {
+export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
   const get = useServerFn(getInterviewCalendarSettings);
   const save = useServerFn(saveInterviewCalendar);
   const test = useServerFn(testInterviewCalendar);
@@ -39,7 +39,6 @@ export function InterviewCalendarSettings({ ownerId, showCompanyGroup = false }:
     {q.isPending ? <TextSkeleton lines={3} /> : q.isError ? <ErrorState description={q.error.message} onRetry={() => q.refetch()} /> : <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Cal.com username" hint="cal.com/your-name/interview"><Input value={form.username} onChange={(e) => { setMessage(""); setForm({ ...form, username: e.target.value }); }} placeholder="your-name" /></Field>
-        <Field label="Timezone"><Input value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} placeholder="America/Chicago" /></Field>
         <Field label="Cal.com API key" hint={q.data?.connected ? "Stored securely. Leave blank to keep it." : "Cal.com → Settings → Developer → API Keys"}><Input type="password" autoComplete="new-password" value={form.apiKey} onChange={(e) => { setMessage(""); setForm({ ...form, apiKey: e.target.value }); }} placeholder={q.data?.connected ? "Saved key" : "Enter API key"} /></Field>
       </div>
       <div className="space-y-2">
@@ -59,45 +58,8 @@ export function InterviewCalendarSettings({ ownerId, showCompanyGroup = false }:
         <Button onClick={() => act("save")} disabled={!!busy || !ready}>{busy === "save" ? "Saving…" : "Save calendar"}</Button>
         {q.data?.connected && <Button variant="ghost" onClick={() => act("disconnect")} disabled={!!busy}><Unplug size={15} />Disconnect</Button>}
       </div>
-      {showCompanyGroup && <UnlicensedGroupSettings />}
     </div>}
   </Panel>;
 }
 
 /** Super-admin only: company-wide group session shown to unlicensed applicants. */
-function UnlicensedGroupSettings() {
-  const get = useServerFn(getUnlicensedGroupSettings);
-  const save = useServerFn(saveUnlicensedGroupCalendar);
-  const off = useServerFn(disconnectUnlicensedGroupCalendar);
-  const qc = useQueryClient();
-  const queryKey = ["unlicensed-group-calendar"];
-  const q = useQuery({ queryKey, queryFn: () => get(), retry: false });
-  const [slug, setSlug] = useState("");
-  const [busy, setBusy] = useState("");
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => { if (q.data) setSlug(q.data.eventSlug); }, [q.data]);
-  async function act(action: "save" | "off") {
-    if (action === "off" && !window.confirm("Stop routing unlicensed applicants to the group session? Booked sessions stay on the calendar.")) return;
-    setBusy(action); setMessage(""); setError("");
-    try {
-      if (action === "save") await save({ data: { eventSlug: slug } }); else await off();
-      setMessage(action === "save" ? "Unlicensed applicants will now book the group session." : "Unlicensed applicants will use their team's interview calendar.");
-      await qc.invalidateQueries({ queryKey });
-    } catch (e) { setError(e instanceof Error ? e.message : "Could not update the group session."); }
-    finally { setBusy(""); }
-  }
-  return <div className="space-y-3 border-t border-white/10 pt-4">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><span className="min-w-0 font-medium">Company unlicensed group session</span><Badge tone={q.data?.connected ? "green" : "neutral"}>{q.data?.connected ? "On" : "Off"}</Badge></div>
-    {q.isPending ? <TextSkeleton lines={2} /> : q.isError ? <ErrorState description={q.error.message} onRetry={() => q.refetch()} /> : <div className="space-y-3">
-      <p className="p-secondary">Backup for unlicensed applicants no leader's event covers. Uses a seated event on the company Cal.com account.</p>
-      <Field label="Group event slug" hint="cal.com/kjvaughns/your-slug"><Input value={slug} onChange={(e) => { setMessage(""); setSlug(e.target.value); }} placeholder="unlicensed-group" /></Field>
-      {error && <p role="alert" className="p-secondary">{error}</p>}
-      {message && <p role="status" className="p-secondary inline-flex items-center gap-2"><CheckCircle2 size={15} />{message}</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => act("save")} disabled={!!busy || !slug.trim()}>{busy === "save" ? "Saving…" : "Save group session"}</Button>
-        {q.data?.connected && <Button variant="ghost" onClick={() => act("off")} disabled={!!busy}><Unplug size={15} />Turn off</Button>}
-      </div>
-    </div>}
-  </div>;
-}
