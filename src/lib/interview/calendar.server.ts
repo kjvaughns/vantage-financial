@@ -25,7 +25,7 @@ export async function decryptApiKey(value: string) {
 export async function calendarById(id: string): Promise<InterviewCalendar> {
   const { data, error } = await supabaseAdmin.from("interview_calendars").select("*").eq("id", id).single();
   if (error || !data) throw new Error("This interview calendar is unavailable. Please contact your team.");
-  return { id: data.id, ownerId: data.owner_id, username: data.username, eventSlug: data.event_slug, eventTypeId: data.event_type_id, timezone: data.timezone, apiKey: await decryptApiKey(data.encrypted_api_key), custom: !(data.username === "kjvaughns" && data.event_slug === "15min"), format: data.interview_format === "group" ? "group" : "one_on_one" };
+  return { id: data.id, ownerId: data.owner_id, username: data.username, eventSlug: data.event_slug, eventTypeId: data.event_type_id, timezone: data.timezone, apiKey: await decryptApiKey(data.encrypted_api_key), custom: data.username !== "kjvaughns", format: data.interview_format === "group" ? "group" : "one_on_one" };
 }
 /**
  * Walk up from the nearest recruiting leader: the first leader whose event covers the applicant's
@@ -90,7 +90,7 @@ export async function validateConnection(input: { username: string; eventSlug: s
   else event = json.data?.eventTypeGroups?.filter((g) => !g.profile?.slug || g.profile.slug === input.username).flatMap((g) => g.eventTypes ?? []).find((e) => e.slug === input.eventSlug);
   if (!event) throw new Error("That event was not found on this Cal.com account. Check the username and event slug.");
   // The primary company event's known licensing fields are supplied by our booking payload.
-  const companyEvent = input.username === "kjvaughns" && input.eventSlug === "15min";
+  const companyEvent = input.username === "kjvaughns";
   const supported = ["name", "email", "attendeePhoneNumber", "phone", "notes", "guests", "rescheduleReason", "location", "title"];
   if (companyEvent) supported.push("Recruit-Status", "Instagram-Handle");
   const unsupported = event.bookingFields?.filter((f) => f.required && !supported.includes(f.slug));
