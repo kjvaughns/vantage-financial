@@ -6,7 +6,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AudioLines, ExternalLink, Loader2, Maximize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { AudioLines, ExternalLink, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { resolveMedia } from "@/lib/academy/media";
 import { ensureAcademyMediaCached } from "@/lib/media-cache.functions";
 import { TranscriptViewer, useMediaSeek, type Segment } from "@/components/vantage/academy/transcript-viewer";
@@ -165,6 +166,16 @@ function NativePlayer({
   const [dur, setDur] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement === wrap.current);
+      setFullscreenError(null);
+    };
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
   // Files labelled "video" can still be audio-only (e.g. an MP3 mislabelled in
   // the admin). Drop the video frame whenever the media has no video track.
   const [audioOnly, setAudioOnly] = useState(false);
@@ -193,17 +204,32 @@ function NativePlayer({
     setSpeed(next);
     if (a()) a()!.playbackRate = next;
   };
-  const fullscreen = () => { void wrap.current?.requestFullscreen?.(); };
+  const fullscreen = async () => {
+    const container = wrap.current;
+    if (!container) return;
+    setFullscreenError(null);
+    try {
+      if (document.fullscreenElement === container) {
+        await document.exitFullscreen();
+      } else if (container.requestFullscreen) {
+        await container.requestFullscreen();
+      } else {
+        setFullscreenError("Full screen is not available in this browser.");
+      }
+    } catch {
+      setFullscreenError("Could not change full screen. Please try again.");
+    }
+  };
 
   return (
-    <div ref={wrap} className="overflow-hidden rounded-lg" style={{ background: "var(--p-raised)", border: "1px solid var(--p-border)" }}>
+    <div ref={wrap} className={`overflow-hidden rounded-lg ${isFullscreen ? "flex h-full flex-col" : ""}`} style={{ background: "var(--p-raised)", border: "1px solid var(--p-border)" }}>
       {kind === "video" ? (
         <video
           ref={elRef as React.Ref<HTMLVideoElement>}
           {...common}
           playsInline
           onClick={toggle}
-          className={audioOnly ? "hidden" : "aspect-video w-full cursor-pointer bg-background"}
+          className={audioOnly ? "hidden" : isFullscreen ? "min-h-0 w-full flex-1 cursor-pointer object-contain bg-background" : "aspect-video w-full cursor-pointer bg-background"}
         />
       ) : (
         <audio ref={elRef as React.Ref<HTMLAudioElement>} {...common} />
@@ -214,7 +240,7 @@ function NativePlayer({
           <span className="truncate text-[12.5px]">{title ?? "Audio recording"}</span>
         </div>
       )}
-      <div className="p-3">
+      <div className="shrink-0 p-3">
         <input
           type="range" min={0} max={length} step={0.1} value={Math.min(t, length)} aria-label="Seek"
           onChange={(e) => { if (a()) a()!.currentTime = Number(e.target.value); }}
@@ -232,10 +258,13 @@ function NativePlayer({
           <div className="flex w-28 items-center justify-end gap-1">
             <button type="button" onClick={cycle} aria-label="Playback speed" className="p-focus rounded-md px-2 py-1 text-[12px] font-semibold tabular-nums hover:bg-[var(--p-hover)]">{speed}x</button>
             {kind === "video" && !audioOnly && (
-              <button type="button" onClick={fullscreen} aria-label="Full screen" className="p-focus rounded-md p-1.5 hover:bg-[var(--p-hover)]"><Maximize size={15} /></button>
+              <Button type="button" variant="ghost" size="icon" onClick={() => void fullscreen()} aria-label={isFullscreen ? "Exit full screen" : "Full screen"} title={isFullscreen ? "Exit full screen" : "Full screen"} className="h-8 w-8">
+                {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
+              </Button>
             )}
           </div>
         </div>
+        {fullscreenError && <p role="alert" className="mt-2 text-xs text-destructive">{fullscreenError}</p>}
       </div>
     </div>
   );
