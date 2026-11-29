@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { ChevronRight, Plus } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
@@ -17,8 +17,7 @@ import { onboardingProgress } from "@/lib/onboarding";
 import { formatPhone } from "@/lib/phone";
 import { instagramLabel, instagramUrl } from "@/lib/instagram";
 
-/** Stages at or past Onboarding mean the recruit is licensed. */
-const LICENSED_STAGE_SLUGS = new Set(["onboarding", "training", "active-agent"]);
+import { isLicensedApplicant } from "@/lib/applicant-license";
 import {
   PageHeader,
   PageBody,
@@ -76,6 +75,7 @@ const SCOPE_LABELS: Record<Scope, string> = {
   all: "All",
 };
 type View = "all" | "agency" | "pre_licensing";
+type License = "all" | "licensed" | "unlicensed";
 
 function ApplicantsPage() {
   const navigate = useNavigate();
@@ -98,6 +98,7 @@ function ApplicantsPage() {
   const [scope, setScope] = useState<Scope>("downline");
   const [stage, setStage] = useState("");
   const [view, setView] = useState<View>("all");
+  const [license, setLicense] = useState<License>("all");
   const [addOpen, setAddOpen] = useState(false);
   const [addStageId, setAddStageId] = useState<string | null>(null);
 
@@ -109,6 +110,23 @@ function ApplicantsPage() {
   useEffect(() => {
     if (typeof window !== "undefined") localStorage.setItem("vantage_crm_scope_v2", scope);
   }, [scope]);
+  useEffect(() => {
+    const saved =
+      typeof window !== "undefined"
+        ? (localStorage.getItem("vantage_crm_license_v1") as License | null)
+        : null;
+    if (saved && ["all", "licensed", "unlicensed"].includes(saved)) setLicense(saved);
+  }, []);
+  // Skip the first run so the mount-time default can't overwrite the saved choice
+  // before the read above has been applied.
+  const licenseSaved = useRef(false);
+  useEffect(() => {
+    if (!licenseSaved.current) {
+      licenseSaved.current = true;
+      return;
+    }
+    if (typeof window !== "undefined") localStorage.setItem("vantage_crm_license_v1", license);
+  }, [license]);
 
   const fn = useServerFn(listApplicants);
   const changeStage = useServerFn(updateApplicantStage);
@@ -235,6 +253,8 @@ function ApplicantsPage() {
             setStage={setStage}
             view={view}
             setView={setView}
+            license={license}
+            setLicense={setLicense}
             setScope={setScope}
             stageMap={stageMap}
             onboardingStageIds={onboardingStageIds}
@@ -304,6 +324,8 @@ function ListView({
   setStage,
   view,
   setView,
+  license,
+  setLicense,
   setScope,
   stageMap,
   onboardingStageIds,
@@ -324,11 +346,35 @@ function ListView({
     });
   const referrerFn = useServerFn(listReferrerOptions);
   const referrersQ = useQuery({ queryKey: ["referrer-options"], queryFn: () => referrerFn(), staleTime: 300000 });
+  const rows = useMemo(() => {
+    const all = data?.applicants ?? [];
+    if (license === "all") return all;
+    return all.filter((a: any) =>
+      license === "licensed"
+        ? isLicensedApplicant(a, stageMap)
+        : !isLicensedApplicant(a, stageMap),
+    );
+  }, [data, license, stageMap]);
+
   const emptyState =
     view === "pre_licensing" ? (
       <EmptyState
         title="No pre-licensing follow-ups"
         description="Applicants who are hired but not yet licensed show up here so nobody stalls out. Nothing is waiting on you right now."
+      />
+    ) : license !== "all" ? (
+      <EmptyState
+        title={license === "licensed" ? "No licensed applicants here" : "No unlicensed applicants here"}
+        description={
+          license === "licensed"
+            ? "Nobody in this view holds a life insurance license yet. Switch to unlicensed to see who's still working toward it."
+            : "Everyone in this view is already licensed. Switch to licensed to see the whole group."
+        }
+        action={
+          <Button size="sm" variant="secondary" onClick={() => setLicense("all")}>
+            Show all licenses
+          </Button>
+        }
       />
     ) : (
       <EmptyState
@@ -363,6 +409,18 @@ function ListView({
                 {s.name}
               </option>
             ))}
+          </Select>
+        )}
+        {view === "all" && (
+          <Select
+            className="w-auto max-w-[190px]"
+            aria-label="License status"
+            value={license}
+            onChange={(e) => setLicense(e.target.value as License)}
+          >
+            <option value="all">All licenses</option>
+            <option value="licensed">Licensed only</option>
+            <option value="unlicensed">Unlicensed only</option>
           </Select>
         )}
         <Select
@@ -406,19 +464,26 @@ function ListView({
         </p>
       )}
 
+      {view === "all" && license !== "all" && (
+        <p className="p-muted mb-3">
+          Showing {rows.length} {license === "licensed" ? "licensed" : "unlicensed"} of{" "}
+          {(data?.applicants ?? []).length} applicants.
+        </p>
+      )}
+
       {/* Mobile: stacked cards (the 6-column table is too wide for phones). */}
       <div className="flex flex-col gap-2.5 sm:hidden">
         {isLoading ? (
           <div className="p-panel p-4">
             <ListSkeleton rows={4} />
           </div>
-        ) : (data?.applicants ?? []).length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="p-panel">{emptyState}</div>
         ) : (
-          (data?.applicants ?? []).map((a: any) => {
+          rows.map((a: any) => {
             const s = a.current_stage_id ? stageMap[a.current_stage_id] : null;
             const next = nextStageOf(a.current_stage_id);
-            const licensed = !!a.licensed || LICENSED_STAGE_SLUGS.has(s?.slug ?? "");
+            const licensed = isLicensedApplicant(a, stageMap);
             return (
               <div key={a.id} className="p-panel p-3.5">
                 <div className="flex items-start justify-between gap-2">
@@ -534,18 +599,14 @@ function ListView({
                   ))}
                 </TR>
               ))
-            ) : (data?.applicants ?? []).length === 0 ? (
+            ) : rows.length === 0 ? (
               <TR>
                 <TD colSpan={6}>{emptyState}</TD>
               </TR>
             ) : (
-              (data?.applicants ?? []).map((a: any) => {
+              rows.map((a: any) => {
                 const next = nextStageOf(a.current_stage_id);
-                const licensed =
-                  !!a.licensed ||
-                  LICENSED_STAGE_SLUGS.has(
-                    (a.current_stage_id ? stageMap[a.current_stage_id]?.slug : "") ?? "",
-                  );
+                const licensed = isLicensedApplicant(a, stageMap);
                 return (
                   <TR key={a.id}>
                     <TD>
