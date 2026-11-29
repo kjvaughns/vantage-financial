@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/vantage/brand";
-import { SarahContact } from "@/components/vantage/sarah-contact";
 import { UnlicensedNextSteps } from "@/components/vantage/next-steps-sections";
 
 export const Route = createFileRoute("/unlicensed")({
@@ -30,8 +29,7 @@ function PublicSteps() {
           </p>
         </div>
         <div className="mt-8"><UnlicensedNextSteps /></div>
-        <SarahContact publicView firstName="there" />
-        <div className="mt-8 text-center">
+                <div className="mt-8 text-center">
           <Link to="/" className="vantage-btn-ghost px-6 py-3.5 text-[15px]">Back to Vantage →</Link>
         </div>
       </div>

@@ -1,74 +1,80 @@
+import { SARAH, SARAH_PIPELINE_TITLE, sarahCourseSmsHref } from "@/lib/sarah-support";
 import { DISCORD_INVITE_URL, NIPR_URL, STATE_REQUIREMENTS_URL, XCEL_COURSE_URL } from "@/lib/next-steps";
 
 /** Shared next-step content for unlicensed applicants: course, licensing and Discord. */
-export function UnlicensedNextSteps() {
+export function UnlicensedNextSteps({ firstName }: { firstName?: string | null } = {}) {
   return (
     <>
-        {/* Head start: licensing course + community */}
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div className="vantage-card flex flex-col gap-3 p-6">
-            <div className="font-display text-[20px] leading-tight text-vantage-ivory">
-              Start your pre-licensing course
-            </div>
-            <p className="text-[13.5px] leading-relaxed text-vantage-dim">
-              Life insurance pre-licensing through our official partner, Agent Cloud: Licensing — work
-              through it at your own pace and you'll be ready for the state exam.
-            </p>
-            <div className="rounded-md border border-vantage-gold/40 px-4 py-3 text-[13px] text-vantage-dim">
-              Partner code:{" "}
-              <span className="font-display text-[18px] tracking-wide text-vantage-gold">VANTAGE</span>
-              <div className="mt-1 text-[12px]">Enter it when you sign up.</div>
-            </div>
+        {/* Step 1 — the course comes first */}
+        <div className="vantage-card mt-4 border-vantage-gold/50 p-6 md:p-8">
+          <div className="vantage-kicker mb-2">Step 1 · Do this first</div>
+          <div className="font-display text-[clamp(26px,4vw,34px)] leading-tight text-vantage-ivory">
+            Get your pre-licensing course
+          </div>
+          <p className="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-vantage-dim">
+            Everything starts here. The course gets you ready for your state exam — the sooner you
+            start, the sooner you're licensed and earning.
+          </p>
+          <div className="mt-4 inline-block rounded-md border border-vantage-gold/40 px-4 py-2.5 text-[13px] text-vantage-dim">
+            Use partner code{" "}
+            <span className="font-display text-[20px] tracking-wide text-vantage-gold">VANTAGE</span>{" "}
+            when you sign up
+          </div>
+          <div className="mt-5">
             <a
               href={XCEL_COURSE_URL}
               target="_blank"
               rel="noreferrer noopener"
-              className="vantage-btn-ghost mt-auto px-5 py-3 text-center text-[14px]"
+              className="vantage-btn-primary inline-block w-full px-8 py-4 text-center text-[16px] sm:w-auto"
             >
-              Open the course →
+              Get the course →
             </a>
           </div>
-
-          <div className="vantage-card flex flex-col gap-3 p-6">
-            <div className="font-display text-[20px] leading-tight text-vantage-ivory">
-              Get licensed in your state
-            </div>
-            <p className="text-[13.5px] leading-relaxed text-vantage-dim">
-              Check your state requirements, then apply for your license on NIPR — plus
-              fingerprinting if your state requires it.
-            </p>
-            <a
-              href={STATE_REQUIREMENTS_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="vantage-btn-ghost px-5 py-3 text-center text-[14px]"
-            >
-              State requirements →
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-vantage-muted">
+            <a href={STATE_REQUIREMENTS_URL} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-vantage-gold">
+              Your state's requirements
             </a>
-            <a
-              href={NIPR_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="vantage-btn-ghost mt-auto px-5 py-3 text-center text-[14px]"
-            >
-              Apply for license →
+            <a href={NIPR_URL} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4 hover:text-vantage-gold">
+              Apply for your license (NIPR)
             </a>
           </div>
+        </div>
 
-          <div className="vantage-card flex flex-col gap-3 p-6">
-            <div className="font-display text-[20px] leading-tight text-vantage-ivory">
-              Join the Vantage Discord
-            </div>
-            <p className="text-[13.5px] leading-relaxed text-vantage-dim">
-              This is where the team lives — training, announcements, and the people who'll help you
-              get licensed and producing fast.
-            </p>
-            <a
-              href={DISCORD_INVITE_URL}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="vantage-btn-ghost mt-auto px-5 py-3 text-center text-[14px]"
-            >
+        {/* Step 2 — text Sarah */}
+        <div className="vantage-card mt-4 p-6 md:p-8">
+          <div className="vantage-kicker mb-2">Step 2</div>
+          <div className="font-display text-[clamp(24px,3.6vw,30px)] leading-tight text-vantage-ivory">
+            Text {SARAH.name}, our {SARAH_PIPELINE_TITLE}
+          </div>
+          <p className="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-vantage-dim">
+            Sarah is your main point of contact until you're licensed. Let her know you got the
+            course — or when you plan to — and she'll help you every step of the way.
+          </p>
+          <div className="mt-5 grid gap-3 sm:flex">
+            <a href={sarahCourseSmsHref(firstName, true)} className="vantage-btn-primary px-6 py-3.5 text-center text-[15px]">
+              Text Sarah — I got the course
+            </a>
+            <a href={sarahCourseSmsHref(firstName, false)} className="vantage-btn-ghost px-6 py-3.5 text-center text-[15px]">
+              Text Sarah — I haven't yet
+            </a>
+          </div>
+          <p className="mt-3 text-[12.5px] text-vantage-faint">
+            On a computer? Text Sarah at {SARAH.phone}.
+          </p>
+        </div>
+
+        {/* Step 3 — Discord */}
+        <div className="vantage-card mt-4 p-6 md:p-8">
+          <div className="vantage-kicker mb-2">Step 3</div>
+          <div className="font-display text-[clamp(24px,3.6vw,30px)] leading-tight text-vantage-ivory">
+            Join the unlicensed Discord
+          </div>
+          <p className="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-vantage-dim">
+            Meet the team, get announcements, and ask questions while you study. Group sessions run
+            Mondays and Thursdays at 6:00 PM Central.
+          </p>
+          <div className="mt-5">
+            <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer noopener" className="vantage-btn-ghost inline-block w-full px-6 py-3.5 text-center text-[15px] sm:w-auto">
               Join the Discord →
             </a>
           </div>

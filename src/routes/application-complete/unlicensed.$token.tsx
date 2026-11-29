@@ -1,6 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { VslRequired } from "@/components/vantage/vsl-required";
-import { SarahContact } from "@/components/vantage/sarah-contact";
 import { CalBookingCard } from "@/components/vantage/cal-booking-card";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -107,9 +106,7 @@ function UnlicensedComplete() {
           scheduled={String(ctx.scheduling_status ?? "").includes("sched")}
         />
 
-        <UnlicensedNextSteps />
-
-        <SarahContact publicView firstName={firstName} />
+        <UnlicensedNextSteps firstName={firstName} />
       </div>
     </PublicShell>
   );
