@@ -21,4 +21,9 @@ describe("release track unlocking", () => {
     expect(e[4].state).toBe("open");
     expect(e[1].state).toBe("open");
   });
+  it("closes only the release call after a failed release", () => {
+    const e = computeTrack(days, [], [], true, true);
+    expect(e[4]!.state).toBe("locked");
+    expect(e[0]!.state).toBe("open");
+  });
 });

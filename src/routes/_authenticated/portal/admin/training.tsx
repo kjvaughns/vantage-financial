@@ -8,7 +8,8 @@ import { VantageMedia } from "@/components/media/VantageMedia";
 import { PillarBars, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
 import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
 import { scoreTone } from "@/lib/coach-scoring";
-import { getAgentTrainingReview, listReviewAgents, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, type TrainingDay } from "@/lib/training.functions";
+import { getAgentTrainingReview, listReleaseCourses, listReviewAgents, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, setCourseReleaseAccess, type ReleaseStatus, type TrainingDay } from "@/lib/training.functions";
+import { RELEASE_LABEL, ReleaseControls } from "@/components/vantage/training-panel";
 import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
 import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
 import { getMe } from "@/lib/portal.functions";
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/portal/admin/training")({
 });
 
 
-type View = "agents" | "cleared" | "content";
+type View = "agents" | "cleared" | "content" | "release";
 
 function AdminTrainingPage() {
   const [view, setView] = useState<View>("agents");
@@ -39,9 +40,10 @@ function AdminTrainingPage() {
             { value: "agents", label: `Review queue${total ? ` (${total})` : ""}` },
             { value: "cleared", label: "Cleared to call" },
             { value: "content", label: "Lessons & quizzes" },
+            { value: "release", label: "Release settings" },
           ]}
         />
-        <div className="mt-4">{view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : agentsQ.error ? <EmptyState title="Couldn't load trainees" action={<Button onClick={() => agentsQ.refetch()}>Retry</Button>} /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
+        <div className="mt-4">{view === "release" ? <ReleaseSettings /> : view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : agentsQ.error ? <EmptyState title="Couldn't load trainees" action={<Button onClick={() => agentsQ.refetch()}>Retry</Button>} /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
       </PageBody>
     </PortalShell>
   );
@@ -256,9 +258,9 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
   const isRelease = !!day?.is_release;
   const cr = s.call_review;
   const m = useMutation({
-    mutationFn: (decision: "approve" | "redo") => reviewFn({ data: { id: s.id, decision, feedback: feedback.trim() || null } }),
-    onSuccess: (_r, d) => {
-      notify.success(d === "approve" ? (isRelease ? "Release passed — cleared to call" : "Approved") : "Sent back with feedback");
+    mutationFn: (v: { decision: "approve" | "redo" | ReleaseStatus; conditions?: string }) => reviewFn({ data: { id: s.id, decision: v.decision, feedback: feedback.trim() || null, conditions: v.conditions?.trim() || null } }),
+    onSuccess: (_r, v) => {
+      notify.success(isRelease ? `${RELEASE_LABEL[v.decision as ReleaseStatus]} saved — agent emailed` : v.decision === "approve" ? "Approved" : "Sent back with feedback");
       qc.invalidateQueries({ queryKey: ["training-review", "agents"] });
       onReviewed();
     },
@@ -305,11 +307,45 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
           </div>
           <Textarea rows={3} placeholder="Feedback for the agent (required to send back)" value={feedback} onChange={(e) => setFeedback(e.target.value)} />
         </div>
-        <div className="flex gap-2">
-          <Button variant="primary" className="flex-1" loading={m.isPending && m.variables === "approve"} disabled={m.isPending} onClick={() => m.mutate("approve")}>{isRelease ? "Passed — clear to call" : "Approve"}</Button>
-          <Button variant="secondary" className="flex-1" loading={m.isPending && m.variables === "redo"} disabled={m.isPending || !feedback.trim()} onClick={() => m.mutate("redo")}>{isRelease ? "Not yet" : "Send back"}</Button>
-        </div>
+        {isRelease ? (
+          <ReleaseControls feedback={feedback} pending={m.isPending ? (m.variables?.decision as ReleaseStatus) : null} onDecide={(decision, conditions) => m.mutate({ decision, conditions })} />
+        ) : (
+          <div className="flex gap-2">
+            <Button variant="primary" className="flex-1" loading={m.isPending && m.variables?.decision === "approve"} disabled={m.isPending} onClick={() => m.mutate({ decision: "approve" })}>Approve</Button>
+            <Button variant="secondary" className="flex-1" loading={m.isPending && m.variables?.decision === "redo"} disabled={m.isPending || !feedback.trim()} onClick={() => m.mutate({ decision: "redo" })}>Send back</Button>
+          </div>
+        )}
       </div>
+    </Panel>
+  );
+}
+
+const ACCESS_LABEL = { none: "Always open", any: "Unlocks on full or conditional release", full: "Unlocks on full release only" } as const;
+
+function ReleaseSettings() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listReleaseCourses);
+  const setFn = useServerFn(setCourseReleaseAccess);
+  const q = useQuery({ queryKey: ["release-courses"], queryFn: () => listFn() });
+  const m = useMutation({
+    mutationFn: (v: { id: string; access: "none" | "full" | "any" }) => setFn({ data: v }),
+    onSuccess: () => { notify.success("Release setting saved"); qc.invalidateQueries({ queryKey: ["release-courses"] }); },
+    onError: (e: Error) => notify.error("Couldn't save", e.message),
+  });
+  if (q.isLoading) return <Panel><TextSkeleton lines={4} /></Panel>;
+  if (q.error) return <Panel><EmptyState title="You can't edit release settings" description={(q.error as Error).message} /></Panel>;
+  return (
+    <Panel title="Courses unlocked by release" description="Choose which Academy courses stay locked until you release an agent. Full and conditional release clear the agent to call; Try again reopens the release call; Failed closes it.">
+      <ul className="divide-y divide-border">
+        {(q.data ?? []).map((c) => (
+          <li key={c.id} className="grid grid-cols-1 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div className="min-w-0"><div className="truncate text-[14px] font-medium">{c.title}</div>{c.status !== "published" && <span className="text-[12px] text-muted-foreground">Draft</span>}</div>
+            <select aria-label={`Release access for ${c.title}`} className="h-9 rounded-md border border-border bg-transparent px-2 text-[13px]" value={c.release_access} disabled={m.isPending} onChange={(e) => m.mutate({ id: c.id, access: e.target.value as "none" | "full" | "any" })}>
+              {(Object.keys(ACCESS_LABEL) as (keyof typeof ACCESS_LABEL)[]).map((k) => <option key={k} value={k}>{ACCESS_LABEL[k]}</option>)}
+            </select>
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }

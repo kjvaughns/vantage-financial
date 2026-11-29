@@ -443,8 +443,12 @@ export type Database = {
           referred_by_name: string | null
           referred_by_name_snapshot: string | null
           referred_by_profile_id: string | null
+          release_conditions: string | null
+          release_decided_at: string | null
+          release_decided_by: string | null
           release_passed_at: string | null
           release_requested_at: string | null
+          release_status: string | null
           requested_overview_at: string | null
           resident_state: string | null
           scheduled_event_end: string | null
@@ -544,8 +548,12 @@ export type Database = {
           referred_by_name?: string | null
           referred_by_name_snapshot?: string | null
           referred_by_profile_id?: string | null
+          release_conditions?: string | null
+          release_decided_at?: string | null
+          release_decided_by?: string | null
           release_passed_at?: string | null
           release_requested_at?: string | null
+          release_status?: string | null
           requested_overview_at?: string | null
           resident_state?: string | null
           scheduled_event_end?: string | null
@@ -645,8 +653,12 @@ export type Database = {
           referred_by_name?: string | null
           referred_by_name_snapshot?: string | null
           referred_by_profile_id?: string | null
+          release_conditions?: string | null
+          release_decided_at?: string | null
+          release_decided_by?: string | null
           release_passed_at?: string | null
           release_requested_at?: string | null
+          release_status?: string | null
           requested_overview_at?: string | null
           resident_state?: string | null
           scheduled_event_end?: string | null
@@ -1142,6 +1154,7 @@ export type Database = {
           is_required: boolean
           long_description: string | null
           outcomes: string[]
+          release_access: string
           slug: string | null
           status: string
           thumbnail_url: string | null
@@ -1157,6 +1170,7 @@ export type Database = {
           is_required?: boolean
           long_description?: string | null
           outcomes?: string[]
+          release_access?: string
           slug?: string | null
           status?: string
           thumbnail_url?: string | null
@@ -1172,6 +1186,7 @@ export type Database = {
           is_required?: boolean
           long_description?: string | null
           outcomes?: string[]
+          release_access?: string
           slug?: string | null
           status?: string
           thumbnail_url?: string | null
@@ -3161,6 +3176,10 @@ export type Database = {
           team_name: string
           total: number
         }[]
+      }
+      course_release_ok: {
+        Args: { _access: string; _uid: string }
+        Returns: boolean
       }
       create_invitation: { Args: { payload: Json }; Returns: Json }
       default_onboarding_steps: { Args: never; Returns: Json }

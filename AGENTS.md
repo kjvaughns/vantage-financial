@@ -31,15 +31,16 @@
 - Grant company-wide Training Admin access through the training_reviewers table (is_training_reviewer), never via the admin role, so trainers see all trainees without broader CRM/admin powers.
 - Admin AgentLink assignments must authorize the caller before service-only upline resolution; manual Add Agent must use the caller-checked onboarding invitation helper once, preserving recruiter attribution and avoiding orphan duplicate invitations.
 - Synchronize default name-based recruiting slugs in a database trigger after profile permission guards; retain explicitly customized slugs and invalidate portal query caches after profile saves so all name/link views refresh.
-- Dialer support uses the linked Google Sheet as the source of truth for logins. Portal writes go through server functions in src/lib/dialer, and dialer passwords are read live from the sheet and never stored in the database, so credentials don't get copied into the app.
+- Dialer support uses the linked Google Sheet as the source of truth for logins. Portal writes go through server functions in src/lib/dialer, and dialer passwords are read live from the sheet and never stored in the database, keeping credentials out of the app.
 
 - Keep leader Cal.com credentials encrypted in server-only interview calendar versions; authorize owner leader or super-admin edits using caller-scoped roles, resolve the nearest recruiting upline, and pin the booking calendar on the applicant so reschedules never move calendars after hierarchy/settings changes.
 
 - Stream Drive videos too large for media-cache through /api/public/media/drive/$id (limited to Drive ids referenced by Academy, training and Call Coach content), because Drive sends CORP same-site and browsers refuse direct playback.
 - Keep Academy personal notes and playback state owner-private; daily quiz definitions restrict answer keys to editors/server grading, and immutable attempts are written only by authenticated server grading. Enforce daily quiz gates in homework submission, not just the UI; release and existing approvals retain their current rules.
 - Live roleplay uses a protected same-origin ElevenLabs relay, single-use tickets, private scenarios and restricted commands. Buffer events before upgrades/opens to retain metadata. SDK analyser taps preserve mixed recordings, Gold Standard grading and submission gates.
-- Unlock local connection cues on the start click and play only on confirmed connection, preventing false readiness and keeping cues out of recording streams.
+- Connection cues unlock on start click and play only on confirmed connection, never in recordings.
 - Academy recording learning stores source-hashed, de-identified client-behavior patterns on the recording; new practice reads only published opted-in caller-visible sources and snapshots guidance in private tickets. Source changes/opt-outs invalidate guidance, completed transcripts generate it once, and unknown/failed AI requests require explicit retry; this improves prospects without altering Gold Standard grading or sending raw recordings to ElevenLabs.
 - On-demand voice attempts use a stored practice_only flag and an internal published-day anchor for legacy schema compatibility; check active-account access at preparation and ticket claim, bypass daily gates only for practice, and reject homework linking in the database so practice cannot change release progress.
 - Personal learning profiles aggregate existing owner-scoped enrollments, lesson completion, homework, quizzes and call reviews rather than duplicating progress; paginate attempt histories and reuse VantageMedia/Call Coach polling for recording review.
-- Return only fictional lead-sheet fields at roleplay startup; keep scenario answers server-only.
+- Roleplay startup returns only fictional lead-sheet fields; answers stay server-only.
+- Release outcomes use applyReleaseDecision; course locks are RLS (course_release_ok).

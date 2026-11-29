@@ -550,6 +550,13 @@ export const getAcademyHome = createServerFn({ method: "GET" })
       }
     }
 
+    const gated = (courses ?? []).filter((c: any) => c.release_access && c.release_access !== "none");
+    const accessOk: Record<string, boolean> = {};
+    for (const level of ["full", "any"]) {
+      if (!gated.some((c: any) => c.release_access === level)) continue;
+      const { data: ok } = await s.rpc("course_release_ok", { _access: level, _uid: userId });
+      accessOk[level] = !!ok;
+    }
     const courseCards = (courses ?? []).map((c: any) => {
       const total = totalByCourse[c.id] ?? 0;
       const done = completedByCourse[c.id] ?? 0;
@@ -558,6 +565,7 @@ export const getAcademyHome = createServerFn({ method: "GET" })
         ...c,
         progress: enrolled ? (total ? Math.round((done / total) * 100) : 0) : null,
         completed: !!enrByCourse[c.id]?.completed_at,
+        locked: !!c.release_access && c.release_access !== "none" && !accessOk[c.release_access],
       };
     });
 
@@ -661,6 +669,10 @@ export const getCourseLearner = createServerFn({ method: "POST" })
     const s = supabase as any;
     const { data: course } = await s.from("courses").select("*").eq("slug", data.slug).maybeSingle();
     if (!course) return { found: false as const };
+    if (course.release_access && course.release_access !== "none") {
+      const { data: ok } = await s.rpc("course_release_ok", { _access: course.release_access, _uid: userId });
+      if (!ok) return { found: false as const, locked: true as const, title: course.title as string, access: course.release_access as string };
+    }
 
     const enrollmentId = await resolveEnrollment(s, userId, course.id);
     const { data: modules } = await s

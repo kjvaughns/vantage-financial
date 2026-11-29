@@ -1,7 +1,38 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Badge, Button, EmptyState, Panel, TextSkeleton, notify, type BadgeTone } from "@/components/portal/ui";
-import { getApplicantTraining, overrideTraining, type DayState } from "@/lib/training.functions";
+import { Badge, Button, EmptyState, Field, Panel, TextSkeleton, Textarea, notify, type BadgeTone } from "@/components/portal/ui";
+import { getApplicantTraining, overrideTraining, type DayState, type ReleaseStatus } from "@/lib/training.functions";
+
+export const RELEASE_LABEL: Record<ReleaseStatus, string> = { full: "Full release", conditional: "Conditional release", try_again: "Try again", failed: "Failed" };
+export const RELEASE_TONE: Record<ReleaseStatus, BadgeTone> = { full: "green", conditional: "gold", try_again: "amber", failed: "red" };
+
+/** Release outcome picker shared by the review queue and the agent record. */
+export function ReleaseControls({ pending, onDecide, feedback: outerFeedback }: { pending: ReleaseStatus | null; onDecide: (decision: ReleaseStatus, conditions: string, feedback: string) => void; feedback?: string }) {
+  const [choice, setChoice] = useState<ReleaseStatus | null>(null);
+  const [conditions, setConditions] = useState("");
+  const [note, setNote] = useState("");
+  const feedback = outerFeedback ?? note;
+  const needsNote = choice === "try_again" || choice === "failed";
+  const ready = choice && (choice === "conditional" ? !!conditions.trim() : needsNote ? !!feedback.trim() : true);
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(Object.keys(RELEASE_LABEL) as ReleaseStatus[]).map((k) => (
+          <Button key={k} type="button" size="sm" variant={choice === k ? "primary" : "secondary"} onClick={() => setChoice(k)} aria-pressed={choice === k}>{RELEASE_LABEL[k]}</Button>
+        ))}
+      </div>
+      {choice === "conditional" && <Field label="Conditions" hint="What the agent must do while conditionally released. They'll see this in their email and in Training."><Textarea rows={3} value={conditions} onChange={(e) => setConditions(e.target.value)} placeholder="e.g. Shadow two live dial sessions this week" /></Field>}
+      {needsNote && outerFeedback === undefined && <Field label="Note for the agent"><Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></Field>}
+      {needsNote && outerFeedback !== undefined && !feedback.trim() && <p className="text-[12.5px] text-muted-foreground">Add feedback above so the agent knows why.</p>}
+      {choice && (
+        <Button variant="primary" className="w-full" loading={pending === choice} disabled={!ready || !!pending} onClick={() => choice && onDecide(choice, conditions, feedback)}>
+          {choice === "full" ? "Fully release & email agent" : choice === "conditional" ? "Release with conditions & email agent" : choice === "try_again" ? "Give another attempt & email agent" : "Mark failed & email agent"}
+        </Button>
+      )}
+    </div>
+  );
+}
 import { NewContentBadge } from "@/components/vantage/new-content-badge";
 
 export const STATE_LABEL: Record<DayState, string> = {
@@ -28,7 +59,7 @@ export function ApplicantTrainingPanel({ applicantId }: { applicantId: string })
   const overrideFn = useServerFn(overrideTraining);
   const q = useQuery({ queryKey: ["applicant-training", applicantId], queryFn: () => fetchFn({ data: { applicantId } }) });
   const m = useMutation({
-    mutationFn: (v: { action: "unlock" | "lock" | "approve_day" | "unapprove_day" | "pass_release"; dayId?: string }) =>
+    mutationFn: (v: { action: "unlock" | "lock" | "approve_day" | "unapprove_day" | "pass_release" | "release"; dayId?: string; releaseDecision?: ReleaseStatus; conditions?: string; feedback?: string }) =>
       overrideFn({ data: { applicantId, ...v } }),
     onSuccess: () => {
       notify.success("Training updated");
@@ -70,6 +101,15 @@ export function ApplicantTrainingPanel({ applicantId }: { applicantId: string })
         </div>
       </Panel>
 
+      <Panel title="Release" actions={a.release_status ? <Badge tone={RELEASE_TONE[a.release_status as ReleaseStatus]}>{RELEASE_LABEL[a.release_status as ReleaseStatus]}</Badge> : <Badge tone="neutral">Not released</Badge>}>
+        {a.release_status === "conditional" && a.release_conditions && <p className="mb-3 text-[13px]"><span className="p-label">Conditions:</span> {a.release_conditions}</p>}
+        <p className="mb-3 text-[13px] text-muted-foreground">Full or conditional release clears the agent to call and unlocks release courses. Try again reopens the release call; Failed closes it.</p>
+        <ReleaseControls
+          pending={m.isPending && m.variables?.action === "release" ? m.variables.releaseDecision ?? null : null}
+          onDecide={(decision, conditions, feedback) => confirm(`${RELEASE_LABEL[decision]} — this emails the agent. Continue?`) && m.mutate({ action: "release", releaseDecision: decision, conditions, feedback })}
+        />
+      </Panel>
+
       {d.track.map(({ day, state }) => {
         const subs = d.submissions.filter((s) => s.day_id === day.id);
         return (
@@ -82,9 +122,7 @@ export function ApplicantTrainingPanel({ applicantId }: { applicantId: string })
                 <Badge tone={STATE_TONE[state]}>{STATE_LABEL[state]}</Badge>
                 {state === "approved" ? (
                   <Button size="sm" variant="ghost" disabled={m.isPending} onClick={() => m.mutate({ action: "unapprove_day", dayId: day.id })}>Undo</Button>
-                ) : day.is_release ? (
-                  <Button size="sm" variant="primary" disabled={m.isPending} onClick={() => confirm("Mark release call passed and clear this agent to call?") && m.mutate({ action: "pass_release" })}>Mark release passed</Button>
-                ) : (
+                ) : day.is_release ? null : (
                   <Button size="sm" variant="secondary" disabled={m.isPending} onClick={() => m.mutate({ action: "approve_day", dayId: day.id })}>Approve day</Button>
                 )}
               </div>

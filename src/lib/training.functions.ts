@@ -59,6 +59,7 @@ export function computeTrack(
   progress: { day_id: string; approved_at: string | null }[],
   submissions: TrainingSubmission[],
   unlocked: boolean,
+  releaseLocked = false,
 ): { day: TrainingDay; state: DayState; latest: TrainingSubmission | null }[] {
   const approved = new Set(progress.filter((p) => p.approved_at).map((p) => p.day_id));
   let prevDone = unlocked;
@@ -72,7 +73,7 @@ export function computeTrack(
     // All days open together once training unlocks (no day-by-day gating).
     const gateOpen = unlocked;
     if (approved.has(day.id)) state = "approved";
-    else if (!gateOpen) state = "locked";
+    else if (!gateOpen || (day.is_release && releaseLocked)) state = "locked";
     else if (latest?.status === "submitted") state = "submitted";
     else if (latest?.status === "redo") state = "redo";
     else state = "open";
@@ -86,7 +87,7 @@ async function applicantForProfile(profileId: string) {
   const { data } = await sb
     .from("applicants")
     .select(
-      "id, first_name, last_name, email, onboarding_completed_at, training_unlocked_at, release_requested_at, release_passed_at, cleared_to_call_at, assigned_recruiter_id",
+      "id, first_name, last_name, email, onboarding_completed_at, training_unlocked_at, release_requested_at, release_passed_at, cleared_to_call_at, assigned_recruiter_id, release_status, release_conditions",
     )
     .eq("portal_profile_id", profileId)
     .order("created_at", { ascending: false })
@@ -169,7 +170,9 @@ export const getMyTraining = createServerFn({ method: "GET" })
       onboardingDone: !!a?.onboarding_completed_at,
       releaseRequestedAt: a?.release_requested_at ?? null,
       clearedAt: a?.cleared_to_call_at ?? null,
-      track: computeTrack(t.days, t.progress, t.submissions, unlocked),
+      releaseStatus: (a?.release_status ?? null) as ReleaseStatus | null,
+      releaseConditions: a?.release_conditions ?? null,
+      track: computeTrack(t.days, t.progress, t.submissions, unlocked, a?.release_status === "failed"),
     };
   });
 
@@ -191,8 +194,9 @@ export const submitHomework = createServerFn({ method: "POST" })
     const a = await applicantForProfile(userId);
     const unlocked = isUnlocked(a);
     const t = await loadTrack(supabase, userId, false);
-    const entry = computeTrack(t.days, t.progress, t.submissions, unlocked).find((e) => e.day.id === data.dayId);
+    const entry = computeTrack(t.days, t.progress, t.submissions, unlocked, a?.release_status === "failed").find((e) => e.day.id === data.dayId);
     if (!entry) throw new Error("That training day isn't available.");
+    if (entry.day.is_release && a?.release_status === "failed") throw new Error("Your release evaluation is closed. Talk to your trainer about next steps.");
     if (entry.state === "locked") throw new Error("This day is still locked.");
     if (entry.state === "approved") throw new Error("This day is already approved.");
     if (entry.state === "submitted" && !entry.day.is_release) throw new Error("You already submitted this — wait for review.");
@@ -345,9 +349,46 @@ async function approveDay(sb: any, profileId: string, dayId: string, by: string,
   if (error) throw new Error(error.message);
 }
 
-async function markCleared(profileId: string, actor: string) {
+export type ReleaseStatus = "full" | "conditional" | "try_again" | "failed";
+
+/** Record a release outcome on the agent's applicant record and email the agent. */
+async function applyReleaseDecision(opts: { profileId: string; decision: ReleaseStatus; conditions?: string | null; feedback?: string | null; actor: string; releaseDayId?: string | null }) {
+  const { profileId, decision, actor } = opts;
+  const conditions = opts.conditions?.trim() || null;
+  const feedback = opts.feedback?.trim() || null;
+  if (decision === "conditional" && !conditions) throw new Error("Add the conditions for this release.");
+  if ((decision === "try_again" || decision === "failed") && !feedback) throw new Error("Add a note so the agent knows why.");
+  const sb = await admin();
   const a = await applicantForProfile(profileId);
-  if (!a) return;
+  const now = new Date().toISOString();
+  if (decision === "full" || decision === "conditional") {
+    let dayId = opts.releaseDayId ?? null;
+    if (!dayId) dayId = (await sb.from("training_days").select("id").eq("is_release", true).limit(1).maybeSingle()).data?.id ?? null;
+    if (dayId) await approveDay(sb, profileId, dayId, actor, !opts.releaseDayId);
+  }
+  if (a) {
+    const { error } = await sb
+      .from("applicants")
+      .update({ release_status: decision, release_conditions: decision === "conditional" ? conditions : null, release_decided_at: now, release_decided_by: actor })
+      .eq("id", a.id);
+    if (error) throw new Error(error.message);
+  }
+  if (decision === "full") {
+    await markCleared(profileId, actor, "training-cleared-to-call", {});
+  } else if (decision === "conditional") {
+    await markCleared(profileId, actor, "training-release-conditional", { conditions: conditions ?? "" }, conditions);
+  } else {
+    await log(a?.id, decision === "failed" ? "release_failed" : "release_try_again", decision === "failed" ? "Release call: failed" : "Release call: try again", { feedback }, actor);
+    await emailProfile(profileId, decision === "failed" ? "training-release-failed" : "training-release-try-again", { feedback: feedback ?? "" }, `release-${decision}-${profileId}-${now}`);
+  }
+}
+
+async function markCleared(profileId: string, actor: string, template: string, ctx: Record<string, string>, conditions: string | null = null) {
+  const a = await applicantForProfile(profileId);
+  if (!a) {
+    await emailProfile(profileId, template, ctx, `cleared-${profileId}`);
+    return;
+  }
   const now = new Date().toISOString();
   const { applyStage } = await import("@/lib/recruiting/stage-engine.server");
   await applyStage({
@@ -357,30 +398,41 @@ async function markCleared(profileId: string, actor: string) {
     reason: "release_passed",
     patch: { release_passed_at: now, cleared_to_call_at: now },
   });
-  await log(a.id, "release_passed", "Passed release call — cleared to call", {}, actor);
-  await emailProfile(profileId, "training-cleared-to-call", {}, `cleared-${profileId}`);
+  await log(a.id, "release_passed", conditions ? "Conditional release — cleared to call" : "Full release — cleared to call", conditions ? { conditions } : {}, actor);
+  await emailProfile(profileId, template, ctx, `${template}-${profileId}-${now}`);
 }
 
 export const reviewSubmission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
     z
-      .object({ id: z.string().uuid(), decision: z.enum(["approve", "redo"]), feedback: z.string().max(4000).nullable().optional() })
+      .object({
+        id: z.string().uuid(),
+        decision: z.enum(["approve", "redo", "full", "conditional", "try_again", "failed"]),
+        feedback: z.string().max(4000).nullable().optional(),
+        conditions: z.string().max(4000).nullable().optional(),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    if (data.decision === "redo" && !data.feedback?.trim()) throw new Error("Add a note so the agent knows what to fix.");
+    if (["redo", "try_again", "failed"].includes(data.decision) && !data.feedback?.trim()) throw new Error("Add a note so the agent knows what to fix.");
+    if (data.decision === "conditional" && !data.conditions?.trim()) throw new Error("Add the conditions for this release.");
     const { data: sub } = await supabase.from("training_submissions").select("*").eq("id", data.id).maybeSingle();
     if (!sub) throw new Error("Submission not found or you don't have access.");
     if (sub.profile_id === userId) throw new Error("You can't review your own training.");
     const { data: day } = await supabase.from("training_days").select("id, title, day_label, is_release").eq("id", sub.day_id).maybeSingle();
     if (!day) throw new Error("Training day not found.");
+    const releaseDecision: ReleaseStatus | null = day.is_release
+      ? data.decision === "approve" ? "full" : data.decision === "redo" ? "try_again" : (data.decision as ReleaseStatus)
+      : null;
+    if (!day.is_release && !["approve", "redo"].includes(data.decision)) throw new Error("Release outcomes only apply to the release evaluation.");
+    const passed = releaseDecision ? releaseDecision === "full" || releaseDecision === "conditional" : data.decision === "approve";
 
     const { error } = await supabase
       .from("training_submissions")
       .update({
-        status: data.decision === "approve" ? "approved" : "redo",
+        status: passed ? "approved" : "redo",
         feedback: data.feedback ?? null,
         reviewed_by: userId,
         reviewed_at: new Date().toISOString(),
@@ -388,13 +440,15 @@ export const reviewSubmission = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
 
+    if (releaseDecision) {
+      await applyReleaseDecision({ profileId: sub.profile_id, decision: releaseDecision, conditions: data.conditions ?? null, feedback: data.feedback ?? null, actor: userId, releaseDayId: day.id });
+      return { ok: true };
+    }
     const a = await applicantForProfile(sub.profile_id);
     const label = `${day.day_label ?? ""} ${day.title}`.trim();
     if (data.decision === "approve") {
       await approveDay(supabase, sub.profile_id, day.id, userId, false);
-      if (day.is_release) {
-        await markCleared(sub.profile_id, userId);
-      } else {
+      {
         await log(a?.id, "training_approved", `Training approved: ${label}`, { feedback: data.feedback }, userId);
         await emailProfile(sub.profile_id, "training-homework-approved", { day_title: label, feedback: data.feedback ?? "" }, `approved-${sub.id}`);
       }
@@ -410,7 +464,7 @@ export const reviewSubmission = createServerFn({ method: "POST" })
 async function visibleApplicant(sb: any, applicantId: string) {
   const { data } = await sb
     .from("applicants")
-    .select("id, portal_profile_id, onboarding_completed_at, training_unlocked_at, release_requested_at, release_passed_at, cleared_to_call_at")
+    .select("id, portal_profile_id, onboarding_completed_at, training_unlocked_at, release_requested_at, release_passed_at, cleared_to_call_at, release_status, release_conditions, release_decided_at")
     .eq("id", applicantId)
     .maybeSingle();
   if (!data) throw new Error("Applicant not found or you don't have access.");
@@ -428,7 +482,7 @@ export const getApplicantTraining = createServerFn({ method: "GET" })
     return {
       hasAccount: true as const,
       applicant: { ...a, unlocked },
-      track: computeTrack(t.days, t.progress, t.submissions, unlocked),
+      track: computeTrack(t.days, t.progress, t.submissions, unlocked, a.release_status === "failed"),
       submissions: t.submissions,
     };
   });
@@ -439,8 +493,11 @@ export const overrideTraining = createServerFn({ method: "POST" })
     z
       .object({
         applicantId: z.string().uuid(),
-        action: z.enum(["unlock", "lock", "approve_day", "unapprove_day", "pass_release"]),
+        action: z.enum(["unlock", "lock", "approve_day", "unapprove_day", "pass_release", "release"]),
         dayId: z.string().uuid().optional(),
+        releaseDecision: z.enum(["full", "conditional", "try_again", "failed"]).optional(),
+        conditions: z.string().max(4000).nullable().optional(),
+        feedback: z.string().max(4000).nullable().optional(),
       })
       .parse(d),
   )
@@ -466,10 +523,8 @@ export const overrideTraining = createServerFn({ method: "POST" })
       const { error } = await supabase.from("training_progress").delete().eq("profile_id", pid).eq("day_id", data.dayId);
       if (error) throw new Error(error.message);
       await log(a.id, "training_unapproved", "Training day approval removed", { day_id: data.dayId }, userId);
-    } else if (data.action === "pass_release") {
-      const { data: rel } = await supabase.from("training_days").select("id").eq("is_release", true).limit(1).maybeSingle();
-      if (rel) await approveDay(supabase, pid, rel.id, userId, true);
-      await markCleared(pid, userId);
+    } else if (data.action === "pass_release" || data.action === "release") {
+      await applyReleaseDecision({ profileId: pid, decision: data.action === "pass_release" ? "full" : data.releaseDecision ?? "full", conditions: data.conditions ?? null, feedback: data.feedback ?? null, actor: userId });
     }
     const { writeAudit } = await import("@/lib/audit");
     await writeAudit(supabase, { action: `training_${data.action}`, actor_id: userId, target_applicant_id: a.id, metadata: { day_id: data.dayId } });
@@ -590,7 +645,7 @@ export const getAgentTrainingReview = createServerFn({ method: "GET" })
       revMap.set(r.id, { id: r.id, status: r.status, overall: r.overall, pillar_scores: r.pillar_scores, improvements: r.improvements, summary: r.summary, transcript: r.transcript, transcript_text: r.transcript_text, audioUrl });
     }
     const { data: names } = await supabase.rpc("profile_display_names", { _ids: [data.profileId] });
-    const track = computeTrack(t.days, t.progress, t.submissions, isUnlocked(a));
+    const track = computeTrack(t.days, t.progress, t.submissions, isUnlocked(a), a?.release_status === "failed");
     const { data: quizAttempts, error: quizError } = await supabase.from("training_quiz_attempts").select("id,day_id,score,passed,created_at").eq("profile_id", data.profileId).order("created_at", { ascending: false }).limit(100);
     if (quizError) throw new Error("Couldn't load this agent's knowledge checks.");
     return {
@@ -606,4 +661,25 @@ export const getAgentTrainingReview = createServerFn({ method: "GET" })
           .map((s: any) => ({ ...s, drive_file_id: driveFileId(s.link_url), call_review: s.review_id ? revMap.get(s.review_id) ?? null : null })),
       })),
     };
+  });
+
+/* ------------------------- Release-gated courses ------------------------- */
+
+export const listReleaseCourses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertCanManage(context.supabase, context.userId);
+    const { data, error } = await context.supabase.from("courses").select("id, title, status, release_access").order("title");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as { id: string; title: string; status: string; release_access: "none" | "full" | "any" }[];
+  });
+
+export const setCourseReleaseAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), access: z.enum(["none", "full", "any"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertCanManage(context.supabase, context.userId);
+    const { error } = await context.supabase.from("courses").update({ release_access: data.access }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });

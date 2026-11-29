@@ -198,9 +198,15 @@ function TrainingPage() {
           </Panel>
         ) : (
           <div className="space-y-2">
-            {q.data?.clearedAt && (
+            {q.data?.releaseStatus === "conditional" ? (
+              <Panel><div className="space-y-1 text-[14px]"><div className="flex items-center gap-2"><Badge tone="gold">Conditional release</Badge> You're cleared to call with conditions.</div>{q.data.releaseConditions && <p className="text-muted-foreground">Conditions: {q.data.releaseConditions}</p>}</div></Panel>
+            ) : q.data?.releaseStatus === "try_again" ? (
+              <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="amber">Try again</Badge> Your trainer gave you another attempt at the release call.</div></Panel>
+            ) : q.data?.releaseStatus === "failed" ? (
+              <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="red">Release not passed</Badge> Talk to your trainer about next steps.</div></Panel>
+            ) : q.data?.clearedAt ? (
               <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="green">Cleared to call</Badge> You passed your release call. Get on the phones.</div></Panel>
-            )}
+            ) : null}
             {track.map((entry) => {
               const current = openId ?? currentEntry?.day.id;
               return (

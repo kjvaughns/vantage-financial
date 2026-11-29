@@ -269,7 +269,7 @@ function CourseCard({ c }: { c: any }) {
     <Link to="/portal/academy/courses/$slug" params={{ slug: c.slug }} className="p-panel flex flex-col gap-2 p-4 transition hover:[border-color:var(--p-border-strong)]">
       <div className="flex items-start justify-between gap-2">
         <span className="p-card-title">{c.title}</span>
-        <div className="flex shrink-0 flex-wrap gap-1"><NewContentBadge createdAt={c.created_at} />{c.is_required && <Badge tone="gold">Required</Badge>}</div>
+        <div className="flex shrink-0 flex-wrap gap-1"><NewContentBadge createdAt={c.created_at} />{c.locked ? <Badge tone="neutral">Unlocks at release</Badge> : c.is_required && <Badge tone="gold">Required</Badge>}</div>
       </div>
       {c.instructor_name && <span className="p-muted">{c.instructor_name}</span>}
       {c.description && <p className="p-secondary leading-snug">{c.description}</p>}

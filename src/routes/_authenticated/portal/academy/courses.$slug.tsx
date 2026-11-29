@@ -103,6 +103,15 @@ function CoursePlayer() {
       </PortalShell>
     );
   }
+  if (!data && q.data && "locked" in q.data && q.data.locked) {
+    return (
+      <PortalShell>
+        <PageBody>
+          <EmptyState title={`${q.data.title} is locked`} description={q.data.access === "full" ? "This course unlocks after your trainer gives you a full release." : "This course unlocks after your trainer releases you from training."} action={<Link to="/portal/training" search={{ tab: "days" }}><Button variant="secondary" size="sm">Go to Training</Button></Link>} />
+        </PageBody>
+      </PortalShell>
+    );
+  }
   if (!data) {
     return (
       <PortalShell>
