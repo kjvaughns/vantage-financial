@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Unplug } from "lucide-react";
 import { Panel, Button, Field, Input, Badge, ErrorState, TextSkeleton, notify } from "@/components/portal/ui";
-import { getInterviewCalendarSettings, saveInterviewCalendar, testInterviewCalendar, disconnectInterviewCalendar } from "@/lib/interview/calendar.functions";
+import { getInterviewCalendarSettings, saveInterviewCalendar, testInterviewCalendar, disconnectInterviewCalendar, getUnlicensedGroupSettings, saveUnlicensedGroupCalendar, disconnectUnlicensedGroupCalendar } from "@/lib/interview/calendar.functions";
 export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
   const get = useServerFn(getInterviewCalendarSettings);
   const save = useServerFn(saveInterviewCalendar);
@@ -48,6 +48,43 @@ export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
         <Button variant="secondary" onClick={() => act("test")} disabled={!!busy || !form.username || !form.eventSlug}>{busy === "test" ? "Testing…" : "Test connection"}</Button>
         <Button onClick={() => act("save")} disabled={!!busy || !form.username || !form.eventSlug}>{busy === "save" ? "Connecting…" : "Save calendar"}</Button>
         {q.data?.connected && <Button variant="ghost" onClick={() => act("disconnect")} disabled={!!busy}><Unplug size={15} />Disconnect</Button>}
+      </div>
+    </div>}
+  </Panel>;
+}
+
+/** Super-admin only: company-wide group session shown to unlicensed applicants. */
+export function UnlicensedGroupSettings() {
+  const get = useServerFn(getUnlicensedGroupSettings);
+  const save = useServerFn(saveUnlicensedGroupCalendar);
+  const off = useServerFn(disconnectUnlicensedGroupCalendar);
+  const qc = useQueryClient();
+  const queryKey = ["unlicensed-group-calendar"];
+  const q = useQuery({ queryKey, queryFn: () => get(), retry: false });
+  const [slug, setSlug] = useState("");
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { if (q.data) setSlug(q.data.eventSlug); }, [q.data]);
+  async function act(action: "save" | "off") {
+    if (action === "off" && !window.confirm("Stop routing unlicensed applicants to the group session? Booked sessions stay on the calendar.")) return;
+    setBusy(action); setMessage(""); setError("");
+    try {
+      if (action === "save") await save({ data: { eventSlug: slug } }); else await off();
+      setMessage(action === "save" ? "Unlicensed applicants will now book the group session." : "Unlicensed applicants will use their team's interview calendar.");
+      await qc.invalidateQueries({ queryKey });
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update the group session."); }
+    finally { setBusy(""); }
+  }
+  return <Panel title={<span className="inline-flex items-center gap-2"><CalendarDays size={17} />Unlicensed group session · Cal.com</span>} actions={<Badge tone={q.data?.connected ? "green" : "neutral"}>{q.data?.connected ? "On" : "Off"}</Badge>}>
+    {q.isPending ? <TextSkeleton lines={2} /> : q.isError ? <ErrorState description={q.error.message} onRetry={() => q.refetch()} /> : <div className="space-y-4">
+      <p className="p-secondary">Applicants who answer that they don't have their license yet see only this group event's sessions. Create the event on the company Cal.com account with seats turned on, then enter its slug.</p>
+      <Field label="Group event slug" hint="cal.com/kjvaughns/your-slug"><Input value={slug} onChange={(e) => { setMessage(""); setSlug(e.target.value); }} placeholder="unlicensed-group" /></Field>
+      {error && <p role="alert" className="p-secondary">{error}</p>}
+      {message && <p role="status" className="p-secondary inline-flex items-center gap-2"><CheckCircle2 size={15} />{message}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => act("save")} disabled={!!busy || !slug.trim()}>{busy === "save" ? "Saving…" : "Save group session"}</Button>
+        {q.data?.connected && <Button variant="ghost" onClick={() => act("off")} disabled={!!busy}><Unplug size={15} />Turn off</Button>}
       </div>
     </div>}
   </Panel>;

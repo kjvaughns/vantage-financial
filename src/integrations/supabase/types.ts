@@ -1605,6 +1605,7 @@ export type Database = {
           id: string
           interview_format: string
           owner_id: string
+          purpose: string
           timezone: string
           username: string
         }
@@ -1617,6 +1618,7 @@ export type Database = {
           id?: string
           interview_format?: string
           owner_id: string
+          purpose?: string
           timezone?: string
           username: string
         }
@@ -1629,6 +1631,7 @@ export type Database = {
           id?: string
           interview_format?: string
           owner_id?: string
+          purpose?: string
           timezone?: string
           username?: string
         }

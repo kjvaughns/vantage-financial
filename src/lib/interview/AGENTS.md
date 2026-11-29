@@ -1,0 +1,1 @@
+- Unlicensed /apply applicants book the single company-wide `interview_calendars` row with purpose `unlicensed_group` when enabled (super-admin managed, company Cal.com account); leader lookups filter purpose `interview`, agency strategy calls never use the group session, and /apply hides availability until the license question is answered.

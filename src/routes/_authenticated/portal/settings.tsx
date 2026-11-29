@@ -39,7 +39,7 @@ import {
   deleteAgentLink,
   assignAgentLink,
 } from "@/lib/portal.functions";
-import { InterviewCalendarSettings } from "@/components/vantage/interview-calendar-settings";
+import { InterviewCalendarSettings, UnlicensedGroupSettings } from "@/components/vantage/interview-calendar-settings";
 import { CalendlyInline } from "@/components/vantage/calendly-inline";
 import { RecruitingLinkCard } from "@/components/vantage/recruiting-link-card";
 import { useTheme } from "@/components/vantage/theme";
@@ -472,6 +472,7 @@ function RecruitingSection() {
     <div className="space-y-4">
       <RecruitingLinkCard />
       {calendarLeader && <InterviewCalendarSettings />}
+      {me.data?.roles.includes("super_admin") && <UnlicensedGroupSettings />}
       <TeamRecruitingLinksCard />
       <AgentLinkSettingsPanel />
     </div>

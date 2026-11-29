@@ -89,9 +89,9 @@ export const submitApplication = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const supabase = serverClient();
     const { agency: rawAgency, interview_calendar_id: shownCalendar, ...payload } = data;
-    const { calendarForRecruiter } = await import("@/lib/interview/calendar.server");
+    const { calendarForApplicant } = await import("@/lib/interview/calendar.server");
     const { matchesCalendar } = await import("@/lib/interview/rules");
-    const calendar = await calendarForRecruiter(data.referred_by_profile_id || null);
+    const calendar = await calendarForApplicant(data.referred_by_profile_id || null, rawAgency ? null : data.licensed); // Agency strategy calls never use the unlicensed group session.
     if (data.requested_overview_at && data.requested_overview_at !== "none") {
       if (!matchesCalendar(shownCalendar ?? null, calendar.id)) throw new Error("Your recruiting team's calendar changed. Refresh and choose a new time.");
       const { fetchCalSlots } = await import("@/lib/calcom.server");

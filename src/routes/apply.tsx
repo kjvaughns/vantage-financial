@@ -88,10 +88,12 @@ function ApplyPage() {
   // recruiter (kept for attribution audit even if the applicant changes it).
   const [recruiter, setRecruiter] = useState<RecruiterSelection | null>(null);
   const recruiterId = recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : undefined;
-  const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary"], queryFn: () => fetchSlots({ data: { recruiterId } }), retry: false, staleTime: 300000 });
+  // Availability stays hidden until the applicant answers the license question: unlicensed applicants may be routed to the group session.
+  const licensedAnswer = form.licensed;
+  const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary", licensedAnswer], queryFn: () => fetchSlots({ data: { recruiterId, licensed: licensedAnswer ?? undefined } }), enabled: licensedAnswer !== null, retry: false, staleTime: 300000 });
   const slots = slotsQuery.data?.slots ?? [];
   const isGroup = slotsQuery.data?.format === "group";
-  useEffect(() => { setForm((f) => ({ ...f, overview_slot: "" })); }, [recruiterId]);
+  useEffect(() => { setForm((f) => ({ ...f, overview_slot: "" })); }, [recruiterId, licensedAnswer]);
   const [originalReferral, setOriginalReferral] = useState<RecruiterSelection | null>(null);
   const [referralSlug, setReferralSlug] = useState("");
   const [invalidSlug, setInvalidSlug] = useState("");
@@ -145,7 +147,7 @@ function ApplyPage() {
     if (!form.state) errs.push("your state");
     if (form.us_citizen === null) errs.push("your citizenship status");
     if (form.licensed === null) errs.push("whether you have your life insurance license");
-    if (!slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a group interview session" : "a time for your 1:1 call");
+    if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a group interview session" : "a time for your 1:1 call");
     if (!recruiter) errs.push("who referred you");
 
     if (!form.why_text.trim() || form.why_text.trim().length < 10)
@@ -412,9 +414,9 @@ function ApplyPage() {
             )}
           </Field>
 
-          {!slotsQuery.isLoading && slots.length > 0 && (
+          {form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
             <Field label={isGroup ? "Reserve your seat in a group interview *" : "Book your 1:1 interview call *"}>
-              <InterviewSlotPicker key={recruiterId ?? "primary"} format={slotsQuery.data?.format}
+              <InterviewSlotPicker key={`${recruiterId ?? "primary"}-${String(form.licensed)}`} format={slotsQuery.data?.format}
                 slots={slots}
                 value={form.overview_slot}
                 onChange={(iso) => set("overview_slot", iso)}

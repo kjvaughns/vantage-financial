@@ -26,6 +26,15 @@ export async function calendarById(id: string): Promise<InterviewCalendar> {
   if (error || !data) throw new Error("This interview calendar is unavailable. Please contact your team.");
   return { id: data.id, ownerId: data.owner_id, username: data.username, eventSlug: data.event_slug, eventTypeId: data.event_type_id, timezone: data.timezone, apiKey: await decryptApiKey(data.encrypted_api_key), custom: !(data.username === "kjvaughns" && data.event_slug === "15min"), format: data.interview_format === "group" ? "group" : "one_on_one" };
 }
+/** Unlicensed applicants join the company-wide group session when one is enabled. */
+export async function calendarForApplicant(recruiterId: string | null | undefined, licensed: boolean | null | undefined): Promise<InterviewCalendar> {
+  if (licensed === false) {
+    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("purpose", "unlicensed_group").eq("enabled", true).maybeSingle();
+    if (error) throw new Error("Could not load the group session calendar.");
+    if (data) return calendarById(data.id);
+  }
+  return calendarForRecruiter(recruiterId);
+}
 export async function calendarForRecruiter(recruiterId?: string | null): Promise<InterviewCalendar> {
   if (!recruiterId) return primaryCalendar();
   const { data: recruiter, error: recruiterError } = await supabaseAdmin.from("profiles").select("id,is_active,can_receive_applicants").eq("id", recruiterId).maybeSingle();
@@ -37,7 +46,7 @@ export async function calendarForRecruiter(recruiterId?: string | null): Promise
 }
 async function calendarForLeader(leader?: string | null): Promise<InterviewCalendar> {
   if (!leader) return primaryCalendar();
-  const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("owner_id", leader).eq("enabled", true).maybeSingle();
+  const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("owner_id", leader).eq("purpose", "interview").eq("enabled", true).maybeSingle();
   if (error) throw new Error("Could not load the interview calendar.");
   return data ? calendarById(data.id) : primaryCalendar();
 }
