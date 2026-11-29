@@ -40,12 +40,12 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("mb-5", className)}>
+    <div className={cn("mb-6", className)}>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h1 className="p-title">{title}</h1>
           {description && (
-            <p className="p-secondary mt-1 max-w-2xl leading-snug">{description}</p>
+            <p className="p-secondary mt-1.5 max-w-2xl leading-relaxed">{description}</p>
           )}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -83,7 +83,7 @@ export function Panel({
     <section className={cn("p-panel overflow-hidden", className)}>
       {(title || actions) && (
         <header
-          className="flex items-center justify-between gap-3 border-b px-4 py-3"
+          className="flex items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-5"
           style={{ borderColor: "var(--p-border)" }}
         >
           <div className="min-w-0">
@@ -93,7 +93,7 @@ export function Panel({
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={cn(padded && "p-4", bodyClassName)}>{children}</div>
+      <div className={cn(padded && "p-4 sm:p-5", bodyClassName)}>{children}</div>
       {footer && (
         <footer className="border-t px-4 py-3" style={{ borderColor: "var(--p-border)" }}>
           {footer}
@@ -123,15 +123,22 @@ export function MetricCard({
   className?: string;
 }) {
   return (
-    <div className={cn("p-panel px-4 py-3", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="p-label uppercase tracking-[0.06em]">{label}</span>
-        {icon && <span className="text-[13px]" style={{ color: "var(--p-text-3)" }}>{icon}</span>}
+    <div className={cn("p-panel group px-4 py-4 transition-colors hover:border-[var(--p-border-strong)] sm:px-5", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="p-label text-[11px] font-semibold uppercase tracking-[0.075em]">{label}</span>
+        {icon && (
+          <span
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px]"
+            style={{ color: accent ? "var(--p-gold)" : "var(--p-text-2)", background: accent ? "var(--p-gold-soft)" : "var(--p-hover)" }}
+          >
+            {icon}
+          </span>
+        )}
       </div>
-      <div className="p-metric mt-1.5" style={accent ? { color: "var(--p-gold)" } : undefined}>
+      <div className="p-metric mt-3 font-[family-name:var(--font-display-ui)] tabular-nums" style={accent ? { color: "var(--p-gold-hi)" } : undefined}>
         {value}
       </div>
-      {hint && <div className="p-muted mt-1 truncate">{hint}</div>}
+      {hint && <div className="p-muted mt-1.5 truncate">{hint}</div>}
     </div>
   );
 }
@@ -237,7 +244,7 @@ export function btnClass(variant: BtnVariant = "secondary", size: BtnSize = "md"
       ? "min-h-[40px] px-2.5 text-[13px] sm:h-8 sm:min-h-0"
       : "min-h-[44px] px-3.5 text-[13.5px] sm:h-[36px] sm:min-h-0";
   const variants: Record<BtnVariant, string> = {
-    primary: "border-transparent text-[#0B0B0C] hover:brightness-[1.06]",
+    primary: "border-transparent [color:var(--p-on-gold)] hover:brightness-[1.06]",
     secondary: "hover:brightness-[1.08]",
     outline: "bg-transparent hover:bg-[var(--p-hover)]",
     ghost: "border-transparent bg-transparent hover:bg-[var(--p-hover)]",
@@ -825,7 +832,7 @@ export function Stack({ children, className }: { children: ReactNode; className?
 
 /** Standard page container: full width, 16px mobile / 24px desktop padding. */
 export function PageBody({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("p-4 md:p-6", className)}>{children}</div>;
+  return <div className={cn("mx-auto w-full max-w-[1600px] p-4 md:p-6 lg:px-8", className)}>{children}</div>;
 }
 
 /* -------------------------------------------------------------------------- */

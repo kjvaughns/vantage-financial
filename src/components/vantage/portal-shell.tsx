@@ -11,6 +11,16 @@ import { NewContentBadge } from "@/components/vantage/new-content-badge";
 import { getNewContentDates } from "@/lib/new-content.functions";
 import { useTheme } from "@/components/vantage/theme";
 import { Avatar, Badge, btnClass } from "@/components/portal/ui";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from "@/components/ui/command";
 import {
   LayoutDashboard,
   Users,
@@ -26,6 +36,8 @@ import {
   ScrollText,
   Mail,
   Phone,
+  ListTodo,
+  Search,
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
@@ -43,6 +55,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/portal", label: "Dashboard", icon: LayoutDashboard },
       { to: "/portal/applicants", label: "Applicants", icon: Users },
       { to: "/portal/calendar", label: "Calendar", icon: CalendarDays },
+      { to: "/portal/tasks", label: "Tasks", icon: ListTodo },
       { to: "/portal/dialer", label: "Dialer Support", icon: Phone },
     ],
   },
@@ -97,12 +110,12 @@ function NavRow({
       to={to}
       onClick={onClick}
       title={collapsed ? label : undefined}
-      className={`p-focus mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-[8px] px-2.5 text-[15px] font-medium transition md:h-[38px] md:min-h-0 md:text-[14px] ${
+      className={`p-focus mb-0.5 flex min-h-[44px] items-center gap-2.5 rounded-[10px] border px-2.5 text-[15px] font-medium transition md:h-[40px] md:min-h-0 md:text-[14px] ${
         collapsed ? "justify-center" : ""
-      } ${active ? "" : "hover:bg-[var(--p-hover)]"}`}
+      } ${active ? "" : "border-transparent hover:bg-[var(--p-hover)]"}`}
       style={
         active
-          ? { background: "var(--p-gold-soft)", color: "var(--p-gold)" }
+          ? { background: "var(--p-gold-soft)", color: "var(--p-gold-hi)", borderColor: "var(--p-gold-line)" }
           : { color: accent ? "var(--p-gold)" : "var(--p-text-2)" }
       }
     >
@@ -131,6 +144,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addAgentOpen, setAddAgentOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -193,7 +207,19 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setMobileOpen(false);
+    setSearchOpen(false);
   }, [path]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -225,6 +251,14 @@ export function PortalShell({ children }: { children: ReactNode }) {
     roles.find((r) => r === "leader") ??
     roles[0];
 
+  function openDestination(to: string) {
+    setSearchOpen(false);
+    void navigate({ to });
+  }
+
+  // Opening the phone drawer always restores full labels, even when desktop is collapsed.
+  const navCollapsed = collapsed && !mobileOpen;
+
   const current =
     [...NAV]
       .sort((a, b) => b.to.length - a.to.length)
@@ -249,22 +283,22 @@ export function PortalShell({ children }: { children: ReactNode }) {
           aria-label="Portal navigation"
           
           className={`${mobileOpen ? "translate-x-0" : "-translate-x-full"} p-safe-t p-safe-b fixed inset-y-0 left-0 z-50 flex ${
-            collapsed ? "w-[64px]" : "w-[264px] md:w-[240px]"
+            navCollapsed ? "w-[264px] md:w-[72px]" : "w-[264px] md:w-[248px]"
           } flex-col border-r transition-[width,transform] outline-none md:sticky md:top-0 md:h-dvh md:translate-x-0`}
           style={{ background: "var(--p-sidebar)", borderColor: "var(--p-border)" }}
         >
           <div
-            className={`flex h-[56px] shrink-0 items-center gap-2 border-b ${collapsed ? "justify-center px-2" : "px-4"}`}
+            className={`flex h-[64px] shrink-0 items-center gap-2 border-b ${navCollapsed ? "justify-center px-2 md:px-2" : "px-4"}`}
             style={{ borderColor: "var(--p-border)" }}
           >
-            <VantageLogo className="vantage-brand-mark h-7 w-auto" />
+            <VantageLogo className="vantage-brand-mark h-8 w-auto" />
             <button
               onClick={() => setCollapsed(!collapsed)}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-label={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              title={navCollapsed ? "Expand sidebar" : "Collapse sidebar"}
               className={`${btnClass("ghost", "sm")} ml-auto hidden md:inline-flex`}
             >
-              {collapsed ? (
+              {navCollapsed ? (
                 <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
               ) : (
                 <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
@@ -272,7 +306,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto px-2 py-3">
+          <nav className="flex-1 overflow-y-auto px-2.5 py-3">
             <NavRow
               to="/portal/onboarding"
               icon={Rocket}
@@ -280,12 +314,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
               accent={onbInProgress}
               badge={onboardingBadge}
               active={path.startsWith("/portal/onboarding")}
-              collapsed={collapsed}
+              collapsed={navCollapsed}
               onClick={() => setMobileOpen(false)}
             />
             {NAV_GROUPS.map((group) => (
               <div key={group.label}>
-                <GroupLabel hidden={collapsed}>{group.label}</GroupLabel>
+                <GroupLabel hidden={navCollapsed}>{group.label}</GroupLabel>
                 {group.items.map((n) => (
                   <NavRow
                     key={n.to}
@@ -294,7 +328,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     label={n.label}
                     badge={n.to === "/portal/academy" ? <NewContentBadge createdAt={contentDatesQ.data?.academy} /> : n.to === "/portal/training" ? <NewContentBadge createdAt={contentDatesQ.data?.training} /> : undefined}
                     active={n.to === "/portal" ? path === "/portal" : path.startsWith(n.to)}
-                    collapsed={collapsed}
+                    collapsed={navCollapsed}
                     onClick={() => setMobileOpen(false)}
                   />
                 ))}
@@ -303,27 +337,27 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
             {canInvite && (
               <>
-                <GroupLabel hidden={collapsed}>Management</GroupLabel>
+                <GroupLabel hidden={navCollapsed}>Management</GroupLabel>
                 <button
                   onClick={() => {
                     setMobileOpen(false);
                     setAddAgentOpen(true);
                   }}
-                  title={collapsed ? "Add Agent" : undefined}
+                  title={navCollapsed ? "Add Agent" : undefined}
                   className={`p-focus mb-0.5 flex min-h-[44px] w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[15px] font-medium transition hover:bg-[var(--p-hover)] md:h-[38px] md:min-h-0 md:text-[14px] ${
-                    collapsed ? "justify-center" : ""
+                    navCollapsed ? "justify-center" : ""
                   }`}
                   style={{ color: "var(--p-gold)" }}
                 >
                   <UserPlus className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-                  {!collapsed && <span>Add Agent</span>}
+                  {!navCollapsed && <span>Add Agent</span>}
                 </button>
               </>
             )}
 
             {isAdmin && (
               <>
-                <GroupLabel hidden={collapsed}>Admin</GroupLabel>
+                <GroupLabel hidden={navCollapsed}>Admin</GroupLabel>
                 <NavRow
                   to="/portal/admin"
                   icon={ShieldCheck}
@@ -333,7 +367,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     !path.startsWith("/portal/admin/audit") &&
                     !path.startsWith("/portal/admin/emails")
                   }
-                  collapsed={collapsed}
+                  collapsed={navCollapsed}
                   onClick={() => setMobileOpen(false)}
                 />
                 <NavRow
@@ -341,7 +375,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   icon={Mail}
                   label="Emails"
                   active={path.startsWith("/portal/admin/emails")}
-                  collapsed={collapsed}
+                  collapsed={navCollapsed}
                   onClick={() => setMobileOpen(false)}
                 />
                 <NavRow
@@ -349,7 +383,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                   icon={ScrollText}
                   label="Audit Log"
                   active={path.startsWith("/portal/admin/audit")}
-                  collapsed={collapsed}
+                  collapsed={navCollapsed}
                   onClick={() => setMobileOpen(false)}
                 />
               </>
@@ -358,10 +392,10 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
           <div className="shrink-0 border-t p-2" style={{ borderColor: "var(--p-border)" }}>
             <div
-              className={`flex items-center gap-2.5 rounded-[8px] px-1.5 py-2 ${collapsed ? "justify-center" : ""}`}
+              className={`flex items-center gap-2.5 rounded-[8px] px-1.5 py-2 ${navCollapsed ? "justify-center" : ""}`}
             >
               <Avatar name={displayName} email={profile?.email} size={30} />
-              {!collapsed && (
+              {!navCollapsed && (
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="truncate text-[13px] font-semibold">{displayName}</span>
@@ -379,7 +413,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
               )}
             </div>
 
-            {!collapsed && (
+            {!navCollapsed && (
               <button
                 onClick={signOut}
                 className={`${btnClass("secondary", "sm")} mt-1 min-h-[44px] w-full md:min-h-0`}
@@ -400,7 +434,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar */}
           <header
-            className="p-safe-t sticky top-0 z-30 flex h-[56px] shrink-0 items-center gap-2 border-b px-3 backdrop-blur-xl sm:gap-3 md:px-6"
+            className="p-safe-t sticky top-0 z-30 flex h-[64px] shrink-0 items-center gap-2 border-b px-3 backdrop-blur-xl sm:gap-3 md:px-6"
             style={{
               borderColor: "var(--p-border)",
               background: "color-mix(in oklab, var(--p-bg) 88%, transparent)",
@@ -416,8 +450,29 @@ export function PortalShell({ children }: { children: ReactNode }) {
               ☰
             </button>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold">{current}</div>
+              <div className="hidden text-[10px] font-semibold uppercase tracking-[0.12em] sm:block" style={{ color: "var(--p-text-3)" }}>
+                Vantage Portal
+              </div>
+              <div className="truncate font-[family-name:var(--font-display-ui)] text-[15px] font-semibold tracking-[-0.015em]">{current}</div>
             </div>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className={`${btnClass("outline", "sm")} w-[220px] justify-start font-normal max-lg:hidden lg:flex`}
+              aria-label="Search portal pages"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden />
+              <span className="flex-1 text-left" style={{ color: "var(--p-text-3)" }}>Search pages…</span>
+              <kbd className="rounded border px-1.5 py-0.5 text-[10px]" style={{ borderColor: "var(--p-border)", color: "var(--p-text-3)" }}>⌘ K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className={`${btnClass("ghost", "sm")} min-h-[44px] min-w-[44px] px-0 lg:hidden`}
+              aria-label="Search portal pages"
+            >
+              <Search className="h-4 w-4" aria-hidden />
+            </button>
             {primaryRole && (
               <Badge tone="neutral" className="hidden sm:inline-flex">
                 {ROLE_LABEL[primaryRole] ?? primaryRole}
@@ -451,6 +506,65 @@ export function PortalShell({ children }: { children: ReactNode }) {
           <main className="min-w-0 flex-1">{children}</main>
         </div>
       </div>
+
+      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+        <DialogContent
+          className={`vantage-portal ${theme === "light" ? "vantage-theme-light" : ""} top-[16%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [background:var(--p-panel)] [border-color:var(--p-border)] sm:rounded-[16px]`}
+        >
+          <DialogTitle className="sr-only">Search portal pages</DialogTitle>
+          <Command className="[background:var(--p-panel)] [color:var(--p-text)]">
+            <CommandInput placeholder="Where would you like to go?" className="h-12 [color:var(--p-text)]" />
+            <CommandList className="max-h-[380px] p-2">
+              <CommandEmpty className="p-secondary">No matching portal page.</CommandEmpty>
+              {NAV_GROUPS.map((group) => (
+                <CommandGroup
+                  key={group.label}
+                  heading={group.label}
+                  className="[color:var(--p-text)] [&_[cmdk-group-heading]]:[color:var(--p-text-3)]"
+                >
+                  {group.items.map((item) => (
+                    <CommandItem
+                      key={item.to}
+                      value={`${item.label} ${group.label}`}
+                      onSelect={() => openDestination(item.to)}
+                      className="rounded-[9px] px-3 py-2.5 data-[selected=true]:[background:var(--p-hover)] data-[selected=true]:[color:var(--p-text)]"
+                    >
+                      <item.icon className="h-4 w-4" style={{ color: "var(--p-text-3)" }} aria-hidden />
+                      <span>{item.label}</span>
+                      <CommandShortcut className="[color:var(--p-text-3)]">Open</CommandShortcut>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+              <CommandGroup heading="Quick actions" className="[color:var(--p-text)] [&_[cmdk-group-heading]]:[color:var(--p-text-3)]">
+                <CommandItem
+                  value="Onboarding checklist"
+                  onSelect={() => openDestination("/portal/onboarding")}
+                  className="rounded-[9px] px-3 py-2.5 data-[selected=true]:[background:var(--p-hover)] data-[selected=true]:[color:var(--p-text)]"
+                >
+                  <Rocket className="h-4 w-4" style={{ color: "var(--p-text-3)" }} aria-hidden />Onboarding
+                </CommandItem>
+                <CommandItem
+                  value="Add Agent invite"
+                  onSelect={() => { setSearchOpen(false); setAddAgentOpen(true); }}
+                  className="rounded-[9px] px-3 py-2.5 data-[selected=true]:[background:var(--p-hover)] data-[selected=true]:[color:var(--p-text)]"
+                >
+                  <UserPlus className="h-4 w-4" style={{ color: "var(--p-text-3)" }} aria-hidden />Add Agent
+                </CommandItem>
+                {isAdmin && (
+                  <CommandItem
+                    value="Admin settings"
+                    onSelect={() => openDestination("/portal/admin")}
+                    className="rounded-[9px] px-3 py-2.5 data-[selected=true]:[background:var(--p-hover)] data-[selected=true]:[color:var(--p-text)]"
+                  >
+                    <ShieldCheck className="h-4 w-4" style={{ color: "var(--p-text-3)" }} aria-hidden />Admin
+                  </CommandItem>
+                )}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </DialogContent>
+      </Dialog>
 
       {addAgentOpen && (
         <AddAgentModal

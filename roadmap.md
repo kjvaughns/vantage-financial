@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Refresh the portal shell with Agent Cloud-inspired typography, layered surfaces, clearer navigation, Tasks access, and working Ctrl/⌘K page search
+- [x] Redesign the main dashboard around concise metrics, recruiting links, quick actions, pipeline activity, upcoming interviews/tasks, follow-ups, and onboarding progress without changing workflows or permissions
+- [x] Verify the portal redesign on desktop and mobile: no overflow or console errors, search and quick-action navigation, recruiting-link copy, light/dark themes, 72/248px sidebar states, and signed-in Training Admin access; build passes
+
 - [x] Align Training Admin content editing and homework review with live lessons, quizzes, automatic recordings, selected submissions, and shared training links; signed-in lesson save/read-back, quiz editing, existing trainee review and mobile layout verified; approval and release rules preserved
 
 - [x] Replace outdated Voice Memos/Google Drive homework instructions with live lessons, quiz-gated automatic roleplay recordings, multiple attempts, and selected-attempt homework submission; signed-in Training Hub wording, release submission area, mobile layout and 20 regression tests verified
