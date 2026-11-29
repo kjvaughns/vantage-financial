@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronRight, Lock, Play, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, ProgressBar, StepTrack, Tabs, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, ProgressBar, Tabs, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
 import { STATE_LABEL, STATE_TONE } from "@/components/vantage/training-panel";
 import { getMyTraining, type TrainingDay } from "@/lib/training.functions";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
@@ -198,17 +198,6 @@ function TrainingPage() {
           </Panel>
         ) : (
           <div className="space-y-3">
-            <StepTrack
-              label="Training week"
-              className="mb-2"
-              steps={track.map((e) => ({
-                key: e.day.id,
-                title: e.day.day_label || e.day.title,
-                caption: e.day.is_release ? "Release call" : STATE_LABEL[e.state as keyof typeof STATE_LABEL],
-                state: e.state === "approved" ? "done" : e.state === "locked" ? "locked" : (openId ?? currentEntry?.day.id) === e.day.id ? "current" : "open",
-                onSelect: () => setOpenId(e.day.id),
-              }))}
-            />
             {q.data?.clearedAt && (
               <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="green">Cleared to call</Badge> You passed your release call. Get on the phones.</div></Panel>
             )}
@@ -257,6 +246,36 @@ function DayCard({
   );
 }
 
+/** Slim "where you are today" line: one small numbered step per stage, wrapping instead of truncating. */
+function DayStepLine({ flow, firstOpen }: { flow: { key: string; title: string; done: boolean }[]; firstOpen: number }) {
+  const tone = (state: "done" | "current" | "open") =>
+    state === "done"
+      ? { ring: "var(--p-green)", bg: "rgba(63,179,127,0.14)", fg: "var(--p-green)" }
+      : state === "current"
+        ? { ring: "var(--p-gold)", bg: "var(--p-gold-soft)", fg: "var(--p-gold-hi)" }
+        : { ring: "var(--p-border)", bg: "var(--p-raised)", fg: "var(--p-text-3)" };
+  return (
+    <ol aria-label="Day steps" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+      {flow.map((f, i) => {
+        const state: "done" | "current" | "open" = f.done ? "done" : i === firstOpen ? "current" : "open";
+        const t = tone(state);
+        return (
+          <li key={f.key} aria-current={state === "current" ? "step" : undefined} className="flex items-center gap-2">
+            <span
+              className="grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-semibold tabular-nums"
+              style={{ borderColor: t.ring, background: t.bg, color: t.fg }}
+              aria-hidden
+            >
+              {f.done ? "✓" : i + 1}
+            </span>
+            <span style={{ color: state === "open" ? "var(--p-text-3)" : "var(--p-text)" }}>{f.title}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function DayBody({ day, state, latest }: { day: TrainingDay; state: string; latest: any }) {
   const qc = useQueryClient();
   const knowledgeFn = useServerFn(getDayKnowledge);
@@ -280,7 +299,7 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
   const firstOpen = flow.findIndex((f) => !f.done);
   return (
     <div className="space-y-4 text-[14px]">
-      <StepTrack label="Day steps" steps={flow.map((f, i) => ({ key: f.key, title: f.title, state: f.done ? "done" : i === firstOpen ? "current" : "open" }))} />
+      <DayStepLine flow={flow} firstOpen={firstOpen} />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Live lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
       <p className="text-muted-foreground">Join this lesson live during training. It stays here so you can rewatch it whenever you want a refresher.</p>
       {day.video_url ? (
