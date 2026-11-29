@@ -76,7 +76,7 @@ function OrganizationPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Organization" description="Your reporting hierarchy and downline." />
+        <PageHeader title="My Team" description="Who you report to and everyone on your team." />
         {q.isError ? (
           <Panel>
             <ErrorState description="We couldn't load your organization right now." onRetry={() => q.refetch()} />

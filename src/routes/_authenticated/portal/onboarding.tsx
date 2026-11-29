@@ -93,7 +93,7 @@ function OnboardingPage() {
     return (
       <PortalShell>
         <PageBody>
-          <PageHeader title="Your onboarding checklist" description="Welcome to Vantage" />
+          <PageHeader title="Your onboarding checklist" description="Finish each step in order to get licensed, contracted and ready for training." />
           <div className="max-w-[820px] space-y-4">
             <CardSkeleton lines={1} />
             <CardSkeleton lines={5} />
@@ -107,7 +107,7 @@ function OnboardingPage() {
     return (
       <PortalShell>
         <PageBody>
-          <PageHeader title="Your onboarding checklist" description="Welcome to Vantage" />
+          <PageHeader title="Your onboarding checklist" description="Finish each step in order to get licensed, contracted and ready for training." />
           <div className="max-w-[820px]">
             <Panel>
               <ErrorState
@@ -135,7 +135,7 @@ function OnboardingPage() {
     return (
       <PortalShell>
         <PageBody>
-          <PageHeader title="Onboarding checklist" description="Welcome to Vantage" />
+          <PageHeader title="Onboarding checklist" description="Finish each step in order to get licensed, contracted and ready for training." />
           <div className="max-w-[820px] space-y-4">
             <Panel>
               <p className="p-secondary">
@@ -170,7 +170,7 @@ function OnboardingPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Your onboarding checklist" description="Welcome to Vantage" />
+        <PageHeader title="Your onboarding checklist" description="Finish each step in order to get licensed, contracted and ready for training." />
 
         <div className="max-w-[820px] space-y-4">
           <Panel>

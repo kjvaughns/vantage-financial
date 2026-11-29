@@ -1227,3 +1227,73 @@ export const notify = {
   error: (message = "Something went wrong", description?: string, action?: NotifyAction) =>
     toast.error(message, { description, action }),
 };
+
+/* -------------------------------------------------------------------------- */
+/* Step track — numbered progress path used by training and onboarding        */
+/* -------------------------------------------------------------------------- */
+
+export type StepState = "done" | "current" | "open" | "locked";
+
+export function StepTrack({
+  steps,
+  className,
+  label = "Progress steps",
+}: {
+  steps: { key: string; title: ReactNode; caption?: ReactNode; state: StepState; onSelect?: () => void }[];
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <ol aria-label={label} className={cn("grid gap-2", className)} style={{ gridTemplateColumns: `repeat(auto-fit, minmax(140px, 1fr))` }}>
+      {steps.map((s, i) => {
+        const tone =
+          s.state === "done"
+            ? { ring: "var(--p-green)", bg: "rgba(63,179,127,0.14)", fg: "var(--p-green)" }
+            : s.state === "current"
+              ? { ring: "var(--p-gold)", bg: "var(--p-gold-soft)", fg: "var(--p-gold-hi)" }
+              : { ring: "var(--p-border)", bg: "var(--p-raised)", fg: "var(--p-text-3)" };
+        const body = (
+          <>
+            <span
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border text-[13px] font-semibold tabular-nums"
+              style={{ borderColor: tone.ring, background: tone.bg, color: tone.fg }}
+              aria-hidden
+            >
+              {s.state === "done" ? "✓" : s.state === "locked" ? "–" : i + 1}
+            </span>
+            <span className="min-w-0 text-left">
+              <span className="block truncate text-[13.5px] font-semibold" style={{ color: s.state === "locked" ? "var(--p-text-3)" : "var(--p-text)" }}>{s.title}</span>
+              {s.caption && <span className="p-muted block truncate text-[12px]">{s.caption}</span>}
+            </span>
+          </>
+        );
+        const cls = cn(
+          "p-panel flex w-full min-w-0 items-center gap-3 px-3 py-2.5 transition-colors",
+          s.state === "current" && "[border-color:var(--p-gold)]",
+        );
+        return (
+          <li key={s.key} className="min-w-0" aria-current={s.state === "current" ? "step" : undefined}>
+            {s.onSelect && s.state !== "locked" ? (
+              <button type="button" onClick={s.onSelect} className={cn(cls, "p-focus hover:[border-color:var(--p-border-strong)]")}>{body}</button>
+            ) : (
+              <div className={cls}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Slim labelled progress bar. */
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const v = Math.max(0, Math.min(100, Math.round(value)));
+  return (
+    <div className="flex items-center gap-3">
+      <div className="h-2 flex-1 overflow-hidden rounded-full" style={{ background: "var(--p-raised)" }} role="progressbar" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full transition-[width]" style={{ width: `${v}%`, background: "var(--p-gold)" }} />
+      </div>
+      <span className="p-muted w-10 text-right text-[12px] tabular-nums">{v}%</span>
+    </div>
+  );
+}

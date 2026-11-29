@@ -47,30 +47,38 @@ import {
 
 type NavItem = { to: string; label: string; icon: LucideIcon };
 
-/** Grouped so the sidebar reads as day-to-day work, growth, then account. */
+/** Grouped around the portal's three jobs: recruiting, onboarding (row above groups) and training. */
 const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    label: "Work",
+    label: "Home",
     items: [
       { to: "/portal", label: "Dashboard", icon: LayoutDashboard },
-      { to: "/portal/applicants", label: "Applicants", icon: Users },
-      { to: "/portal/calendar", label: "Calendar", icon: CalendarDays },
       { to: "/portal/tasks", label: "Tasks", icon: ListTodo },
-      { to: "/portal/dialer", label: "Dialer Support", icon: Phone },
+      { to: "/portal/calendar", label: "Calendar", icon: CalendarDays },
     ],
   },
   {
-    label: "Growth",
+    label: "Recruiting",
+    items: [
+      { to: "/portal/applicants", label: "Applicants", icon: Users },
+      { to: "/portal/organization", label: "My Team", icon: Network },
+    ],
+  },
+  {
+    label: "Training",
     items: [
       { to: "/portal/training", label: "Training Hub", icon: Target },
       { to: "/portal/academy", label: "Academy", icon: GraduationCap },
       { to: "/portal/leaderboard", label: "Leaderboard", icon: Trophy },
-      { to: "/portal/organization", label: "Organization", icon: Network },
     ],
   },
   {
     label: "Account",
-    items: [{ to: "/portal/profile", label: "My Profile & Progress", icon: GraduationCap }, { to: "/portal/settings", label: "My Settings", icon: Settings }],
+    items: [
+      { to: "/portal/profile", label: "My Progress", icon: GraduationCap },
+      { to: "/portal/dialer", label: "Dialer Support", icon: Phone },
+      { to: "/portal/settings", label: "Settings", icon: Settings },
+    ],
   },
 ];
 
@@ -307,10 +315,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
           </div>
 
           <nav className="flex-1 overflow-y-auto px-2.5 py-3">
+            <GroupLabel hidden={navCollapsed}>Onboarding</GroupLabel>
             <NavRow
               to="/portal/onboarding"
               icon={Rocket}
-              label="Onboarding"
+              label="My Onboarding"
               accent={onbInProgress}
               badge={onboardingBadge}
               active={path.startsWith("/portal/onboarding")}

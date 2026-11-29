@@ -106,7 +106,7 @@ function TasksPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Tasks" description="Focus" />
+        <PageHeader title="Tasks" description="Your follow-ups and to-dos, with what is due first at the top." />
 
         <div className="space-y-4">
           <Panel title="New task">

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronRight, Lock, Play, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, PageBody, Panel, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, ProgressBar, StepTrack, Tabs, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
 import { STATE_LABEL, STATE_TONE } from "@/components/vantage/training-panel";
 import { getMyTraining, type TrainingDay } from "@/lib/training.functions";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
@@ -132,6 +132,7 @@ function TrainingPage() {
   const q = useQuery({ queryKey: ["my-training"], queryFn: () => fetchFn() });
   const [openId, setOpenId] = useState<string | null>(null);
   const { tab } = Route.useSearch();
+  const navigate = useNavigate();
   const meFn = useServerFn(getMe);
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => meFn() });
   const contentFn = useServerFn(getTrainingHubContent);
@@ -147,31 +148,40 @@ function TrainingPage() {
   return (
     <PortalShell>
       <PageBody>
-        <section className="mb-5 border-b border-border pb-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="p-label text-primary">Vantage Financial</div>
-              <h1 className="mt-1 text-[28px] font-semibold leading-tight">Sales Academy</h1>
-              <div className="mt-2 flex flex-wrap gap-2"><Badge tone={q.data?.clearedAt ? "green" : "gold"}>{q.data?.clearedAt ? "Cleared to call" : q.data?.unlocked ? "In training" : "Getting started"}</Badge><span className="text-sm text-muted-foreground">{approvedCount} of {track.length} assignments approved</span></div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+        <PageHeader
+          title="Training Hub"
+          description="Watch the lesson, pass the quiz, practice with the AI Sales Coach, then submit your best recording."
+          actions={<>
+            {canReview && <Link to="/portal/admin/training" className={btnClass("ghost", "sm")}><Users size={14} /> Training Admin</Link>}
+            <Link to="/portal/profile" search={{ tab: "courses" }} className={btnClass("secondary", "sm")}>My progress</Link>
+            {currentEntry && tab === "days" ? (
+              <Button variant="primary" size="sm" onClick={() => setOpenId(currentEntry.day.id)}><Play size={14} /> Continue training</Button>
+            ) : (
               <Link to="/portal/training" search={{ tab: "practice" }} className={btnClass("primary", "sm")}><Play size={14} /> Practice now</Link>
-              <Link to="/portal/profile" search={{ tab: "courses" }} className={btnClass("ghost", "sm")}>My progress</Link>
-              {canReview && <Link to="/portal/admin/training" className={btnClass("secondary", "sm")}><Users size={14} /> Training Admin</Link>}
-              {currentEntry && tab === "days" && <Button variant="primary" onClick={() => setOpenId(currentEntry.day.id)}><Play size={14} /> Continue training</Button>}
-            </div>
+            )}
+          </>}
+        />
+        <div className="p-panel mb-5 px-4 py-4 sm:px-5">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Badge tone={q.data?.clearedAt ? "green" : "gold"} dot>{q.data?.clearedAt ? "Cleared to call" : q.data?.unlocked ? "In training" : "Getting started"}</Badge>
+            <span className="p-secondary text-[13px]">{approvedCount} of {track.length} days approved</span>
           </div>
-          <div className="mt-5 flex items-center gap-3"><progress className="h-2 w-full accent-primary" max={100} value={pct} aria-label="Training progress" /><span className="text-xs tabular-nums text-muted-foreground">{pct}%</span></div>
-        </section>
-        <nav className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3" aria-label="Sales Academy sections">{[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "practice", label: "AI Sales Coach" }].map(t => <Link key={t.value} to="/portal/training" search={{ tab: t.value }} aria-current={tab === t.value ? "page" : undefined} className={btnClass(tab === t.value ? "primary" : "ghost", "sm")}>{t.label}</Link>)}</nav>
+          <ProgressBar value={pct} label="Training progress" />
+        </div>
+        <Tabs
+          className="mb-5"
+          value={tab as "start" | "days" | "practice"}
+          onChange={(v) => { void navigate({ to: "/portal/training", search: { tab: v } }); }}
+          tabs={[{ value: "start", label: "Getting Started" }, { value: "days", label: "Sales Training" }, { value: "practice", label: "AI Sales Coach" }]}
+        />
         {tab === "practice" ? (
           <PracticeTab />
         ) : tab === "start" ? (
           <section className="space-y-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
             <TrainingReferenceLinks canEdit={(meQ.data?.roles ?? []).some((role: string) => ["admin", "super_admin"].includes(role))} />
-            {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="divide-y divide-border">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
-            <div className="border-t border-border pt-4"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose your best recorded roleplay for homework</li></ul><Link to="/portal/onboarding" className={btnClass("secondary", "sm")}>Open onboarding checklist</Link></div>
+            {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="p-panel divide-y divide-border px-4">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
+            <div className="p-panel px-4 py-4 sm:px-5"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose your best recorded roleplay for homework</li></ul><Link to="/portal/onboarding" className={`${btnClass("secondary", "sm")} mt-4`}>Open onboarding checklist</Link></div>
           </section>
         ) : q.isLoading ? (
           <Panel><TextSkeleton lines={5} /></Panel>
@@ -188,6 +198,17 @@ function TrainingPage() {
           </Panel>
         ) : (
           <div className="space-y-3">
+            <StepTrack
+              label="Training week"
+              className="mb-2"
+              steps={track.map((e) => ({
+                key: e.day.id,
+                title: e.day.day_label || e.day.title,
+                caption: e.day.is_release ? "Release call" : STATE_LABEL[e.state as keyof typeof STATE_LABEL],
+                state: e.state === "approved" ? "done" : e.state === "locked" ? "locked" : (openId ?? currentEntry?.day.id) === e.day.id ? "current" : "open",
+                onSelect: () => setOpenId(e.day.id),
+              }))}
+            />
             {q.data?.clearedAt && (
               <Panel><div className="flex items-center gap-2 text-[14px]"><Badge tone="green">Cleared to call</Badge> You passed your release call. Get on the phones.</div></Panel>
             )}
@@ -247,9 +268,20 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
   const player = useRef<VantageMediaHandle>(null);
   const practiceReady = day.is_release || state === "approved" || state === "submitted" || (!!knowledge.data && (!knowledge.data.required || knowledge.data.passed));
   const complete = useMutation({ mutationFn: () => progressFn({ data: { targetType: "day", targetId: day.id, positionMs: Math.floor(currentMs), complete: true } }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ["learning-state", "day", day.id] }); }, onError: (e: Error) => notify.error("Couldn't save lesson progress", e.message) });
+  const watched = !!learning.data?.completedAt;
+  const quizPassed = day.is_release || (!!knowledge.data && (!knowledge.data.required || knowledge.data.passed));
+  const submitted = state === "submitted" || state === "approved";
+  const flow: { key: string; title: string; done: boolean }[] = [
+    { key: "watch", title: "Watch lesson", done: watched },
+    ...(day.is_release ? [] : [{ key: "quiz", title: "Pass quiz", done: quizPassed }]),
+    { key: "roleplay", title: "Roleplay", done: submitted },
+    { key: "submit", title: day.is_release ? "Submit for release" : "Submit homework", done: submitted },
+  ];
+  const firstOpen = flow.findIndex((f) => !f.done);
   return (
     <div className="space-y-4 text-[14px]">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Live lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
+      <StepTrack label="Day steps" steps={flow.map((f, i) => ({ key: f.key, title: f.title, state: f.done ? "done" : i === firstOpen ? "current" : "open" }))} />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4"><h3 className="font-semibold">01 / {day.is_release ? "Prepare for release" : "Live lesson"}</h3>{learning.data?.completedAt && <Badge tone="green">Lesson complete</Badge>}</div>
       <p className="text-muted-foreground">Join this lesson live during training. It stays here so you can rewatch it whenever you want a refresher.</p>
       {day.video_url ? (
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_260px]"><div className="min-w-0"><VantageMedia ref={player} url={day.video_url} kind="video" title={day.title} onTime={setCurrentMs} /></div><PersonalLessonNotes targetType="day" targetId={day.id} currentMs={currentMs} onSeek={ms => player.current?.seek(ms)} /></div>

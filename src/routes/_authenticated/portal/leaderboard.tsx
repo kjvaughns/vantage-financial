@@ -66,7 +66,7 @@ function LeaderboardPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Leaderboard" description="Ranked performance across the company." />
+        <PageHeader title="Leaderboard" description="See who is leading in recruiting. Tap anyone for their summary." />
 
         <div className="mb-4">
           <SegmentedControl
@@ -125,6 +125,25 @@ function LeaderboardPage() {
                 />
               </Panel>
             ) : (
+              <>
+              <ol aria-label="Top performers" className="grid gap-3 sm:grid-cols-3">
+                {ranked.slice(0, 3).map((r) => {
+                  const metricValue = metric === "interviews_scheduled" ? r.scheduled_count : metric === "interviews_completed" ? r.completed_count : metric === "promoted" ? r.promoted_count : r.new_count;
+                  return (
+                    <li key={r.profile_id}>
+                      <button type="button" onClick={() => setSelected(r)} className="p-panel p-focus flex w-full items-center gap-3 px-4 py-4 text-left transition-colors hover:[border-color:var(--p-border-strong)]" style={r.rank === 1 ? { borderColor: "var(--p-gold)" } : undefined}>
+                        <span className="p-metric w-7 shrink-0 text-[22px] tabular-nums" style={{ color: r.rank === 1 ? "var(--p-gold-hi)" : "var(--p-text-2)" }}>{r.rank}</span>
+                        <Avatar name={r.full_name} src={r.avatar_url} size={40} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-semibold">{r.full_name || "Unnamed"}</span>
+                          <span className="p-muted block truncate text-[12px] capitalize">{r.role ?? "—"}{r.team_name ? ` · ${r.team_name}` : ""}</span>
+                        </span>
+                        <span className="p-metric shrink-0 text-[18px] tabular-nums">{metricValue}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
               <TableWrap>
                 <div className="overflow-x-auto">
                   <Table className="min-w-[720px]">
@@ -181,6 +200,7 @@ function LeaderboardPage() {
                   </Table>
                 </div>
               </TableWrap>
+              </>
             )}
           </div>
         )}
