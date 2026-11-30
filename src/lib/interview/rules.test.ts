@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageCalendar, matchesCalendar, bookingPayload } from "./rules";
+import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot } from "./rules";
 describe("team interview calendar rules", () => {
   it("allows leaders and managers to manage their own connections", () => {
     expect(canManageCalendar("leader", ["leader"], "leader")).toBe(true);
@@ -29,6 +29,25 @@ describe("team interview calendar rules", () => {
 });
 
 import { audienceCovers, audienceConflict } from "./rules";
+describe("reserved group-call times", () => {
+  const calendar = { username: "kjvaughns", format: "one_on_one" as const };
+  it.each(["2026-12-01T00:00:00Z", "2026-12-01T00:15:00Z", "2026-12-04T00:00:00Z", "2026-12-04T00:15:00Z"])("blocks Monday/Thursday 6:00 and 6:15 PM Central: %s", (iso) => {
+    expect(isReservedInterviewSlot(iso, calendar)).toBe(true);
+  });
+  it.each(["2027-07-06T23:00:00Z", "2027-07-06T23:15:00Z", "2027-07-08T23:00:00Z", "2027-07-08T23:15:00Z"])("observes Central daylight saving time: %s", (iso) => {
+    // July 6 is Tuesday; July 8 is Thursday.
+    expect(isReservedInterviewSlot(iso, calendar)).toBe(iso.startsWith("2027-07-08"));
+  });
+  it("leaves group events available", () => {
+    expect(isReservedInterviewSlot("2026-12-01T00:00:00Z", { ...calendar, format: "group" })).toBe(false);
+  });
+  it("does not affect another leader", () => {
+    expect(isReservedInterviewSlot("2026-12-01T00:15:00Z", { ...calendar, username: "another-leader" })).toBe(false);
+  });
+  it.each(["2026-12-01T00:30:00Z", "2026-11-30T23:45:00Z", "2026-12-02T00:00:00Z"])("preserves other times: %s", (iso) => {
+    expect(isReservedInterviewSlot(iso, calendar)).toBe(false);
+  });
+});
 describe("leader calendar audiences", () => {
   it("an unlicensed-only link passes licensed applicants upline", () => {
     expect(audienceCovers("unlicensed", true)).toBe(false);

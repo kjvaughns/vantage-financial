@@ -45,3 +45,4 @@
 - Staff roles bypass dialer_release_ok so they're never locked out.
 - Team profiles reuse learning-profile fns via profileId + resolveLearningTarget (RLS-scoped).
 - Homework swaps mark the old pending submission `replaced` (history only) so trainers see the newest.
+- Enforce recurring interview exclusions through the shared interview rule in availability, booking and rescheduling; filtering alone cannot prevent stale or direct booking requests.

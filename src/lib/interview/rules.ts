@@ -24,3 +24,18 @@ export function audienceConflict(audiences: string[]) {
   for (const group of [true, false]) if (audiences.filter((a) => audienceCovers(a, group)).length > 1) return `Only one event can be for ${group ? "licensed" : "unlicensed"} applicants.`;
   return null;
 }
+
+const centralSlotTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Chicago", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+/** Protect recurring group-call time even when the group has no attendees yet. */
+export function isReservedInterviewSlot(startIso: string, calendar: { username: string; format: "one_on_one" | "group" }) {
+  if (calendar.username.toLowerCase() !== "kjvaughns" || calendar.format !== "one_on_one") return false;
+  const date = new Date(startIso);
+  if (!Number.isFinite(date.getTime())) return false;
+  const parts = centralSlotTime.formatToParts(date);
+  const weekday = parts.find((part) => part.type === "weekday")?.value;
+  const hour = parts.find((part) => part.type === "hour")?.value;
+  const minute = parts.find((part) => part.type === "minute")?.value;
+  return (weekday === "Mon" || weekday === "Thu") && hour === "18" && (minute === "00" || minute === "15");
+}

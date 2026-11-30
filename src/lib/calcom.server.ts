@@ -1,6 +1,6 @@
 import type { OverviewSlot } from "@/lib/calendly.server";
 import { primaryCalendar, type InterviewCalendar } from "@/lib/interview/calendar.server";
-import { bookingPayload } from "@/lib/interview/rules";
+import { bookingPayload, isReservedInterviewSlot } from "@/lib/interview/rules";
 
 const CAL_API = "https://api.cal.com/v2";
 export const CAL_USERNAME = "kjvaughns";
@@ -42,6 +42,7 @@ export async function fetchCalSlots(calendar: InterviewCalendar = primaryCalenda
     for (const day of Object.values(json.data ?? {})) {
       for (const s of day) {
         const iso = new Date(s.start).toISOString();
+        if (isReservedInterviewSlot(iso, calendar)) continue;
         out.push({ startIso: iso, schedulingUrl: `https://cal.com/${calendar.username}/${calendar.eventSlug}`, label: labelFmt.format(new Date(iso)) + " CT", seatsLeft: null });
       }
     }
@@ -54,6 +55,7 @@ export async function fetchCalSlots(calendar: InterviewCalendar = primaryCalenda
 
 /** Book the slot directly — no confirmation step for the applicant. */
 export async function createCalBooking(input: Parameters<typeof bookOnce>[0], calendar: InterviewCalendar = primaryCalendar()) {
+  if (isReservedInterviewSlot(input.startIso, calendar)) return { ok: false as const, error: "That time is reserved for the group interview. Please choose another time." };
   const first = await bookOnce(input, calendar);
   // Cal.com rejects numbers it can't validate — retry without the phone rather than lose the booking.
   if (!first.ok && input.phone && /phone|number/i.test(first.error)) {
@@ -100,6 +102,7 @@ async function bookOnce(input: {
 
 /** Move an existing booking rather than creating a second calendar event. */
 export async function rescheduleCalBooking(uid: string, startIso: string, email: string, calendar: InterviewCalendar = primaryCalendar()): Promise<{ ok: true; uid: string } | { ok: false; error: string }> {
+  if (isReservedInterviewSlot(startIso, calendar)) return { ok: false, error: "That time is reserved for the group interview. Please choose another time." };
   const key = calendar.apiKey;
   if (!key) return { ok: false, error: "Booking is temporarily unavailable. Please reply to your interview email." };
   try {
