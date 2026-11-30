@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { audienceCovers, hasGroupCapacity } from "./rules";
+import { audienceCovers, hasGroupCapacity, pickByAudience, COMPANY_OWNER_EMAIL } from "./rules";
 export type InterviewCalendar = { id: string | null; ownerId: string | null; username: string; eventSlug: string; eventTypeId?: number; timezone: string; apiKey: string; custom: boolean; format: InterviewFormat };
 export type InterviewFormat = "one_on_one" | "group";
 export function primaryCalendar(): InterviewCalendar {
@@ -67,6 +67,15 @@ async function calendarFromLeaderChain(start: string | null | undefined, license
     const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("purpose", "unlicensed_group").eq("enabled", true).maybeSingle();
     if (error) throw new Error("Could not load the group session calendar.");
     if (data) return calendarById(data.id);
+  }
+  // No leader covers this applicant: use the company owner's saved events by audience before the built-in default.
+  const { data: owner, error: oError } = await supabaseAdmin.from("profiles").select("id").ilike("email", COMPANY_OWNER_EMAIL).maybeSingle();
+  if (oError) throw new Error("Could not load the company interview calendar.");
+  if (owner) {
+    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", owner.id).eq("purpose", "interview").eq("enabled", true);
+    if (error) throw new Error("Could not load the company interview calendar.");
+    const match = pickByAudience(data ?? [], licensed);
+    if (match) return calendarById(match.id);
   }
   return primaryCalendar();
 }

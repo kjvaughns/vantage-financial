@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot, hasGroupCapacity } from "./rules";
+import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot, hasGroupCapacity, pickByAudience } from "./rules";
 describe("group seat capacity", () => {
   it("keeps a 50-seat group configured for multiple attendees", () => {
     expect(hasGroupCapacity({ disabled: false, seatsPerTimeSlot: 50 })).toBe(true);
@@ -77,5 +77,17 @@ describe("leader calendar audiences", () => {
   it("rejects two events for the same applicants", () => {
     expect(audienceConflict(["both", "unlicensed"])).not.toBeNull();
     expect(audienceConflict(["licensed", "licensed"])).not.toBeNull();
+  });
+});
+describe("company fallback routing by license", () => {
+  const rows = [{ id: "group", audience: "unlicensed" }, { id: "one", audience: "licensed" }];
+  it("licensed applicants without a recruiter get the 1:1 call", () => {
+    expect(pickByAudience(rows, true)?.id).toBe("one");
+  });
+  it("unlicensed applicants without a recruiter get the group interview", () => {
+    expect(pickByAudience(rows, false)?.id).toBe("group");
+  });
+  it("agency strategy calls route as licensed", () => {
+    expect(pickByAudience(rows, null)?.id).toBe("one");
   });
 });

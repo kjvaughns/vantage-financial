@@ -44,3 +44,10 @@ export function isReservedInterviewSlot(startIso: string, calendar: { username: 
   const startHour = weekday === "Mon" || weekday === "Thu" ? "18" : weekday === "Tue" || weekday === "Wed" ? "13" : null;
   return startHour !== null && hour === startHour && (minute === "00" || minute === "15");
 }
+
+/** The company owner's saved events are the fallback for applicants no leader calendar covers. */
+export const COMPANY_OWNER_EMAIL = "kjvaughns13@gmail.com";
+/** Pick the one saved event whose audience covers the applicant (null license = agency call, routed as licensed). */
+export function pickByAudience<T extends { audience: string }>(rows: T[], licensed: boolean | null | undefined): T | undefined {
+  return rows.find((r) => audienceCovers(r.audience, licensed !== false));
+}

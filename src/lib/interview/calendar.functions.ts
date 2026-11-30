@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
-import { canManageCalendar, CALENDAR_ROLES, audienceConflict } from "./rules";
+import { canManageCalendar, CALENDAR_ROLES, audienceConflict, COMPANY_OWNER_EMAIL } from "./rules";
 const targetSchema = z.object({ ownerId: z.string().uuid().optional() });
 const slug = z.string().trim().regex(/^[a-zA-Z0-9_-]+$/, "Use the event slug from your Cal.com link");
 const eventSchema = z.object({ eventSlug: slug, format: z.enum(["one_on_one", "group"]), audience: z.enum(["both", "licensed", "unlicensed"]) });
@@ -31,7 +31,6 @@ export const getInterviewCalendarSettings = createServerFn({ method: "POST" }).m
   const events: EventSetting[] = (rows ?? []).map((r) => ({ eventSlug: r.event_slug, format: r.interview_format === "group" ? "group" : "one_on_one", audience: (["licensed", "unlicensed"].includes(r.audience) ? r.audience : "both") as EventSetting["audience"] }));
   return { username: first?.username ?? "", timezone: first?.timezone ?? "America/Chicago", events, connected: !!first };
 });
-const COMPANY_OWNER_EMAIL = "kjvaughns13@gmail.com";
 async function isCompanyOwner(admin: Awaited<ReturnType<typeof authorize>>["admin"], owner: string) {
   const { data } = await admin.from("profiles").select("email").eq("id", owner).maybeSingle();
   return data?.email?.toLowerCase() === COMPANY_OWNER_EMAIL;
