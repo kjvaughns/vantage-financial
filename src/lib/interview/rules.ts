@@ -15,6 +15,10 @@ export function bookingPayload(input: { startIso: string; name: string; email: s
   };
 }
 export type CalendarAudience = "both" | "licensed" | "unlicensed";
+/** A group label alone does not enable seated bookings in Cal.com. */
+export function hasGroupCapacity(seats?: { disabled?: boolean; seatsPerTimeSlot?: number }) {
+  return seats?.disabled === false && (seats.seatsPerTimeSlot ?? 0) > 1;
+}
 /** Whether a leader's interview event takes applicants with this license status. */
 export function audienceCovers(audience: string, licensed: boolean) {
   return audience === "both" || audience === (licensed ? "licensed" : "unlicensed");

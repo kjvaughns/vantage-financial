@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot } from "./rules";
+import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot, hasGroupCapacity } from "./rules";
+describe("group seat capacity", () => {
+  it("keeps a 50-seat group configured for multiple attendees", () => {
+    expect(hasGroupCapacity({ disabled: false, seatsPerTimeSlot: 50 })).toBe(true);
+  });
+  it("rejects disabled or single-seat group events", () => {
+    expect(hasGroupCapacity({ disabled: true, seatsPerTimeSlot: 50 })).toBe(false);
+    expect(hasGroupCapacity({ disabled: false, seatsPerTimeSlot: 1 })).toBe(false);
+    expect(hasGroupCapacity()).toBe(false);
+  });
+});
 describe("team interview calendar rules", () => {
   it("allows leaders and managers to manage their own connections", () => {
     expect(canManageCalendar("leader", ["leader"], "leader")).toBe(true);

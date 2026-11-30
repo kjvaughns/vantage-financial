@@ -48,7 +48,7 @@ export const testInterviewCalendar = createServerFn({ method: "POST" }).middlewa
   const { validateConnection } = await import("./calendar.server");
   const apiKey = data.apiKey || await storedKey(admin, owner);
   if (!apiKey) throw new Error("Enter your Cal.com API key.");
-  for (const e of data.events) await validateConnection({ username: data.username, eventSlug: e.eventSlug, timezone: data.timezone, apiKey });
+  for (const e of data.events) await validateConnection({ username: data.username, eventSlug: e.eventSlug, timezone: data.timezone, apiKey, format: e.format });
   return { ok: true };
 });
 export const saveInterviewCalendar = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => connectionSchema.parse(input)).handler(async ({ context, data }) => {
@@ -59,7 +59,7 @@ export const saveInterviewCalendar = createServerFn({ method: "POST" }).middlewa
   const encrypted = await encryptApiKey(apiKey);
   const events = [];
   for (const e of data.events) {
-    const eventId = await validateConnection({ username: data.username, eventSlug: e.eventSlug, timezone: data.timezone, apiKey });
+    const eventId = await validateConnection({ username: data.username, eventSlug: e.eventSlug, timezone: data.timezone, apiKey, format: e.format });
     events.push({ username: data.username, slug: e.eventSlug, event_id: eventId, timezone: data.timezone, encrypted_key: encrypted, format: e.format, audience: e.audience });
   }
   // Atomic replacement retains old calendar versions for existing booking UIDs.
@@ -93,7 +93,7 @@ export const saveUnlicensedGroupCalendar = createServerFn({ method: "POST" }).mi
   const { encryptApiKey, validateConnection, primaryCalendar } = await import("./calendar.server");
   const company = primaryCalendar();
   if (!company.apiKey) throw new Error("The company Cal.com account is not configured.");
-  const eventTypeId = await validateConnection({ username: company.username, eventSlug: data.eventSlug, apiKey: company.apiKey, timezone: company.timezone });
+  const eventTypeId = await validateConnection({ username: company.username, eventSlug: data.eventSlug, apiKey: company.apiKey, timezone: company.timezone, format: "group" });
   const encrypted = await encryptApiKey(company.apiKey);
   // Retire the previous version instead of deleting it so booked sessions can still be rescheduled.
   const { error: offError } = await admin.from("interview_calendars").update({ enabled: false }).eq("purpose", "unlicensed_group").eq("enabled", true);
