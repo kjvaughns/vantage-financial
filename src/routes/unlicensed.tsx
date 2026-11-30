@@ -34,12 +34,15 @@ function PublicSteps() {
             every question. Here's exactly what to do before and after the call.
           </p>
         </div>
-        <div className="mt-8"><UnlicensedNextSteps /></div>
-        <section className="mt-12" aria-labelledby="career-overview-heading">
-          <div className="vantage-kicker mb-3">Explore the opportunity</div>
-          <h2 id="career-overview-heading" className="mb-5 font-display text-[30px] leading-tight">Career overview</h2>
+        <section className="mt-10" aria-labelledby="career-overview-heading">
+          <div className="vantage-kicker mb-3">Start here</div>
+          <h2 id="career-overview-heading" className="font-display text-[30px] leading-tight">Watch the career overview first</h2>
+          <p className="mt-2 mb-5 text-[14.5px] leading-relaxed text-vantage-dim">If you haven't watched it yet, watch this video before you do anything else.</p>
           <VslPlayer />
-          <div className="mt-6 border-y border-vantage-gold/20 py-6">
+        </section>
+        <div className="mt-12"><UnlicensedNextSteps /></div>
+        <section className="mt-12">
+          <div className="border-y border-vantage-gold/20 py-6">
             <h3 className="font-display text-[24px] leading-tight">Agent Cloud Insurance Career Guide</h3>
             <p className="mt-2 text-[14.5px] leading-relaxed text-vantage-dim">
               A 10-page guide to the insurance career, questions to ask an agency, and a seven-day exam-prep study plan. Check your state's requirements for any required approved education.
