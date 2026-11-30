@@ -3339,6 +3339,15 @@ export type Database = {
         Args: { _attempt: string; _note: string; _profile: string }
         Returns: Json
       }
+      submit_training_roleplay_versions: {
+        Args: {
+          _attempt: string
+          _note: string
+          _profile: string
+          _replace?: string
+        }
+        Returns: Json
+      }
       toggle_onboarding_substep: {
         Args: { _done: boolean; _step: string; _sub: string }
         Returns: Json

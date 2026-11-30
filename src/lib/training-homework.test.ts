@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { isGoogleDriveRecordingLink, validateHomeworkRecording } from "./training-homework";
+import { isGoogleDriveRecordingLink, validateHomeworkRecording, validateHomeworkVersions } from "./training-homework";
+
+describe("two homework versions", () => {
+  it("allows the first and second versions but rejects a third", () => {
+    expect(() => validateHomeworkVersions([])).not.toThrow();
+    expect(() => validateHomeworkVersions(["first"])).not.toThrow();
+    expect(() => validateHomeworkVersions(["first", "second"])).toThrow("up to 2");
+  });
+  it("allows replacing either waiting version without removing the other", () => {
+    expect(() => validateHomeworkVersions(["first", "second"], "first")).not.toThrow();
+    expect(() => validateHomeworkVersions(["first", "second"], "second")).not.toThrow();
+    expect(() => validateHomeworkVersions(["first", "second"], "reviewed")).toThrow("no longer waiting");
+  });
+});
 
 describe("daily recording homework", () => {
   it("accepts Google Drive recording file shares", () => {

@@ -7,7 +7,7 @@ import { Check, ChevronRight, Lock, Play, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, ProgressBar, Tabs, TextSkeleton, btnClass, notify } from "@/components/portal/ui";
 import { STATE_LABEL, STATE_TONE } from "@/components/vantage/training-panel";
-import { getMyTraining, type TrainingDay } from "@/lib/training.functions";
+import { getMyTraining, type TrainingDay, type TrainingSubmission } from "@/lib/training.functions";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
 import { PersonalLessonNotes } from "@/components/vantage/academy/personal-lesson-notes";
 import { DayKnowledgeCheck } from "@/components/vantage/academy/day-knowledge-check";
@@ -225,11 +225,11 @@ function DayCard({
   open,
   onToggle,
 }: {
-  entry: { day: TrainingDay; state: keyof typeof STATE_LABEL; latest: any };
+  entry: { day: TrainingDay; state: keyof typeof STATE_LABEL; latest: any; pending: TrainingSubmission[] };
   open: boolean;
   onToggle: () => void;
 }) {
-  const { day, state, latest } = entry;
+  const { day, state, latest, pending } = entry;
   const locked = state === "locked";
   return (
     <div className={open ? "p-panel" : "p-panel overflow-hidden"}>
@@ -252,7 +252,7 @@ function DayCard({
       </button>
       {open && !locked && (
         <div className="border-t border-border px-4 py-4 sm:px-5">
-          <DayBody day={day} state={state} latest={latest} />
+          <DayBody day={day} state={state} latest={latest} pending={pending} />
         </div>
       )}
     </div>
@@ -290,7 +290,7 @@ function DayStepLine({ flow, active, onSelect }: { flow: { key: StepKey; title: 
   );
 }
 
-function DayBody({ day, state, latest }: { day: TrainingDay; state: string; latest: any }) {
+function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: string; latest: any; pending: TrainingSubmission[] }) {
   const qc = useQueryClient();
   const knowledgeFn = useServerFn(getDayKnowledge);
   const learningFn = useServerFn(getLearningState);
@@ -330,16 +330,16 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
       {active === "quiz" && !day.is_release && <DayKnowledgeCheck dayId={day.id} />}
       {active === "roleplay" && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">Every attempt records automatically. Try as many times as you like, then submit your best one{day.is_release ? " for release review" : " for homework"}.</p>
+          <p className="text-sm text-muted-foreground">Every attempt records automatically. Try as many times as you like, then submit up to two versions{day.is_release ? " for release review" : " for homework"}.</p>
           {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the quiz to unlock the roleplay."}</p>}
-          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved"} replacing={state === "submitted"} />}
+          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved"} pending={pending} />}
           {day.checklist?.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
           )}
           {latest?.feedback && (
             <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
           )}
-          {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your release attempt was submitted for trainer review. You can keep practicing and swap in a different attempt until your trainer reviews it." : "Your chosen attempt was submitted for homework. You can keep practicing and swap in a different attempt until your trainer reviews it."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
+          {pending.map((s, i) => <div key={s.id} className="space-y-3 rounded-md border border-border p-3"><p className="font-medium">Version {i + 1} · Awaiting trainer review</p>{s.note && <p className="text-muted-foreground">{s.note}</p>}{s.review_id && s.review && <CoachAnalysis reviewId={s.review_id} review={s.review} />}</div>)}
         </div>
       )}
     </div>

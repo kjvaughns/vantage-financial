@@ -38,4 +38,11 @@ describe("replacing submitted homework", () => {
   it("treats a day whose only submission was replaced as open", () => {
     expect(computeTrack(days, [], [sub("old", "replaced", "2026-01-01")], true)[0]!.state).toBe("open");
   });
+  it("retains both waiting versions and stays submitted when one is sent back", () => {
+    const waiting = computeTrack(days, [], [sub("one", "submitted", "2026-01-01"), sub("two", "submitted", "2026-01-02")], true)[0];
+    expect(waiting?.pending.map((s) => s.id)).toEqual(["two", "one"]);
+    const returned = computeTrack(days, [], [sub("one", "submitted", "2026-01-01"), sub("two", "redo", "2026-01-02")], true)[0];
+    expect(returned?.state).toBe("submitted");
+    expect(returned?.pending.map((s) => s.id)).toEqual(["one"]);
+  });
 });

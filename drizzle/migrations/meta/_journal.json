@@ -365,6 +365,13 @@
       "when": 1796059178543,
       "tag": "0051_replace_pending_homework",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796074605048,
+      "tag": "0052_two_homework_versions",
+      "breakpoints": true
     }
   ]
 }

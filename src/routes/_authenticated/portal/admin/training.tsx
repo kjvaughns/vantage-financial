@@ -32,7 +32,7 @@ function AdminTrainingPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Training Admin" description="Review each trainee’s submitted homework recording, then approve it or ask for another rep." actions={<Link to="/portal/training" search={{ tab: "days" }} className={btnClass("secondary", "sm")}><ExternalLink size={14} /> Training Hub</Link>} />
+        <PageHeader title="Training Admin" description="Review up to two homework versions per trainee, then approve a recording or send it back with feedback." actions={<Link to="/portal/training" search={{ tab: "days" }} className={btnClass("secondary", "sm")}><ExternalLink size={14} /> Training Hub</Link>} />
         <Tabs
           value={view}
           onChange={setView}
@@ -509,7 +509,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
       <div className="mt-5 space-y-4 border-t border-border pt-4">
         {!f.is_release && <div><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardCheck size={16} /> 02 / Quiz</h3>{day.id ? <details><summary className="cursor-pointer text-sm font-medium text-primary">Edit quiz questions</summary><TrainingQuizEditor dayId={day.id} /></details> : <p className="text-sm text-muted-foreground">Save the lesson before adding quiz questions.</p>}</div>}
         <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Mic size={16} /> 03 / Recorded roleplay</h3><p className="text-sm text-muted-foreground">{f.is_release ? "Practice the full presentation and objections for release evaluation." : "After passing the quiz, trainees practice with the Vantage AI Sales Coach."} Every attempt records automatically; trainees can review and retry.</p></div>
-        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Send size={16} /> 04 / Homework review</h3><p className="text-sm text-muted-foreground">Trainees choose an Intermediate recording and select Submit for homework. Review that submission and its scorecard, then approve it or return feedback. Unsubmitted attempts remain practice history.</p></div>
+        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Send size={16} /> 04 / Homework review</h3><p className="text-sm text-muted-foreground">Trainees can submit up to two Intermediate recordings per day. Both versions appear in the review queue with their own scorecards. They can replace either waiting version before review. Unsubmitted attempts remain practice history.</p></div>
       </div>
       <details className="mt-5 border-t border-border pt-3"><summary className="cursor-pointer text-xs text-muted-foreground">Archived instructions</summary><div className="mt-3 space-y-3"><Field label="Previous roleplay prompt"><Textarea rows={4} value={f.prompt} readOnly /></Field><Field label="Previous instructions"><Textarea rows={3} value={f.instructions} readOnly /></Field></div></details>
     </Panel>

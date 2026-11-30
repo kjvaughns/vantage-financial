@@ -1,3 +1,16 @@
+export const MAX_HOMEWORK_VERSIONS = 2;
+
+/** Count only recordings still awaiting review; archived attempts stay in history. */
+export function validateHomeworkVersions(pendingIds: string[], replaceId?: string): void {
+  if (replaceId) {
+    if (!pendingIds.includes(replaceId)) throw new Error("That homework version is no longer waiting for review.");
+    return;
+  }
+  if (pendingIds.length >= MAX_HOMEWORK_VERSIONS) {
+    throw new Error("You can submit up to 2 homework versions. Replace a waiting version or wait for review.");
+  }
+}
+
 /** Accept recording-file shares, not Drive folders or lookalike hosts. */
 export function isGoogleDriveRecordingLink(value: string): boolean {
   try {

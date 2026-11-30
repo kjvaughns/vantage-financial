@@ -9,7 +9,8 @@ import { usePracticeRecording } from "@/hooks/use-practice-recording";
 import { finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
 import { appendRoleplayTranscript, canSubmitRoleplay, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
-import { submitHomework } from "@/lib/training.functions";
+import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
+import { MAX_HOMEWORK_VERSIONS } from "@/lib/training-homework";
 import { VantageMedia } from "@/components/media/VantageMedia";
 import { useReviewPolling } from "@/components/vantage/coach";
 import { formatLearningTime } from "@/lib/training-learning";
@@ -18,7 +19,7 @@ import { RoleplayClientDetails } from "./roleplay-client";
 
 type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
-export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = false, replacing = false }: { dayId: string; canSubmit: boolean; isRelease: boolean; practiceOnly?: boolean; replacing?: boolean }) {
+export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = false, pending = [] }: { dayId: string; canSubmit: boolean; isRelease: boolean; practiceOnly?: boolean; pending?: TrainingSubmission[] }) {
   const qc = useQueryClient();
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
@@ -34,6 +35,9 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
   const clientCard = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [replaceId, setReplaceId] = useState("");
+  const full = pending.length >= MAX_HOMEWORK_VERSIONS;
+  const replacing = pending.some((s) => s.id === replaceId);
   const session = useRef<{ attemptId: string; profileId: string } | null>(null);
   const retained = useRef<Blob | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
@@ -106,7 +110,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
     finally { if (mounted.current) setPreparing(false); }
   };
   const end = () => { cancelled.current = true; recording.stop(); recording.cancelPreparation(); voice.cancelAudio(); voice.stop(); };
-  const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
+  const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null, ...(replacing ? { replaceSubmissionId: replaceId } : {}) } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); setReplaceId(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
 
   return <section className="space-y-5" aria-label="AI voice practice">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="flex items-center gap-2 font-semibold"><AudioLines size={18} className="text-primary" /> Vantage AI Sales Coach</h3><Badge tone={recording.recording ? "red" : "neutral"}>{recording.recording ? "Recording both voices" : "Recorded automatically"}</Badge></div>
@@ -127,9 +131,9 @@ export function VoicePractice({ dayId, canSubmit, isRelease, practiceOnly = fals
     {usage !== null && <p className="text-xs text-muted-foreground">Voice usage: {usage.toFixed(0)} seconds{voice.finalized === false ? " · Final usage unconfirmed" : ""}</p>}
     {!!captions.length && active && <details><summary className="cursor-pointer text-xs text-muted-foreground">Live transcript</summary><div className="mt-2 max-h-48 overflow-y-auto space-y-2 text-sm">{captions.map((c, i) => <p key={i}><span className="font-medium text-primary">{c.speaker}: </span>{c.text}</p>)}</div></details>}
     {saveError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{saveError}</p><Button disabled={saving} onClick={() => { if (retained.current) void saveRecording(retained.current); }}><RotateCcw size={14} /> Retry saving</Button>{downloadUrl && <a href={downloadUrl} download="vantage-roleplay.webm" className={btnClass("ghost", "sm")}><Download size={14} /> Download recording</a>}</div>}
-    {!practiceOnly && <div className="space-y-2 border-t border-border pt-5"><h3 className="font-semibold">04 / {isRelease ? "Submit for release review" : "Submit for homework"}</h3><p className="text-sm text-muted-foreground">Make as many attempts as you want. Review the recordings and scores, choose your best Intermediate attempt, then submit it. Only the attempt you submit goes to your trainer for review. Changed your mind? Pick a different attempt any time before your trainer reviews it.</p></div>}
+    {!practiceOnly && <div className="space-y-2 border-t border-border pt-5"><h3 className="font-semibold">04 / {isRelease ? "Submit for release review" : "Submit for homework"}</h3><p className="text-sm text-muted-foreground">Practice as many times as you want, then submit up to two Intermediate recordings for your trainer to review. You can replace either version while it is waiting for review.</p><Badge tone={full ? "amber" : "neutral"}>{pending.length} of 2 versions awaiting review</Badge></div>}
     <PracticeHistory dayId={practiceOnly ? undefined : dayId} practiceOnly={practiceOnly} canSubmit={canSubmit && !practiceOnly} picked={picked} onSelect={setPicked} showHeading={practiceOnly} />
-    {picked && canSubmit && <div className="space-y-3 rounded-md border border-primary p-4"><p className="text-sm text-muted-foreground">{replacing ? "This will replace your current submission. Your trainer will only review the newest one." : "This is the recording your trainer will review. Your other attempts stay private in your practice history."}</p><Field label="Note for your trainer (optional)"><Textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Button variant="primary" loading={submit.isPending} disabled={active || saving} onClick={() => submit.mutate()}><Check size={14} /> {replacing ? "Use this one instead" : isRelease ? "Submit for release review" : "Submit for homework"}</Button></div>}
+    {picked && canSubmit && <div className="space-y-3 rounded-md border border-primary p-4">{!!pending.length && <Field label="Homework version"><Select aria-label="Homework version" value={replaceId} onChange={e => setReplaceId(e.target.value)}><option value="">{full ? "Choose a waiting version to replace" : "Add a second version"}</option>{pending.map((s, i) => <option key={s.id} value={s.id}>Replace version {i + 1} · {new Date(s.created_at).toLocaleString()}</option>)}</Select></Field>}<p className="text-sm text-muted-foreground">{replacing ? "Only this waiting version will be replaced. Your other version stays available for review." : full ? "Two versions are already waiting. Choose one to replace." : "This recording will be sent to your trainer. Unsubmitted attempts stay in your practice history."}</p><Field label="Note for your trainer (optional)"><Textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Button variant="primary" loading={submit.isPending} disabled={active || saving || (full && !replacing)} onClick={() => submit.mutate()}><Check size={14} /> {replacing ? "Replace this version" : isRelease ? "Submit for release review" : "Submit for homework"}</Button></div>}
   </section>;
 }
 

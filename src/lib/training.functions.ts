@@ -8,7 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanManage } from "@/lib/academy/guard";
-import { validateHomeworkRecording } from "@/lib/training-homework";
+import { validateHomeworkRecording, validateHomeworkVersions } from "@/lib/training-homework";
 
 export type TrainingDay = {
   id: string;
@@ -60,7 +60,7 @@ export function computeTrack(
   submissions: TrainingSubmission[],
   unlocked: boolean,
   releaseLocked = false,
-): { day: TrainingDay; state: DayState; latest: TrainingSubmission | null }[] {
+): { day: TrainingDay; state: DayState; latest: TrainingSubmission | null; pending: TrainingSubmission[] }[] {
   const approved = new Set(progress.filter((p) => p.approved_at).map((p) => p.day_id));
   let prevDone = unlocked;
   return days.map((day) => {
@@ -68,17 +68,18 @@ export function computeTrack(
       .filter((s) => s.day_id === day.id && s.status !== "replaced")
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
     const latest = mine[0] ?? null;
+    const pending = mine.filter((s) => s.status === "submitted");
     let state: DayState;
     // The release call is open as soon as training unlocks; agents may attempt it anytime.
     // All days open together once training unlocks (no day-by-day gating).
     const gateOpen = unlocked;
     if (approved.has(day.id)) state = "approved";
     else if (!gateOpen || (day.is_release && releaseLocked)) state = "locked";
-    else if (latest?.status === "submitted") state = "submitted";
+    else if (pending.length) state = "submitted";
     else if (latest?.status === "redo") state = "redo";
     else state = "open";
     if (!day.is_release) prevDone = state === "approved";
-    return { day, state, latest };
+    return { day, state, latest, pending };
   });
 }
 
@@ -183,6 +184,7 @@ export const submitHomework = createServerFn({ method: "POST" })
       .object({
         dayId: z.string().uuid(),
         attemptId: z.string().uuid().optional(),
+        replaceSubmissionId: z.string().uuid().optional(),
         filePath: z.string().max(400).nullable().optional(),
         linkUrl: z.string().url().max(1000).nullable().optional(),
         note: z.string().max(2000).nullable().optional(),
@@ -199,7 +201,9 @@ export const submitHomework = createServerFn({ method: "POST" })
     if (entry.day.is_release && a?.release_status === "failed") throw new Error("Your release evaluation is closed. Talk to your trainer about next steps.");
     if (entry.state === "locked") throw new Error("This day is still locked.");
     if (entry.state === "approved") throw new Error("This day is already approved.");
-    const replacing = entry.state === "submitted";
+    const replacing = !!data.replaceSubmissionId;
+    // Legacy links may add a second version, but replacements use the atomic roleplay RPC.
+    if (replacing && !data.attemptId) throw new Error("Choose a recorded roleplay to replace homework.");
     if (data.filePath && !data.filePath.startsWith(`${userId}/`)) throw new Error("Invalid upload.");
     if (!data.attemptId) validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
     const { assertTrainingQuizPassed } = await import("@/lib/training-learning.server");
@@ -211,13 +215,13 @@ export const submitHomework = createServerFn({ method: "POST" })
       const { data: attempt, error: attemptError } = await supabase.from("training_roleplay_attempts").select("id,profile_id,day_id,review_id,practice_only").eq("id", data.attemptId).eq("profile_id", userId).eq("day_id", data.dayId).maybeSingle();
       if (attemptError || !attempt) throw new Error("Practice attempt unavailable.");
       if (attempt.practice_only) throw new Error("On-demand practice doesn't count as homework. Start an attempt inside your training day.");
-      const { data: created, error: voiceError } = await (await admin()).rpc("submit_training_roleplay", { _attempt: attempt.id, _profile: userId, _note: data.note ?? "" });
+      const { data: created, error: voiceError } = await (await admin()).rpc("submit_training_roleplay_versions", { _attempt: attempt.id, _profile: userId, _note: data.note ?? "", ...(data.replaceSubmissionId ? { _replace: data.replaceSubmissionId } : {}) });
       if (voiceError) throw new Error(voiceError.message);
       const value = z.object({ id: z.string().uuid(), existing: z.boolean() }).parse(created);
       if (value.existing) return { ok: true };
       sub = { id: value.id };
     } else {
-      if (replacing) await (await admin()).from("training_submissions").update({ status: "replaced" }).eq("profile_id", userId).eq("day_id", data.dayId).eq("status", "submitted");
+      validateHomeworkVersions(entry.pending.map((s) => s.id));
       const { data: inserted, error } = await supabase.from("training_submissions").insert({
       profile_id: userId,
       day_id: data.dayId,
@@ -421,6 +425,7 @@ export const reviewSubmission = createServerFn({ method: "POST" })
     if (data.decision === "conditional" && !data.conditions?.trim()) throw new Error("Add the conditions for this release.");
     const { data: sub } = await supabase.from("training_submissions").select("*").eq("id", data.id).maybeSingle();
     if (!sub) throw new Error("Submission not found or you don't have access.");
+    if (sub.status !== "submitted") throw new Error("This version is no longer waiting for review. Refresh the review queue.");
     if (sub.profile_id === userId) throw new Error("You can't review your own training.");
     const { data: day } = await supabase.from("training_days").select("id, title, day_label, is_release").eq("id", sub.day_id).maybeSingle();
     if (!day) throw new Error("Training day not found.");
@@ -438,7 +443,9 @@ export const reviewSubmission = createServerFn({ method: "POST" })
         reviewed_by: userId,
         reviewed_at: new Date().toISOString(),
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("status", "submitted")
+      .select("id").single();
     if (error) throw new Error(error.message);
 
     if (releaseDecision) {
