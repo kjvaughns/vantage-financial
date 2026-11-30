@@ -1,0 +1,1 @@
+- Sheet columns: A Name, B Status (Active/Pause/Delete), C Lead Types, D States, E Username, F Password, G New Request. Pause/terminate go through account.server.ts so sheet, agent and Justin emails stay in sync; paused/terminated agents never get credentials.

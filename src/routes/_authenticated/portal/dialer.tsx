@@ -103,11 +103,13 @@ function DialerPage() {
                 <div className="p-label">Your account</div>
                 <div className="truncate text-[15px] font-semibold">{req?.agent_name ?? (name || "—")}</div>
               </div>
-              {!req ? <Badge tone="neutral">No account</Badge> : req.status === "inactive" ? <Badge tone="neutral" dot>Deactivated</Badge> : req.dialer_username ? <Badge tone="green" dot>Active</Badge> : <Badge tone="amber" dot>Pending</Badge>}
+              {!req ? <Badge tone="neutral">No account</Badge> : req.status === "inactive" ? <Badge tone="neutral" dot>Deactivated</Badge> : req.status === "paused" ? <Badge tone="amber" dot>Paused</Badge> : req.status === "terminated" ? <Badge tone="neutral" dot>Closed</Badge> : req.dialer_username ? <Badge tone="green" dot>Active</Badge> : <Badge tone="amber" dot>Pending</Badge>}
               {(req as any)?.request_status === "requested" ? <Badge tone="amber">Request sent</Badge> : (req as any)?.request_status === "in_progress" ? <Badge tone="amber" dot>In progress</Badge> : null}
             </div>
             <div className="mt-4 rounded-[10px] border p-3" style={{ borderColor: "var(--p-border)", background: "var(--p-raised)" }}>
-              {req?.status === "inactive" ? <p className="p-secondary text-[13px]">Your dialer access is turned off. Reach out to your upline if this is a mistake.</p>
+              {req?.status === "paused" ? <p className="p-secondary text-[13px]">Paused by your admin. Your login and requests are on hold until it's turned back on.</p>
+                : req?.status === "terminated" ? <p className="p-secondary text-[13px]">Dialer access closed. Reach out to your upline if you think this is a mistake.</p>
+                : req?.status === "inactive" ? <p className="p-secondary text-[13px]">Your dialer access is turned off. Reach out to your upline if this is a mistake.</p>
                 : req?.dialer_username ? (
                   <div className="space-y-2.5 text-[13.5px]">
                     <Cred label="Username" value={req.dialer_username} onCopy={copy} />
@@ -133,6 +135,11 @@ function DialerPage() {
             </div>
           </Panel>
 
+          {req?.status === "paused" || req?.status === "terminated" ? (
+            <Panel title="Make a request">
+              <p className="p-secondary text-[13.5px]">{req.status === "paused" ? "Requests are on hold while your dialer is paused." : "Your dialer account has been closed, so new requests are turned off."}</p>
+            </Panel>
+          ) : (
           <Panel title="Make a request">
             <div className="space-y-5">
               {!req && (
@@ -190,6 +197,7 @@ function DialerPage() {
               </div>
             </div>
           </Panel>
+          )}
         </div>)}
       </PageBody>
     </PortalShell>

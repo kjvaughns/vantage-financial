@@ -17,20 +17,26 @@ async function runDigest(admin: any) {
   const { data, error } = await admin.from("dialer_requests")
     .select("agent_name, lead_types, states, last_change, changed_at, baseline_lead_types, baseline_states")
     .gte("changed_at", start.toISOString()).lt("changed_at", end.toISOString())
-    .neq("last_change", "admin").neq("status", "inactive")
+    .neq("last_change", "admin").not("status", "in", "(inactive,terminated)")
     .order("changed_at");
   if (error) throw error;
-  if (!data?.length) return { sent: false, count: 0 };
-  const html = buildDigestHtml(label, data);
+  const { data: actions, error: ae } = await admin.from("dialer_requests")
+    .select("agent_name, account_action, dialer_username")
+    .gte("account_action_at", start.toISOString()).lt("account_action_at", end.toISOString())
+    .not("account_action", "is", null).order("account_action_at");
+  if (ae) throw ae;
+  const total = (data?.length ?? 0) + (actions?.length ?? 0);
+  if (!total) return { sent: false, count: 0 };
+  const html = buildDigestHtml(label, data ?? [], actions ?? []);
   const { sendRawEmail } = await import("@/lib/email-templates/send-email");
-  const res = await sendRawEmail(DIALER_SUPPORT_EMAIL, `Dialer requests for ${label} (${data.length})`, html, {
+  const res = await sendRawEmail(DIALER_SUPPORT_EMAIL, `Dialer requests for ${label} (${total})`, html, {
     idempotencyKey: `dialer-digest-${label}`,
   });
   // Copy to KJ as a separate send (one recipient per send).
-  await sendRawEmail(DIALER_DIGEST_CC_EMAIL, `[Copy] Dialer requests for ${label} (${data.length})`, html, {
+  await sendRawEmail(DIALER_DIGEST_CC_EMAIL, `[Copy] Dialer requests for ${label} (${total})`, html, {
     idempotencyKey: `dialer-digest-cc-${label}`,
   }).catch((e) => console.error("[dialer-digest] copy failed", e));
-  return { sent: res.sent, count: data.length };
+  return { sent: res.sent, count: total };
 }
 
 export const Route = createFileRoute("/api/public/hooks/dialer")({

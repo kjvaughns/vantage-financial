@@ -1,4 +1,4 @@
-import { DIALER_SHEET_ID, normalizeRequestStatus } from "./shared";
+import { DIALER_SHEET_ID, deriveDialerStatus, normalizeAccountStatus, normalizeRequestStatus } from "./shared";
 
 async function notifyRequestStatus(admin: any, r: any, st: "in_progress" | "done") {
   try {
@@ -33,46 +33,46 @@ async function call(path: string, init?: RequestInit) {
   return res.json();
 }
 
-export type SheetRow = { row: number; name: string; leadTypes: string; states: string; username: string; password: string; requestStatus: string };
+export type SheetRow = { row: number; name: string; leadTypes: string; states: string; username: string; password: string; requestStatus: string; accountStatus: string };
+
+// Layout: A Agent Name, B Status, C Lead Types, D States, E Username, F Password, G New Request.
+const toRow = (row: number, v: string[]): SheetRow => ({
+  row, name: (v[0] ?? "").trim(), accountStatus: (v[1] ?? "").trim(), leadTypes: v[2] ?? "", states: v[3] ?? "",
+  username: (v[4] ?? "").trim(), password: v[5] ?? "", requestStatus: (v[6] ?? "").trim(),
+});
 
 export async function readSheet(): Promise<SheetRow[]> {
-  const json = await call(`/values/Sheet1!A2:F2000`);
+  const json = await call(`/values/Sheet1!A2:G2000`);
   const values: string[][] = json.values ?? [];
-  return values.map((v, i) => ({
-    row: i + 2,
-    name: (v[0] ?? "").trim(),
-    leadTypes: v[1] ?? "",
-    states: v[2] ?? "",
-    username: (v[3] ?? "").trim(),
-    password: v[4] ?? "",
-    requestStatus: (v[5] ?? "").trim(),
-  }));
+  return values.map((v, i) => toRow(i + 2, v));
 }
 
 export async function readRow(row: number): Promise<SheetRow | null> {
-  const json = await call(`/values/Sheet1!A${row}:F${row}`);
+  const json = await call(`/values/Sheet1!A${row}:G${row}`);
   const v: string[] = json.values?.[0] ?? [];
-  if (!v.length) return null;
-  return { row, name: (v[0] ?? "").trim(), leadTypes: v[1] ?? "", states: v[2] ?? "", username: (v[3] ?? "").trim(), password: v[4] ?? "", requestStatus: (v[5] ?? "").trim() };
+  return v.length ? toRow(row, v) : null;
 }
 
 export async function writeRequestRow(row: number, name: string, leadTypes: string, states: string) {
-  await call(`/values/Sheet1!A${row}:C${row}?valueInputOption=USER_ENTERED`, {
-    method: "PUT",
-    body: JSON.stringify({ values: [[name, leadTypes, states]] }),
-  });
+  await call(`/values/Sheet1!A${row}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[name]] }) });
+  await call(`/values/Sheet1!C${row}:D${row}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[leadTypes, states]] }) });
   await writeRequestStatus(row, "Request");
 }
 
-/** Column F "New Request" — the status Justin moves Requested → In Progress → Done. */
+/** Column B "Status" — Active / Pause / Delete. */
+export async function writeAccountStatus(row: number, label: string) {
+  await call(`/values/Sheet1!B${row}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[label]] }) });
+}
+
+/** Column G "New Request" — the status Justin moves Requested → In Progress → Done. */
 export async function writeRequestStatus(row: number, status: string) {
-  await call(`/values/Sheet1!F${row}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[status]] }) });
+  await call(`/values/Sheet1!G${row}?valueInputOption=USER_ENTERED`, { method: "PUT", body: JSON.stringify({ values: [[status]] }) });
 }
 
 export async function appendRequestRow(name: string, leadTypes: string, states: string): Promise<number> {
-  const json = await call(`/values/Sheet1!A:F:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
+  const json = await call(`/values/Sheet1!A:G:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`, {
     method: "POST",
-    body: JSON.stringify({ values: [[name, leadTypes, states, "", "", "Request"]] }),
+    body: JSON.stringify({ values: [[name, "Active", leadTypes, states, "", "", "Request"]] }),
   });
   const range: string = json.updates?.updatedRange ?? "";
   const m = range.match(/!A(\d+)/);
@@ -100,7 +100,11 @@ export async function syncFromSheet(admin: any) {
     const hit = locateRow(rows, r.sheet_row, r.agent_name);
     const username = hit?.username || null;
     const hasPw = !!hit?.password;
-    const status = r.status === "inactive" ? "inactive" : username ? "active" : "requested";
+    const status = deriveDialerStatus(r.status, username, hit ? normalizeAccountStatus(hit.accountStatus) : null);
+    if (status !== r.status && (status === "paused" || status === "terminated" || r.status === "paused" || r.status === "terminated")) {
+      const { notifyAccountStatus } = await import("./account.server");
+      await notifyAccountStatus(admin, r, status === "paused" ? "pause" : status === "terminated" ? "terminate" : "resume", { notifyJustin: false });
+    }
     const sheetRow = hit?.row ?? r.sheet_row;
     const reqStatus = hit ? normalizeRequestStatus(hit.requestStatus) : r.request_status;
     if (reqStatus !== r.request_status && (reqStatus === "in_progress" || reqStatus === "done")) {
@@ -110,6 +114,7 @@ export async function syncFromSheet(admin: any) {
       await admin.from("dialer_requests").update({
         dialer_username: username, has_password: hasPw, status, sheet_row: sheetRow, request_status: reqStatus,
         last_synced_at: new Date().toISOString(),
+        ...(status !== r.status && ["paused", "terminated"].some((x) => x === status || x === r.status) ? { account_action: status === "paused" ? "pause" : status === "terminated" ? "terminate" : "resume", account_action_at: new Date().toISOString() } : {}),
       }).eq("id", r.id);
       updated++;
     }
@@ -117,14 +122,15 @@ export async function syncFromSheet(admin: any) {
   return { updated, total: reqs?.length ?? 0 };
 }
 
-/** Admin: write the full row including login columns. */
+/** Admin: write name, lead types, states, username, password (Status column left alone). */
 export async function writeFullRow(row: number, v: [string, string, string, string, string]) {
-  await call(`/values/Sheet1!A${row}:E${row}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [v] }) });
+  await call(`/values/Sheet1!A${row}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [[v[0]]] }) });
+  await call(`/values/Sheet1!C${row}:F${row}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [v.slice(1)] }) });
 }
 
 export async function appendFullRow(v: [string, string, string, string, string]): Promise<number> {
-  const json = await call(`/values/Sheet1!A:E:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-    method: "POST", body: JSON.stringify({ values: [v] }),
+  const json = await call(`/values/Sheet1!A:F:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+    method: "POST", body: JSON.stringify({ values: [[v[0], "Active", ...v.slice(1)]] }),
   });
   const m = String(json.updates?.updatedRange ?? "").match(/!A(\d+)/);
   if (!m) throw new Error("Could not determine new sheet row");

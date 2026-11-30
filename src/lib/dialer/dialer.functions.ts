@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { fromSheetList, normalizeLeadTypes, normalizeStates, toSheetList } from "./shared";
+import { deriveDialerStatus, fromSheetList, normalizeAccountStatus, normalizeLeadTypes, normalizeStates, toSheetList } from "./shared";
 
 export type DialerRequest = {
   id: string; user_id: string; agent_name: string; lead_types: string[]; states: string[];
@@ -59,9 +59,9 @@ export const getMyDialer = createServerFn({ method: "GET" })
         const { readSheet, locateRow } = await import("./sheets.server");
         const hit = locateRow(await readSheet(), request.sheet_row, request.agent_name);
         if (hit) {
-          password = hit.password || null;
           const username = hit.username || null;
-          const status = request.status === "inactive" ? "inactive" : username ? "active" : "requested";
+          const status = deriveDialerStatus(request.status, username, normalizeAccountStatus(hit.accountStatus));
+          password = status === "paused" || status === "terminated" ? null : hit.password || null;
           if (username !== request.dialer_username || status !== request.status || hit.row !== request.sheet_row) {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             await (supabaseAdmin as any).from("dialer_requests").update({
@@ -74,6 +74,10 @@ export const getMyDialer = createServerFn({ method: "GET" })
       } catch (e) {
         console.error("[dialer] live sheet read failed", e);
       }
+    }
+    if (request && (request.status === "paused" || request.status === "terminated")) {
+      request = { ...request, dialer_username: null };
+      password = null;
     }
     const defaultName = [prof?.first_name, prof?.last_name].filter(Boolean).join(" ");
     return { locked: false, request, password, defaultName, isSuperAdmin: superAdmin };
@@ -173,6 +177,7 @@ export const setDialerAccess = createServerFn({ method: "POST" })
       sheet_row: hit?.row ?? existing?.sheet_row ?? null,
       dialer_username: hit?.username || null, has_password: !!hit?.password,
       status: hit?.username ? "active" : "requested",
+      ...(existing && (existing.status === "paused" || existing.status === "terminated") ? { account_action: "resume", account_action_at: now } : {}),
       last_change: existing ? existing.last_change : "admin", changed_at: existing?.changed_at ?? now, updated_at: now,
       last_synced_at: now,
     };
@@ -211,9 +216,24 @@ export const adminSaveDialer = createServerFn({ method: "POST" })
     const { error } = await admin.from("dialer_requests").upsert({
       user_id: data.user_id, agent_name: data.agent_name, lead_types: leadTypes, states, sheet_row: row,
       dialer_username: data.username || null, has_password: !!password,
-      status: existing?.status === "inactive" ? "inactive" : data.username ? "active" : "requested",
+      status: deriveDialerStatus(existing?.status, data.username),
       last_change: existing?.last_change ?? "admin", changed_at: existing?.changed_at ?? now, updated_at: now, last_synced_at: now,
     }, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/** Admin: pause, resume or terminate an agent's dialer. Writes the sheet Status and emails the agent and Justin. */
+export const setDialerAccountStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ user_id: z.string().uuid(), action: z.enum(["pause", "resume", "terminate"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context as any;
+    await assertAdmin(supabase, userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { applyAccountAction } = await import("./account.server");
+    const res = await applyAccountAction(supabaseAdmin as any, data.user_id, data.action);
+    const { writeAudit } = await import("@/lib/audit");
+    await writeAudit(supabase, { action: `dialer_${data.action}`, actor_id: userId, target_user_id: data.user_id, new_value: { status: res.status } });
+    return res;
   });

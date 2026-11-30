@@ -68,3 +68,24 @@ export function normalizeRequestStatus(cell: string | null | undefined): Request
   if (v === "done" || v.startsWith("complete")) return "done";
   return "requested";
 }
+
+/** Sheet column B "Status" (Active / Pause / Delete) → account state. Blank means no change. */
+export type AccountStatus = "active" | "paused" | "terminated";
+export function normalizeAccountStatus(cell: string | null | undefined): AccountStatus | null {
+  const v = (cell ?? "").trim().toLowerCase();
+  if (!v) return null;
+  if (v.startsWith("pause")) return "paused";
+  if (v.startsWith("delete") || v.startsWith("terminat") || v.startsWith("remove")) return "terminated";
+  if (v.startsWith("active") || v.startsWith("resume")) return "active";
+  return null;
+}
+export const ACCOUNT_SHEET_LABEL: Record<AccountStatus, string> = { active: "Active", paused: "Pause", terminated: "Delete" };
+
+/** Stored record status. Admin holds (inactive/paused/terminated) stick until lifted. */
+export function deriveDialerStatus(prev: string | null | undefined, username: string | null | undefined, sheet: AccountStatus | null = null): string {
+  if (sheet === "paused" || sheet === "terminated") return sheet;
+  const held = prev === "inactive" || ((prev === "paused" || prev === "terminated") && sheet !== "active");
+  if (held) return prev as string;
+  return username ? "active" : "requested";
+}
+export const isDialerBlocked = (status: string | null | undefined) => status === "paused" || status === "terminated";

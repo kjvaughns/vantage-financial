@@ -23,3 +23,19 @@ describe("digest window", () => {
     expect(w.start.toISOString()).toBe("2026-07-01T05:00:00.000Z");
   });
 });
+
+import { deriveDialerStatus, normalizeAccountStatus } from "./shared";
+describe("dialer account status", () => {
+  it("maps sheet Status values", () => {
+    expect(normalizeAccountStatus("Pause")).toBe("paused");
+    expect(normalizeAccountStatus("Delete")).toBe("terminated");
+    expect(normalizeAccountStatus("Active")).toBe("active");
+    expect(normalizeAccountStatus("")).toBeNull();
+  });
+  it("keeps a pause until the sheet says Active", () => {
+    expect(deriveDialerStatus("paused", "bob", null)).toBe("paused");
+    expect(deriveDialerStatus("paused", "bob", "active")).toBe("active");
+    expect(deriveDialerStatus("active", "bob", "terminated")).toBe("terminated");
+    expect(deriveDialerStatus("requested", null, null)).toBe("requested");
+  });
+});

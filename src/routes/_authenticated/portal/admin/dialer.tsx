@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { PageHeader, PageBody, TableWrap, Table, THead, TH, TR, TD, Badge, EmptyState, ErrorState, TableSkeleton, Input, Field, Modal, btnClass } from "@/components/portal/ui";
-import { adminSaveDialer, listDialerAgents, setDialerAccess, type DialerAgentRow } from "@/lib/dialer/dialer.functions";
+import { adminSaveDialer, listDialerAgents, setDialerAccess, setDialerAccountStatus, type DialerAgentRow } from "@/lib/dialer/dialer.functions";
 import { DIALER_SHEET_URL, LEAD_TYPES, LEAD_TYPE_LABELS, US_STATES } from "@/lib/dialer/shared";
 
 export const Route = createFileRoute("/_authenticated/portal/admin/dialer")({
@@ -13,10 +13,10 @@ export const Route = createFileRoute("/_authenticated/portal/admin/dialer")({
   component: AdminDialer,
 });
 
-type Filter = "all" | "active" | "requested" | "inactive" | "none";
+type Filter = "all" | "active" | "requested" | "paused" | "terminated" | "inactive" | "none";
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All agents" }, { key: "active", label: "Active" }, { key: "requested", label: "Requested" },
-  { key: "inactive", label: "Deactivated" }, { key: "none", label: "No access" },
+  { key: "paused", label: "Paused" }, { key: "terminated", label: "Terminated" }, { key: "inactive", label: "Deactivated" }, { key: "none", label: "No access" },
 ];
 const statusOf = (r: DialerAgentRow): Filter => (r.request ? (r.request.status as Filter) : "none");
 
@@ -24,6 +24,7 @@ function AdminDialer() {
   const qc = useQueryClient();
   const fn = useServerFn(listDialerAgents);
   const setFn = useServerFn(setDialerAccess);
+  const statusFn = useServerFn(setDialerAccountStatus);
   const q = useQuery({ queryKey: ["dialer", "admin-agents"], queryFn: () => fn() });
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -43,10 +44,22 @@ function AdminDialer() {
     finally { setBusy(null); }
   };
 
+  const act = async (r: DialerAgentRow, action: "pause" | "resume" | "terminate") => {
+    if (action === "terminate" && !window.confirm(`Terminate ${r.name}'s dialer? Their login is removed from the portal, the sheet is set to Delete, and Justin is emailed to delete the account.`)) return;
+    setBusy(r.user_id);
+    try {
+      const res = await statusFn({ data: { user_id: r.user_id, action } });
+      const verb = action === "pause" ? "paused" : action === "resume" ? "resumed" : "terminated";
+      toast.success(`${r.name} ${verb} — Justin notified${res.inSheet ? "" : " (agent not found in the sheet)"}`);
+      qc.invalidateQueries({ queryKey: ["dialer"] });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Could not update"); }
+    finally { setBusy(null); }
+  };
+
   return (
     <PortalShell>
       <PageBody>
-      <PageHeader title="Dialer Access" description="Every active agent on the platform. Activate agents who already have a login in the sheet, or turn access off."
+      <PageHeader title="Dialer Access" description="Every active agent on the platform. Activate agents who already have a login in the sheet, pause or terminate a dialer, or turn access off. Pause and terminate update the sheet and email Justin."
         actions={<a href={DIALER_SHEET_URL} target="_blank" rel="noreferrer" className={btnClass("primary")}>Open sheet</a>} />
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search agents" className="h-8 max-w-[220px] text-[13px]" />
@@ -71,11 +84,15 @@ function AdminDialer() {
                   <TD className="max-w-[220px] truncate">{r.request?.states.join(", ") || "—"}</TD>
                   <TD>{login ? <code className="text-[12.5px]">{login}</code> : r.in_sheet ? <span className="p-secondary">In sheet, no login</span> : <span className="p-secondary">—</span>}</TD>
                   <TD>{r.sheet_password ? <Secret value={r.sheet_password} /> : <span className="p-secondary">—</span>}</TD>
-                  <TD>{s === "active" ? <Badge tone="green">Active</Badge> : s === "requested" ? <Badge tone="amber">Requested</Badge> : s === "inactive" ? <Badge>Deactivated</Badge> : <span className="p-secondary">No access</span>}
+                  <TD>{s === "active" ? <Badge tone="green">Active</Badge> : s === "requested" ? <Badge tone="amber">Requested</Badge> : s === "paused" ? <Badge tone="amber">Paused</Badge> : s === "terminated" ? <Badge tone="red">Terminated</Badge> : s === "inactive" ? <Badge>Deactivated</Badge> : <span className="p-secondary">No access</span>}
                     {(r.request as any)?.request_status === "requested" ? <> <Badge tone="amber">Request</Badge></> : (r.request as any)?.request_status === "in_progress" ? <> <Badge tone="amber">In progress</Badge></> : null}</TD>
                   <TD align="right" className="whitespace-nowrap">
                     <button className={btnClass("ghost", "sm")} onClick={() => setEditing(r)}>Edit</button>{" "}
-                    {s === "active" || s === "requested"
+                    {(s === "active" || s === "requested") && <><button className={btnClass("secondary", "sm")} disabled={busy === r.user_id} onClick={() => act(r, "pause")}>Pause</button>{" "}</>}
+                    {s === "paused" && <><button className={btnClass("primary", "sm")} disabled={busy === r.user_id} onClick={() => act(r, "resume")}>Resume</button>{" "}</>}
+                    {s !== "none" && s !== "terminated" && <><button className={btnClass("destructive", "sm")} disabled={busy === r.user_id} onClick={() => act(r, "terminate")}>Terminate</button>{" "}</>}
+                    {s === "terminated" ? <button className={btnClass("primary", "sm")} disabled={busy === r.user_id} onClick={() => act(r, "resume")}>Reinstate</button>
+                      : s === "paused" ? null : s === "active" || s === "requested"
                       ? <button className={btnClass("secondary", "sm")} disabled={busy === r.user_id} onClick={() => toggle(r, false)}>Deactivate</button>
                       : <button className={btnClass("primary", "sm")} disabled={busy === r.user_id} onClick={() => toggle(r, true)}>Activate</button>}
                   </TD>

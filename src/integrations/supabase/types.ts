@@ -1197,6 +1197,8 @@ export type Database = {
       }
       dialer_requests: {
         Row: {
+          account_action: string | null
+          account_action_at: string | null
           agent_name: string
           baseline_lead_types: string[] | null
           baseline_states: string[] | null
@@ -1216,6 +1218,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_action?: string | null
+          account_action_at?: string | null
           agent_name: string
           baseline_lead_types?: string[] | null
           baseline_states?: string[] | null
@@ -1235,6 +1239,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          account_action?: string | null
+          account_action_at?: string | null
           agent_name?: string
           baseline_lead_types?: string[] | null
           baseline_states?: string[] | null

@@ -1,4 +1,4 @@
-import { normalizeLeadTypes, normalizeStates, toSheetList } from "./shared";
+import { deriveDialerStatus, normalizeLeadTypes, normalizeStates, toSheetList } from "./shared";
 import { requireDialerRelease } from "./access.server";
 
 /** Writes a dialer request to the sheet + record and emails the agent a confirmation.
@@ -10,6 +10,8 @@ export async function submitDialerRequest(supabase: any, userId: string, data: {
     if (!leadTypes.length) throw new Error("Pick at least one lead type.");
     if (!states.length) throw new Error("Pick at least one state.");
     const { data: existing } = await supabase.from("dialer_requests").select("*").eq("user_id", userId).maybeSingle();
+    if (existing?.status === "paused") throw new Error("Your dialer access is paused. Reach out to your admin to turn it back on.");
+    if (existing?.status === "terminated") throw new Error("Your dialer access has been closed.");
     const { readSheet, locateRow, writeRequestRow, appendRequestRow } = await import("./sheets.server");
     const rows = await readSheet();
     const hit = locateRow(rows, existing?.sheet_row ?? null, existing?.agent_name ?? data.agent_name);
@@ -33,7 +35,7 @@ export async function submitDialerRequest(supabase: any, userId: string, data: {
       last_change: existing ? "update" : "new", request_status: "requested", changed_at: now, updated_at: now,
       dialer_username: hit?.username || existing?.dialer_username || null,
       has_password: hit ? !!hit.password : existing?.has_password ?? false,
-      status: existing?.status === "inactive" ? "inactive" : (hit?.username || existing?.dialer_username) ? "active" : "requested",
+      status: deriveDialerStatus(existing?.status, hit?.username || existing?.dialer_username),
     };
     const { error } = await (supabaseAdmin as any).from("dialer_requests").upsert(payload, { onConflict: "user_id" });
     if (error) throw new Error(error.message);
