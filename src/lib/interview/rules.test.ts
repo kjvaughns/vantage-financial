@@ -30,6 +30,12 @@ describe("team interview calendar rules", () => {
 
 import { audienceCovers, audienceConflict } from "./rules";
 describe("reserved group-call times", () => {
+  it.each(["2026-12-01T19:00:00Z", "2026-12-01T19:15:00Z", "2026-12-02T19:00:00Z", "2026-12-02T19:15:00Z"])("blocks Tuesday/Wednesday 1:00 and 1:15 PM Central: %s", (iso) => {
+    expect(isReservedInterviewSlot(iso, { username: "kjvaughns", format: "one_on_one" })).toBe(true);
+  });
+  it("keeps Tuesday 1:30 PM Central open", () => {
+    expect(isReservedInterviewSlot("2026-12-01T19:30:00Z", { username: "kjvaughns", format: "one_on_one" })).toBe(false);
+  });
   const calendar = { username: "kjvaughns", format: "one_on_one" as const };
   it.each(["2026-12-01T00:00:00Z", "2026-12-01T00:15:00Z", "2026-12-04T00:00:00Z", "2026-12-04T00:15:00Z"])("blocks Monday/Thursday 6:00 and 6:15 PM Central: %s", (iso) => {
     expect(isReservedInterviewSlot(iso, calendar)).toBe(true);

@@ -37,5 +37,6 @@ export function isReservedInterviewSlot(startIso: string, calendar: { username: 
   const weekday = parts.find((part) => part.type === "weekday")?.value;
   const hour = parts.find((part) => part.type === "hour")?.value;
   const minute = parts.find((part) => part.type === "minute")?.value;
-  return (weekday === "Mon" || weekday === "Thu") && hour === "18" && (minute === "00" || minute === "15");
+  const startHour = weekday === "Mon" || weekday === "Thu" ? "18" : weekday === "Tue" || weekday === "Wed" ? "13" : null;
+  return startHour !== null && hour === startHour && (minute === "00" || minute === "15");
 }
