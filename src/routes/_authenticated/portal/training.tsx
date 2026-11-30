@@ -122,7 +122,7 @@ export const Route = createFileRoute("/_authenticated/portal/training")({
     return { tab: requested === "coach" ? "practice" : ["start", "practice"].includes(requested) ? requested : "days" };
   },
   head: () => ({
-    meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Watch live training lessons, pass each quiz, and submit your best automatically recorded roleplay for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Live lessons, knowledge checks, recorded AI roleplay attempts, and trainer-reviewed homework." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Training — Vantage Portal" }, { name: "description", content: "Watch live training lessons, pass each quiz, and submit up to two recorded roleplay versions for review." }, { property: "og:title", content: "Training — Vantage Portal" }, { property: "og:description", content: "Live lessons, knowledge checks, recorded AI roleplay attempts, and trainer-reviewed homework." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }],
   }),
   component: TrainingPage,
 });
@@ -150,7 +150,7 @@ function TrainingPage() {
       <PageBody>
         <PageHeader
           title="Training Hub"
-          description="Watch the lesson, pass the quiz, practice with the AI Sales Coach, then submit your best recording."
+          description="Watch the lesson, pass the quiz, practice with the AI Sales Coach, then submit up to two recordings."
           actions={<>
             {canReview && <Link to="/portal/admin/training" className={btnClass("ghost", "sm")}><Users size={14} /> Training Admin</Link>}
             <Link to="/portal/profile" search={{ tab: "courses" }} className={btnClass("secondary", "sm")}>My progress</Link>
@@ -181,7 +181,7 @@ function TrainingPage() {
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Getting Started</h2><Badge>{preparationDone} of {content.data?.prerequisites.length ?? 0} lessons complete</Badge></div>
             <TrainingReferenceLinks canEdit={(meQ.data?.roles ?? []).some((role: string) => ["admin", "super_admin"].includes(role))} />
             {content.error ? <EmptyState title="Couldn't load preparation lessons" action={<Button onClick={() => content.refetch()}>Retry</Button>} /> : content.isLoading ? <TextSkeleton lines={4} /> : content.data?.course ? <div className="p-panel divide-y divide-border px-4">{content.data.prerequisites.map((l, i) => <Link key={l.id} to="/portal/academy/courses/$slug" params={{ slug: content.data?.course?.slug ?? "vantage-onboarding-course" }} search={{ lesson: l.id }} className="flex items-center gap-3 py-4 text-sm hover:text-primary"><span className="text-xl tabular-nums text-primary">{l.completed ? <Check size={20} /> : String(i + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1">{l.title}</span><Badge tone={l.completed ? "green" : "neutral"}>{l.completed ? "Complete" : "Watch lesson"}</Badge><ChevronRight size={16} /></Link>)}</div> : <EmptyState title="Preparation lessons aren't available yet" />}
-            <div className="p-panel px-4 py-4 sm:px-5"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose your best recorded roleplay for homework</li></ul><Link to="/portal/onboarding" className={`${btnClass("secondary", "sm")} mt-4`}>Open onboarding checklist</Link></div>
+            <div className="p-panel px-4 py-4 sm:px-5"><h3 className="mb-3 text-sm font-semibold">Preparation checklist</h3><ul className="space-y-2 text-sm text-muted-foreground"><li>Sales script and objection sheet ready</li><li>Quiet room, headset, and microphone ready</li><li>Join each lesson live during training; rewatch it here anytime</li><li>Pass the quiz, practice as much as you want, then choose up to two recorded roleplays for homework</li></ul><Link to="/portal/onboarding" className={`${btnClass("secondary", "sm")} mt-4`}>Open onboarding checklist</Link></div>
           </section>
         ) : q.isLoading ? (
           <Panel><TextSkeleton lines={5} /></Panel>
