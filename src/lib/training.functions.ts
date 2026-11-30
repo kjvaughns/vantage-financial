@@ -548,10 +548,15 @@ export const listReleaseRoster = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(2000);
     if (error) throw new Error(error.message);
+    const pids = [...new Set(((data ?? []) as any[]).map((r) => r.portal_profile_id))];
+    const sbAdmin = await admin();
+    const { data: active, error: aErr } = pids.length ? await sbAdmin.from("profiles").select("id").in("id", pids).eq("is_active", true) : { data: [] as any[], error: null };
+    if (aErr) throw new Error(aErr.message);
+    const activeIds = new Set((active ?? []).map((p: any) => p.id));
     const seen = new Set<string>();
     const rows = [] as { id: string; name: string; email: string | null; status: ReleaseStatus | null; conditions: string | null; decided_at: string | null }[];
     for (const r of (data ?? []) as any[]) {
-      if (seen.has(r.portal_profile_id)) continue;
+      if (seen.has(r.portal_profile_id) || !activeIds.has(r.portal_profile_id)) continue;
       seen.add(r.portal_profile_id);
       rows.push({ id: r.id, name: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || "Agent", email: r.email, status: r.release_status, conditions: r.release_conditions, decided_at: r.release_decided_at });
     }
