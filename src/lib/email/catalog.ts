@@ -7,6 +7,7 @@
  */
 
 import { SCHEDULE_BULLETS, SCHEDULE_SUMMARY } from "@/lib/schedule";
+import { SARAH, SARAH_PIPELINE_TITLE } from "@/lib/sarah-support";
 import type { EmailVarKey } from "./vars";
 
 export type EmailAudience = "applicant" | "agent";
@@ -46,6 +47,7 @@ export interface EmailBody {
   ctaUrl?: string;
   secondaryCtaLabel?: string;
   secondaryCtaUrl?: string;
+  nextStepsUrl?: string;
   note?: string;
 }
 
@@ -137,17 +139,12 @@ const applicantTemplates: EmailTemplateDef[] = [
       title: "Application received",
       intro: GREET,
       lines: [
-        "Thanks for applying to {{agency_name}}. If your time was confirmed on the application, your 1:1 interview is already booked. Otherwise, use the link below to choose a time. Watch the opportunity video before we talk so we can focus on your questions.",
+        "Thanks for applying to {{agency_name}}. Your first step is to purchase your pre-licensing course — you don't need to wait for the group session to get started.",
+        "Unlicensed applicants join a live group session on Mondays or Thursdays at 6:00 PM Central. If you selected a time on your application, your seat is already reserved. To review or change your booking: {{reschedule_link}}.",
       ],
       details: [{ label: "Booked date", value: "{{interview_date}}" }, { label: "Booked time", value: "{{interview_time}}" }],
-      bullets: [
-        "Watch the opportunity video before your 1:1",
-        "Start your pre-licensing course with Agent Cloud: Licensing at https://getlicensed.useagentcloud.com/start?code=VANTAGE — use partner code VANTAGE",
-        "Check the state requirements before you schedule your exam",
-        "Join the Vantage Discord so you're plugged in",
-      ],
-      ctaLabel: "View or move your interview",
-      ctaUrl: "{{reschedule_link}}",
+      ctaLabel: "Purchase your licensing course",
+      ctaUrl: "{{course_link}}",
       secondaryCtaLabel: "Watch before your call",
       secondaryCtaUrl: "{{vsl_link}}",
       note: "Course: {{course_link}} · State requirements: {{state_requirements_link}}. Already licensed? Reply so we can update your next steps.",
@@ -219,12 +216,12 @@ const applicantTemplates: EmailTemplateDef[] = [
     label: "Interview confirmation — legacy trigger",
     audience: "applicant",
     category: "recruiting",
-    trigger: "A 1:1 time is confirmed for an unlicensed applicant",
-    subject: "Your Vantage 1:1 interview is confirmed",
+    trigger: "A session time is confirmed for an unlicensed applicant",
+    subject: "Your Vantage session is confirmed",
     body: {
       title: "Your interview is confirmed",
       intro: GREET,
-      lines: ["Watch the opportunity video before our 1:1, then bring your questions."],
+      lines: ["Your session is confirmed. Purchase your licensing course first, then bring your questions to the group session."],
       details: [
         { label: "Date", value: "{{overview_date}}" },
         { label: "Time", value: "{{overview_time}}" },
@@ -240,12 +237,12 @@ const applicantTemplates: EmailTemplateDef[] = [
     label: "Interview reminder (24h) — legacy trigger",
     audience: "applicant",
     category: "recruiting",
-    trigger: "24 hours before a scheduled 1:1 interview",
+    trigger: "24 hours before a scheduled unlicensed session",
     subject: "Reminder: your Vantage interview is tomorrow",
     body: {
       title: "Your interview is tomorrow",
       intro: GREET,
-      lines: ["Watch the opportunity video before our 1:1 so we can focus on you."],
+      lines: ["Bring your course and licensing questions to your session. You can purchase your course and start studying before we meet."],
       details: [
         { label: "Date", value: "{{overview_date}}" },
         { label: "Time", value: "{{overview_time}}" },
@@ -397,7 +394,7 @@ const applicantTemplates: EmailTemplateDef[] = [
       intro: GREET,
       lines: [
         "Your licensing course is the gate to everything else, so start it today and work it daily.",
-        "Three steps, in this order: 1) start the Life Insurance Pre Licensing course with Agent Cloud: Licensing (partner code VANTAGE), 2) check your State Requirements, 3) apply for your license on nipr.com.",
+        "After purchasing your course, study daily and check your state requirements before scheduling your exam. After you pass, apply for your license on nipr.com.",
       ],
       bullets: [
         "Life Insurance Pre Licensing — enroll with Agent Cloud: Licensing using partner code VANTAGE",
@@ -1173,7 +1170,7 @@ const stageTemplates: EmailTemplateDef[] = [
       intro: GREET,
       lines: [
         "Your course is the only thing standing between you and getting paid, so treat it like a job.",
-        "Start your pre-licensing course with Agent Cloud: Licensing at https://getlicensed.useagentcloud.com/start?code=VANTAGE (use partner code VANTAGE) and check the state requirements before scheduling your exam. Join the Vantage Discord for support. If you missed your 1:1, choose a new time: {{reschedule_link}}.",
+        "Keep working through Agent Cloud: Licensing and check the state requirements before scheduling your exam. If you missed your group session, choose a new time: {{reschedule_link}}.",
         "Most agents finish in two to three weeks studying an hour or two a day. When you're ready to test, tell your recruiter and we'll get your exam on the calendar.",
       ],
       bullets: [
@@ -1460,6 +1457,20 @@ const sequenceTemplates: EmailTemplateDef[] = [
   }),
 ];
 
+/** Shared unlicensed journey, including legacy booking and licensing follow-ups. */
+const UNLICENSED_EMAILS = new Set([
+  "application-unlicensed", "overview-confirmation", "overview-reminder",
+  "licensing-instructions", "licensing-reminder", "pre-licensing",
+  "state-exam-scheduled", "state-exam-reminder", "licensing-next-steps",
+  "licensing-checkin-course", "licensing-checkin-exam", "licensing-checkin-training",
+]);
+
+const UNLICENSED_STEPS = [
+  "1. Purchase your Life Insurance Pre-Licensing course from Agent Cloud: Licensing: {{course_link}}. Use partner code VANTAGE. If you've already purchased it, keep studying — you don't need to buy it again.",
+  `2. Text Vantage's ${SARAH_PIPELINE_TITLE}, ${SARAH.name}, at ${SARAH.phone}. She's your primary point of contact until you're licensed. Tell her you've purchased the course, or when you plan to buy it. The next-steps page has ready-to-send texts for both options.`,
+  "3. Join the Vantage Discord: {{discord_link}}. Complete Start Here and select Unlicensed so you're connected with the right support.",
+];
+
 export const EMAIL_TEMPLATE_LIST: EmailTemplateDef[] = [
   ...applicantTemplates,
   ...stageTemplates,
@@ -1467,6 +1478,16 @@ export const EMAIL_TEMPLATE_LIST: EmailTemplateDef[] = [
   ...campaignTemplates,
   ...sequenceTemplates,
 ].map((template) => {
+  if (UNLICENSED_EMAILS.has(template.name)) {
+    template = {
+      ...template,
+      body: {
+        ...template.body,
+        bullets: [...UNLICENSED_STEPS, ...(template.body.bullets ?? [])],
+        nextStepsUrl: "https://vantage-financial.net/unlicensed",
+      },
+    };
+  }
   const supportContact = template.category !== "security" &&
     (template.audience === "applicant" || template.name.startsWith("welcome"));
   if (!supportContact) return template;
@@ -1503,6 +1524,7 @@ export function templateVars(t: EmailTemplateDef): string[] {
     ...(t.body.bullets ?? []),
     ...(t.body.details ?? []).flatMap((d) => [d.label, d.value]),
     t.body.ctaUrl ?? "",
+    t.body.nextStepsUrl ?? "",
     t.body.note ?? "",
   ].join(" ");
   const found = new Set<string>();

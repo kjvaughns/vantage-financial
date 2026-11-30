@@ -144,6 +144,7 @@ export async function renderEmail(
     ctaUrl: ctaUrl ?? undefined,
     secondaryCtaLabel: secondaryCtaUrl ? secondaryCtaLabel : undefined,
     secondaryCtaUrl: secondaryCtaUrl ?? undefined,
+    nextStepsUrl: keep(def.body.nextStepsUrl) ?? undefined,
     note: keep(noteRaw) ?? undefined,
     footerNote: footerNote(def),
     prefsUrl: def.prefKey && !def.hideSupplementalLinks ? (ctx.preferences_link ?? undefined) : undefined,

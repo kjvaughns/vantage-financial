@@ -16,6 +16,7 @@ export interface GenericEmailProps {
   ctaUrl?: string
   secondaryCtaLabel?: string
   secondaryCtaUrl?: string
+  nextStepsUrl?: string
   note?: string
   footerNote?: string
   prefsUrl?: string
@@ -68,6 +69,7 @@ export function GenericEmail({
   ctaUrl,
   secondaryCtaLabel,
   secondaryCtaUrl,
+  nextStepsUrl,
   note,
   footerNote,
   prefsUrl,
@@ -112,6 +114,7 @@ export function GenericEmail({
       {secondaryCtaLabel && secondaryCtaUrl ? (
         <GoldButton href={secondaryCtaUrl} label={secondaryCtaLabel} />
       ) : null}
+      {nextStepsUrl ? <GoldButton href={nextStepsUrl} label="Your unlicensed next steps" /> : null}
       {note ? <Text style={noteStyle}>{note}</Text> : null}
       {supportContact ? <Section style={detailBox}>
         <Text style={detailRow}><strong>{SARAH.name}</strong><br />{SARAH.title}</Text>
