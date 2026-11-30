@@ -1,8 +1,10 @@
 import { normalizeLeadTypes, normalizeStates, toSheetList } from "./shared";
+import { requireDialerRelease } from "./access.server";
 
 /** Writes a dialer request to the sheet + record and emails the agent a confirmation.
  *  Callers must already have authorized acting for `userId`. */
 export async function submitDialerRequest(supabase: any, userId: string, data: { agent_name: string; lead_types: string[]; states: string[] }) {
+    await requireDialerRelease(supabase, userId);
     const leadTypes = normalizeLeadTypes(data.lead_types);
     const states = normalizeStates(data.states);
     if (!leadTypes.length) throw new Error("Pick at least one lead type.");

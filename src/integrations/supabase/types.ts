@@ -3195,6 +3195,7 @@ export type Database = {
           id: string
         }[]
       }
+      dialer_release_ok: { Args: { _uid: string }; Returns: boolean }
       email_claim_send: { Args: { _key: string }; Returns: boolean }
       enqueue_email: { Args: { payload: Json }; Returns: string }
       ensure_onboarding_invitation: {

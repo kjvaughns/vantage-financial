@@ -43,6 +43,10 @@ export const getMyDialer = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => z.object({ user_id: z.string().uuid().nullish() }).optional().parse(d))
   .handler(async ({ data: input, context }) => {
     const { db: supabase, target: userId, superAdmin } = await resolveTarget(context, input?.user_id);
+    const { hasDialerRelease } = await import("./access.server");
+    if (!(await hasDialerRelease(supabase, userId))) {
+      return { locked: true, request: null, password: null, defaultName: "", isSuperAdmin: superAdmin };
+    }
     const [{ data: req, error }, { data: prof }] = await Promise.all([
       supabase.from("dialer_requests").select("*").eq("user_id", userId).maybeSingle(),
       supabase.from("profiles").select("first_name, last_name").eq("id", userId).maybeSingle(),
@@ -72,7 +76,7 @@ export const getMyDialer = createServerFn({ method: "GET" })
       }
     }
     const defaultName = [prof?.first_name, prof?.last_name].filter(Boolean).join(" ");
-    return { request, password, defaultName, isSuperAdmin: superAdmin };
+    return { locked: false, request, password, defaultName, isSuperAdmin: superAdmin };
   });
 
 export const saveDialerRequest = createServerFn({ method: "POST" })
@@ -155,6 +159,8 @@ export const setDialerAccess = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       return { ok: true };
     }
+    const { requireDialerRelease } = await import("./access.server");
+    await requireDialerRelease(admin, data.user_id);
     const { data: prof } = await supabase.from("profiles").select("first_name, last_name, full_name").eq("id", data.user_id).maybeSingle();
     const name = existing?.agent_name || (prof?.full_name || [prof?.first_name, prof?.last_name].filter(Boolean).join(" ")).trim();
     if (!name) throw new Error("This agent has no name on their profile.");
@@ -193,6 +199,8 @@ export const adminSaveDialer = createServerFn({ method: "POST" })
     const states = normalizeStates(data.states);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as any;
+    const { requireDialerRelease } = await import("./access.server");
+    await requireDialerRelease(admin, data.user_id);
     const { data: existing } = await admin.from("dialer_requests").select("*").eq("user_id", data.user_id).maybeSingle();
     const { readSheet, locateRow, writeFullRow, appendFullRow } = await import("./sheets.server");
     const hit = locateRow(await readSheet(), existing?.sheet_row ?? null, existing?.agent_name ?? data.agent_name);

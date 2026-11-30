@@ -1,16 +1,24 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Copy, ExternalLink, Eye, EyeOff, Minus, Plus, Search, Send } from "lucide-react";
+import { Copy, ExternalLink, Eye, EyeOff, LockKeyhole, Minus, Plus, Search, Send } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { PageHeader, PageBody, Panel, Badge, Field, Input, ErrorState, btnClass } from "@/components/portal/ui";
 import { getMyDialer, listDialerTargets, saveDialerRequest } from "@/lib/dialer/dialer.functions";
 import { LEAD_TYPES, LEAD_TYPE_LABELS, US_STATES } from "@/lib/dialer/shared";
 
 export const Route = createFileRoute("/_authenticated/portal/dialer")({
-  head: () => ({ meta: [{ title: "Dialer Support — Vantage Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Dialer Support — Vantage Portal" },
+    { name: "description", content: "Manage your Vantage dialer login and lead requests after release approval." },
+    { property: "og:title", content: "Dialer Support — Vantage Portal" },
+    { property: "og:description", content: "Manage your Vantage dialer login and lead requests after release approval." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: DialerPage,
 });
 
@@ -77,7 +85,16 @@ function DialerPage() {
             {forUser && <span className="p-secondary text-[12.5px]">Requests are sent on this agent's behalf and they get the confirmation email.</span>}
           </div>
         )}
-        {q.isError ? <ErrorState title="Couldn't load your dialer info" description={(q.error as Error).message} /> : (
+        {q.isError ? <ErrorState title="Couldn't load your dialer info" description={(q.error as Error).message} /> : q.isPending ? (
+          <p className="p-secondary" role="status">Loading Dialer Support…</p>
+        ) : q.data?.locked ? (
+          <div className="space-y-3 border-t pt-6">
+            <LockKeyhole className="p-secondary h-6 w-6" />
+            <h2 className="text-lg font-semibold">Available after release</h2>
+            <p className="p-secondary">Your trainer must grant full or conditional release before you can access your dialer login or send requests.</p>
+            <Link to="/portal/training" search={{ tab: "days" }} className={btnClass("primary")}>Go to Training Hub</Link>
+          </div>
+        ) : (
         <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
           <Panel>
             <div className="flex items-center gap-3">
@@ -100,7 +117,7 @@ function DialerPage() {
                         <div className="flex items-center gap-1">
                           <code className="flex-1 truncate">{showPw ? q.data.password : "••••••••"}</code>
                           <button className={btnClass("ghost", "sm")} onClick={() => setShowPw((v) => !v)} aria-label="Show password">{showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
-                          <button className={btnClass("ghost", "sm")} onClick={() => copy(q.data!.password!)} aria-label="Copy password"><Copy className="h-4 w-4" /></button>
+                          <button className={btnClass("ghost", "sm")} onClick={() => { if (q.data?.password) copy(q.data.password); }} aria-label="Copy password"><Copy className="h-4 w-4" /></button>
                         </div>
                       </div>
                     )}
