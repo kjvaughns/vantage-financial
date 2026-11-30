@@ -6,7 +6,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AudioLines, ExternalLink, Loader2, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { AudioLines, ExternalLink, Loader2, Maximize, Minimize, RectangleHorizontal, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { resolveMedia } from "@/lib/academy/media";
 import { ensureAcademyMediaCached } from "@/lib/media-cache.functions";
@@ -168,6 +168,13 @@ function NativePlayer({
   const [loading, setLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const [theater, setTheater] = useState(false);
+  useEffect(() => {
+    if (!theater) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setTheater(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [theater]);
   useEffect(() => {
     const syncFullscreen = () => {
       setIsFullscreen(document.fullscreenElement === wrap.current);
@@ -221,8 +228,16 @@ function NativePlayer({
     }
   };
 
+  const inTheater = theater && !isFullscreen;
   return (
-    <div ref={wrap} className={`overflow-hidden rounded-lg ${isFullscreen ? "flex h-full flex-col" : ""}`} style={{ background: "var(--p-raised)", border: "1px solid var(--p-border)" }}>
+    <>
+    {inTheater && (
+      <>
+        <div className="aspect-video w-full rounded-lg" style={{ background: "var(--p-raised)" }} aria-hidden />
+        <div className="fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm" onClick={() => setTheater(false)} aria-hidden data-testid="theater-backdrop" />
+      </>
+    )}
+    <div ref={wrap} className={`overflow-hidden rounded-lg ${isFullscreen ? "flex h-full flex-col" : ""} ${inTheater ? "fixed left-1/2 top-1/2 z-[91] flex max-h-[94vh] w-[94vw] max-w-[min(94vw,calc((94vh-90px)*16/9))] -translate-x-1/2 -translate-y-1/2 flex-col shadow-2xl" : ""}`} style={{ background: "var(--p-raised)", border: "1px solid var(--p-border)" }}>
       {kind === "video" ? (
         <video
           ref={elRef as React.Ref<HTMLVideoElement>}
@@ -255,8 +270,13 @@ function NativePlayer({
             </button>
             <button type="button" onClick={() => skip(15)} aria-label="Forward 15 seconds" className="p-focus rounded-full p-2 hover:bg-[var(--p-hover)]"><RotateCw size={16} /></button>
           </div>
-          <div className="flex w-28 items-center justify-end gap-1">
+          <div className="flex w-28 items-center justify-end gap-0.5">
             <button type="button" onClick={cycle} aria-label="Playback speed" className="p-focus rounded-md px-2 py-1 text-[12px] font-semibold tabular-nums hover:bg-[var(--p-hover)]">{speed}x</button>
+            {kind === "video" && !audioOnly && !isFullscreen && (
+              <Button type="button" variant="ghost" size="icon" onClick={() => setTheater((v) => !v)} aria-label={theater ? "Exit theater view" : "Theater view"} title={theater ? "Exit theater view" : "Theater view"} className="hidden h-8 w-8 sm:inline-flex" style={theater ? { color: "var(--p-gold)" } : undefined}>
+                <RectangleHorizontal size={15} />
+              </Button>
+            )}
             {kind === "video" && !audioOnly && (
               <Button type="button" variant="ghost" size="icon" onClick={() => void fullscreen()} aria-label={isFullscreen ? "Exit full screen" : "Full screen"} title={isFullscreen ? "Exit full screen" : "Full screen"} className="h-8 w-8">
                 {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
@@ -267,5 +287,6 @@ function NativePlayer({
         {fullscreenError && <p role="alert" className="mt-2 text-xs text-destructive">{fullscreenError}</p>}
       </div>
     </div>
+    </>
   );
 }
