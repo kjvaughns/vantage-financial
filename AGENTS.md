@@ -44,4 +44,4 @@
 - Personal learning profiles aggregate existing owner-scoped enrollments, lesson completion, homework, quizzes and call reviews rather than duplicating progress; paginate attempt histories and reuse VantageMedia/Call Coach polling for recording review.
 - Roleplay startup returns only fictional lead-sheet fields; answers stay server-only.
 - Release outcomes use applyReleaseDecision; course locks are RLS (course_release_ok).
-- Release gates (dialer_release_ok) let super_admin/admin/manager/leader through without an applicant record, so staff are never locked out; Training Admin's Release agents tab sets status via overrideTraining (reset_release clears without email).
+- Staff roles bypass dialer_release_ok so they're never locked out.
