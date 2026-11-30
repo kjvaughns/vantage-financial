@@ -27,3 +27,15 @@ describe("release track unlocking", () => {
     expect(e[0]!.state).toBe("open");
   });
 });
+
+describe("replacing submitted homework", () => {
+  const sub = (id: string, status: string, created_at: string) => ({ id, day_id: "mon", status, created_at }) as any;
+  it("uses the newest non-replaced submission as the day's current one", () => {
+    const e = computeTrack(days, [], [sub("new", "submitted", "2026-01-02"), sub("old", "replaced", "2026-01-03")], true);
+    expect(e[0]!.state).toBe("submitted");
+    expect(e[0]!.latest?.id).toBe("new");
+  });
+  it("treats a day whose only submission was replaced as open", () => {
+    expect(computeTrack(days, [], [sub("old", "replaced", "2026-01-01")], true)[0]!.state).toBe("open");
+  });
+});

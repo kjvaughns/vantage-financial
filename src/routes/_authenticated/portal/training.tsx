@@ -332,14 +332,14 @@ function DayBody({ day, state, latest }: { day: TrainingDay; state: string; late
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Every attempt records automatically. Try as many times as you like, then submit your best one{day.is_release ? " for release review" : " for homework"}.</p>
           {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the quiz to unlock the roleplay."}</p>}
-          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved" && (state !== "submitted" || day.is_release)} />}
+          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved"} replacing={state === "submitted"} />}
           {day.checklist?.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
           )}
           {latest?.feedback && (
             <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
           )}
-          {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your release attempt was submitted for trainer review. You can still practice and submit another." : "Your chosen attempt was submitted for homework. Your trainer will review it."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
+          {state === "submitted" && <div className="space-y-3 rounded-md border border-border p-3"><p className="text-muted-foreground">{day.is_release ? "Your release attempt was submitted for trainer review. You can keep practicing and swap in a different attempt until your trainer reviews it." : "Your chosen attempt was submitted for homework. You can keep practicing and swap in a different attempt until your trainer reviews it."}</p>{latest?.review_id && latest?.review && <CoachAnalysis reviewId={latest.review_id} review={latest.review} />}</div>}
         </div>
       )}
     </div>

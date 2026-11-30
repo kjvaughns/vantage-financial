@@ -33,7 +33,7 @@ export type TrainingSubmission = {
   file_path: string | null;
   link_url: string | null;
   note: string | null;
-  status: "submitted" | "approved" | "redo";
+  status: "submitted" | "approved" | "redo" | "replaced";
   feedback: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -65,7 +65,7 @@ export function computeTrack(
   let prevDone = unlocked;
   return days.map((day) => {
     const mine = submissions
-      .filter((s) => s.day_id === day.id)
+      .filter((s) => s.day_id === day.id && s.status !== "replaced")
       .sort((a, b) => b.created_at.localeCompare(a.created_at));
     const latest = mine[0] ?? null;
     let state: DayState;
@@ -199,7 +199,7 @@ export const submitHomework = createServerFn({ method: "POST" })
     if (entry.day.is_release && a?.release_status === "failed") throw new Error("Your release evaluation is closed. Talk to your trainer about next steps.");
     if (entry.state === "locked") throw new Error("This day is still locked.");
     if (entry.state === "approved") throw new Error("This day is already approved.");
-    if (entry.state === "submitted" && !entry.day.is_release) throw new Error("You already submitted this — wait for review.");
+    const replacing = entry.state === "submitted";
     if (data.filePath && !data.filePath.startsWith(`${userId}/`)) throw new Error("Invalid upload.");
     if (!data.attemptId) validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
     const { assertTrainingQuizPassed } = await import("@/lib/training-learning.server");
@@ -217,6 +217,7 @@ export const submitHomework = createServerFn({ method: "POST" })
       if (value.existing) return { ok: true };
       sub = { id: value.id };
     } else {
+      if (replacing) await (await admin()).from("training_submissions").update({ status: "replaced" }).eq("profile_id", userId).eq("day_id", data.dayId).eq("status", "submitted");
       const { data: inserted, error } = await supabase.from("training_submissions").insert({
       profile_id: userId,
       day_id: data.dayId,
@@ -255,7 +256,7 @@ export const submitHomework = createServerFn({ method: "POST" })
     } else {
       await log(a?.id, "training_submitted", `Submitted training homework: ${label}`, { day: entry.day.slug }, userId);
     }
-    if (a?.assigned_recruiter_id && a.assigned_recruiter_id !== userId) {
+    if (!replacing && a?.assigned_recruiter_id && a.assigned_recruiter_id !== userId) {
       await emailProfile(
         a.assigned_recruiter_id,
         "training-review-needed",

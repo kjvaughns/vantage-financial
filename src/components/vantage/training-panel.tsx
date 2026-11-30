@@ -135,7 +135,7 @@ export function ApplicantTrainingPanel({ applicantId }: { applicantId: string })
                 {subs.map((s) => (
                   <li key={s.id} className="rounded-md border border-border p-3 text-[13px]">
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <Badge tone={s.status === "approved" ? "green" : s.status === "redo" ? "amber" : "blue"}>{s.status === "submitted" ? "Waiting" : s.status === "redo" ? "Sent back" : "Approved"}</Badge>
+                      <Badge tone={s.status === "approved" ? "green" : s.status === "redo" ? "amber" : s.status === "replaced" ? "neutral" : "blue"}>{s.status === "submitted" ? "Waiting" : s.status === "redo" ? "Sent back" : s.status === "replaced" ? "Replaced" : "Approved"}</Badge>
                       <span className="text-muted-foreground">{fmt(s.created_at)}</span>
                     </div>
                     {s.file_url && <video src={s.file_url} controls className="mt-2 w-full max-w-lg rounded" />}

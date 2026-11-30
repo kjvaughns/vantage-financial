@@ -268,7 +268,7 @@ function DayAttempts({ entry, onReviewed }: { entry: any; onReviewed: () => void
                     <span className="font-medium">Submission #{attempts.length - attempts.indexOf(s)}</span>
                     <div className="flex items-center gap-2">
                       {cr?.status === "done" && <Badge tone={scoreTone(cr.overall ?? 0, 100)}>{cr.overall}/100</Badge>}
-                      <Badge tone={s.status === "approved" ? "green" : "red"}>{s.status === "approved" ? "Approved" : "Sent back"}</Badge>
+                      <Badge tone={s.status === "approved" ? "green" : s.status === "replaced" ? "neutral" : "red"}>{s.status === "approved" ? "Approved" : s.status === "replaced" ? "Replaced" : "Sent back"}</Badge>
                     </div>
                   </div>
                   <div className="text-[12px] text-muted-foreground">{new Date(s.created_at).toLocaleString()}</div>

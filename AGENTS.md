@@ -46,3 +46,4 @@
 - Release outcomes use applyReleaseDecision; course locks are RLS (course_release_ok).
 - Staff roles bypass dialer_release_ok so they're never locked out.
 - Team profiles reuse learning-profile fns via profileId + resolveLearningTarget (RLS-scoped).
+- Pending homework can be swapped: a new submission marks the previous waiting one `replaced` (kept as history, ignored by computeTrack/queues) so trainers review only the newest choice; approved days stay locked.
