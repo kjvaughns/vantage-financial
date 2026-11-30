@@ -1,4 +1,5 @@
 import { SARAH, SARAH_PIPELINE_TITLE, sarahCourseSmsHref } from "@/lib/sarah-support";
+import careerGuide from "@/assets/agent-cloud-career-guide.pdf.asset.json";
 import { DISCORD_INVITE_URL, NIPR_URL, STATE_REQUIREMENTS_URL, XCEL_COURSE_URL } from "@/lib/next-steps";
 
 /** Shared next-step content for unlicensed applicants: course, licensing and Discord. */
@@ -20,7 +21,7 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
             <span className="font-display text-[20px] tracking-wide text-vantage-gold">VANTAGE</span>{" "}
             when you sign up
           </div>
-          <div className="mt-5">
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             <a
               href={XCEL_COURSE_URL}
               target="_blank"
@@ -28,6 +29,14 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
               className="vantage-btn-primary inline-block w-full px-8 py-4 text-center text-[16px] sm:w-auto"
             >
               Get the course →
+            </a>
+            <a
+              href={careerGuide.url}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="vantage-btn-ghost inline-block w-full px-8 py-4 text-center text-[16px] sm:w-auto"
+            >
+              Read the career guide
             </a>
           </div>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-vantage-muted">

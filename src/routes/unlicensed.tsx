@@ -2,9 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { PublicShell } from "@/components/vantage/brand";
 import { UnlicensedNextSteps } from "@/components/vantage/next-steps-sections";
 import { VslPlayer } from "@/components/vantage/vsl-player";
-import { Button } from "@/components/ui/button";
-import { BookOpen, Download } from "lucide-react";
-import careerGuide from "@/assets/agent-cloud-career-guide.pdf.asset.json";
 
 export const Route = createFileRoute("/unlicensed")({
   head: () => ({
@@ -41,18 +38,6 @@ function PublicSteps() {
           <VslPlayer />
         </section>
         <div className="mt-12"><UnlicensedNextSteps /></div>
-        <section className="mt-12">
-          <div className="border-y border-vantage-gold/20 py-6">
-            <h3 className="font-display text-[24px] leading-tight">Agent Cloud Insurance Career Guide</h3>
-            <p className="mt-2 text-[14.5px] leading-relaxed text-vantage-dim">
-              A 10-page guide to the insurance career, questions to ask an agency, and a seven-day exam-prep study plan. Check your state's requirements for any required approved education.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Button asChild><a href={careerGuide.url} target="_blank" rel="noopener noreferrer"><BookOpen />Read the guide</a></Button>
-              <Button asChild variant="outline"><a href={careerGuide.url} download="Agent_Cloud_Career_Guide.pdf" target="_blank" rel="noopener noreferrer"><Download />Download PDF</a></Button>
-            </div>
-          </div>
-        </section>
         <div className="mt-8 text-center">
           <Link to="/" className="vantage-btn-ghost px-6 py-3.5 text-[15px]">Back to Vantage →</Link>
         </div>
