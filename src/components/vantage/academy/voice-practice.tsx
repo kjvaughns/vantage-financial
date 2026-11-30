@@ -145,10 +145,10 @@ function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, o
   </article>;
 }
 
-export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked = null, onSelect = () => {}, showHeading = true }: { dayId?: string | undefined; practiceOnly?: boolean | undefined; canSubmit?: boolean; picked?: string | null; onSelect?: (id: string) => void; showHeading?: boolean }) {
+export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked = null, onSelect = () => {}, showHeading = true, profileId }: { profileId?: string; dayId?: string | undefined; practiceOnly?: boolean | undefined; canSubmit?: boolean; picked?: string | null; onSelect?: (id: string) => void; showHeading?: boolean }) {
   const listFn = useServerFn(listVoicePractice);
   const [page, setPage] = useState(0);
   const [reviewing, setReviewing] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page], queryFn: () => listFn({ data: { ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
+  const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page, profileId ?? "me"], queryFn: () => listFn({ data: { ...(profileId ? { profileId } : {}), ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
   return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history">{showHeading && <h3 className="font-semibold">Practice attempts</h3>}{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts on this page.</p> : q.data.map((attempt, index) => <PracticeAttempt key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} onChange={() => { void q.refetch(); }} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
 }

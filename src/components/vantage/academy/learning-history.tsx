@@ -13,11 +13,11 @@ function Poll({ id, status, refresh }: { id: string; status: string; refresh: ()
   return null;
 }
 
-export function LearningHistory({ kind }: { kind: "homework" | "quizzes" | "calls" }) {
+export function LearningHistory({ kind, profileId }: { kind: "homework" | "quizzes" | "calls"; profileId?: string }) {
   const [page, setPage] = useState(0);
   const [recordingId, setRecordingId] = useState<string | null>(null);
   const fn = useServerFn(getLearningHistory);
-  const q = useQuery({ queryKey: ["learning-history", kind, page], queryFn: () => fn({ data: { kind, page } }) });
+  const q = useQuery({ queryKey: ["learning-history", profileId ?? "me", kind, page], queryFn: () => fn({ data: { kind, page, ...(profileId ? { profileId } : {}) } }) });
   const data = q.data;
   if (q.error) return <EmptyState title="Couldn't load your history" action={<Button onClick={() => q.refetch()}>Retry</Button>} />;
   if (!data) return <TextSkeleton lines={4} />;

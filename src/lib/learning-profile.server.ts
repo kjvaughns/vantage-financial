@@ -25,3 +25,14 @@ export async function learningCourses(s: SupabaseClient<Database>, owner: string
   return enrollments.map(e => ({ id: e.course_id, title: e.courses?.title ?? "Course", slug: e.courses?.slug ?? null,
     ...lessonCompletion(lessons.filter(l => moduleCourse.get(l.module_id) === e.course_id).map(l => l.id), progress.filter(p => p.enrollment_id === e.id && p.completed_at).map(p => p.lesson_id)), score: e.final_score, completedAt: e.completed_at }));
 }
+/** Resolve whose learning data to read: the caller, or a person the caller may view (upline, admin or training reviewer). */
+export async function resolveLearningTarget(s: SupabaseClient<Database>, caller: string, requested?: string) {
+  if (!requested || requested === caller) return caller;
+  const [access, reviewer] = await Promise.all([
+    s.rpc("can_access_user", { _viewer: caller, _target: requested }),
+    s.rpc("is_training_reviewer", { _uid: caller }),
+  ]);
+  if (access.error || reviewer.error) throw new Error("Couldn't check access to this profile.");
+  if (!access.data && !reviewer.data) throw new Error("You don't have access to this profile.");
+  return requested;
+}

@@ -2,13 +2,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+const target = z.object({ profileId: z.string().uuid().optional() }).optional();
+
 export const getLearningProfile = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((raw: unknown) => target.parse(raw))
+  .handler(async ({ context, data }) => {
     const s = context.supabase;
-    const owner = context.userId;
-    const { learningCourses } = await import("./learning-profile.server");
+    const { learningCourses, resolveLearningTarget } = await import("./learning-profile.server");
+    const owner = await resolveLearningTarget(s, context.userId, data?.profileId);
     const [profile, courses, homework, approved, practice, quizzes, reviews, anchor] = await Promise.all([
-      s.from("profiles").select("first_name,last_name,full_name").eq("id", owner).single(),
+      s.from("profiles").select("first_name,last_name,full_name,email,phone,avatar_url,state,resident_state,npn,licensed,is_active,created_at,recruiting_slug,parent_user_id,manager_id,teams(name)").eq("id", owner).single(),
       learningCourses(s, owner),
       s.from("training_submissions").select("id", { count: "exact", head: true }).eq("profile_id", owner),
       s.from("training_progress").select("day_id", { count: "exact", head: true }).eq("profile_id", owner).not("approved_at", "is", null),
@@ -18,23 +21,35 @@ export const getLearningProfile = createServerFn({ method: "GET" }).middleware([
       s.from("training_days").select("id").eq("is_published", true).order("is_release", { ascending: false }).order("position").limit(1).maybeSingle(),
     ]);
     if ([profile, homework, approved, practice, quizzes, reviews, anchor].some(r => r.error)) throw new Error("Couldn't load your learning profile.");
-    return { profile: profile.data, courses, homework: homework.count ?? 0, approved: approved.count ?? 0, practice: practice.count ?? 0, passedQuizzes: quizzes.count ?? 0, gradedCalls: reviews.count ?? 0, practiceDayId: anchor.data?.id ?? null };
+    const p = profile.data;
+    if (!p) throw new Error("Profile not found.");
+    const [names, roles, applicant] = owner === context.userId ? [null, null, null] : await Promise.all([
+      s.rpc("profile_display_names", { _ids: [p.parent_user_id, p.manager_id].filter((id): id is string => !!id) }),
+      s.rpc("get_primary_role", { _user_id: owner }),
+      s.from("applicants").select("release_status,assigned_recruiter_id").eq("portal_profile_id", owner).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const nameOf = (id: string | null) => names?.data?.find(n => n.id === id)?.name ?? null;
+    const recruiterName = applicant?.data?.assigned_recruiter_id ? (await s.rpc("profile_display_names", { _ids: [applicant.data.assigned_recruiter_id] })).data?.[0]?.name ?? null : null;
+    const team = owner === context.userId ? null : { upline: nameOf(p.parent_user_id ?? p.manager_id), recruiter: recruiterName, role: roles?.data ?? null, releaseStatus: applicant?.data?.release_status ?? null };
+    return { profile: p, team, courses, homework: homework.count ?? 0, approved: approved.count ?? 0, practice: practice.count ?? 0, passedQuizzes: quizzes.count ?? 0, gradedCalls: reviews.count ?? 0, practiceDayId: anchor.data?.id ?? null };
   });
 
 export const getLearningHistory = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
-  .inputValidator((raw: unknown) => z.object({ page: z.number().int().min(0), kind: z.enum(["homework", "quizzes", "calls"]) }).parse(raw))
+  .inputValidator((raw: unknown) => z.object({ page: z.number().int().min(0), kind: z.enum(["homework", "quizzes", "calls"]), profileId: z.string().uuid().optional() }).parse(raw))
   .handler(async ({ context, data }) => {
     const s = context.supabase;
+    const { resolveLearningTarget } = await import("./learning-profile.server");
+    const owner = await resolveLearningTarget(s, context.userId, data.profileId);
     const from = data.page * 20;
     const to = from + 19;
     if (data.kind === "homework") {
-      const result = await s.from("training_submissions").select("id,created_at,status,feedback,link_url,file_path,review_id,training_days(title,day_label)", { count: "exact" }).eq("profile_id", context.userId).order("created_at", { ascending: false }).order("id").range(from, to);
+      const result = await s.from("training_submissions").select("id,created_at,status,feedback,link_url,file_path,review_id,training_days(title,day_label)", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
       if (result.error) throw new Error("Couldn't load homework history.");
       const ids = (result.data ?? []).map(r => r.review_id).filter((id): id is string => !!id);
       const urls = (result.data ?? []).filter(r => !r.review_id).map(r => r.link_url).filter((url): url is string => !!url);
       const [byId, byUrl] = await Promise.all([
-        ids.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", context.userId).in("id", ids).limit(20) : { data: [], error: null },
-        urls.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", context.userId).in("media_url", urls).order("created_at", { ascending: false }).limit(100) : { data: [], error: null },
+        ids.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", owner).in("id", ids).limit(20) : { data: [], error: null },
+        urls.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", owner).in("media_url", urls).order("created_at", { ascending: false }).limit(100) : { data: [], error: null },
       ]);
       if (byId.error || byUrl.error) throw new Error("Couldn't load homework scores.");
       const scores = [...byId.data ?? [], ...byUrl.data ?? []];
@@ -47,11 +62,11 @@ export const getLearningHistory = createServerFn({ method: "GET" }).middleware([
       return { kind: "homework" as const, rows, count: result.count ?? 0 };
     }
     if (data.kind === "quizzes") {
-      const result = await s.from("training_quiz_attempts").select("id,created_at,score,passed,training_days(title,day_label)", { count: "exact" }).eq("profile_id", context.userId).order("created_at", { ascending: false }).order("id").range(from, to);
+      const result = await s.from("training_quiz_attempts").select("id,created_at,score,passed,training_days(title,day_label)", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
       if (result.error) throw new Error("Couldn't load quiz history.");
       return { kind: "quizzes" as const, rows: result.data ?? [], count: result.count ?? 0 };
     }
-    const result = await s.from("call_reviews").select("id,title,created_at,status,overall,summary,source", { count: "exact" }).eq("profile_id", context.userId).order("created_at", { ascending: false }).order("id").range(from, to);
+    const result = await s.from("call_reviews").select("id,title,created_at,status,overall,summary,source", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
     if (result.error) throw new Error("Couldn't load call history.");
     return { kind: "calls" as const, rows: result.data ?? [], count: result.count ?? 0 };
   });

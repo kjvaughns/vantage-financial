@@ -351,6 +351,13 @@
       "when": 1796046735027,
       "tag": "0049_release_staff_bypass_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796055851245,
+      "tag": "0050_team_course_progress_read",
+      "breakpoints": true
     }
   ]
 }

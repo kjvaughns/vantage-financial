@@ -75,6 +75,7 @@ import { Route as AuthenticatedPortalResourcesIndexRouteImport } from './routes/
 import { Route as AuthenticatedPortalResourcesAdminRouteImport } from './routes/_authenticated/portal/resources/admin'
 import { Route as AuthenticatedPortalResourcesLibraryRouteImport } from './routes/_authenticated/portal/resources/library'
 import { Route as AuthenticatedPortalResourcesPresentationsRouteImport } from './routes/_authenticated/portal/resources/presentations'
+import { Route as AuthenticatedPortalTeamIdRouteImport } from './routes/_authenticated/portal/team.$id'
 import { Route as ApiPublicHooksDialerRouteImport } from './routes/api/public/hooks/dialer'
 import { Route as ApiPublicHooksEmailDispatchRouteImport } from './routes/api/public/hooks/email-dispatch'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
@@ -461,6 +462,12 @@ const AuthenticatedPortalResourcesPresentationsRoute =
     path: '/presentations',
     getParentRoute: () => AuthenticatedPortalResourcesRouteRoute,
   } as any)
+const AuthenticatedPortalTeamIdRoute =
+  AuthenticatedPortalTeamIdRouteImport.update({
+    id: '/team/$id',
+    path: '/team/$id',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
 const ApiPublicHooksDialerRoute = ApiPublicHooksDialerRouteImport.update({
   id: '/api/public/hooks/dialer',
   path: '/api/public/hooks/dialer',
@@ -584,6 +591,7 @@ export interface FileRoutesByFullPath {
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
+  '/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/dialer': typeof ApiPublicHooksDialerRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
@@ -654,6 +662,7 @@ export interface FileRoutesByTo {
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
+  '/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/dialer': typeof ApiPublicHooksDialerRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
@@ -734,6 +743,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/_authenticated/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/_authenticated/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
+  '/_authenticated/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/dialer': typeof ApiPublicHooksDialerRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
@@ -814,6 +824,7 @@ export interface FileRouteTypes {
     | '/portal/resources/admin'
     | '/portal/resources/library'
     | '/portal/resources/presentations'
+    | '/portal/team/$id'
     | '/api/public/hooks/dialer'
     | '/api/public/hooks/email-dispatch'
     | '/api/public/webhooks/calendly'
@@ -884,6 +895,7 @@ export interface FileRouteTypes {
     | '/portal/resources/admin'
     | '/portal/resources/library'
     | '/portal/resources/presentations'
+    | '/portal/team/$id'
     | '/api/public/hooks/dialer'
     | '/api/public/hooks/email-dispatch'
     | '/api/public/webhooks/calendly'
@@ -963,6 +975,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/resources/admin'
     | '/_authenticated/portal/resources/library'
     | '/_authenticated/portal/resources/presentations'
+    | '/_authenticated/portal/team/$id'
     | '/api/public/hooks/dialer'
     | '/api/public/hooks/email-dispatch'
     | '/api/public/webhooks/calendly'
@@ -1475,6 +1488,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalResourcesPresentationsRouteImport
       parentRoute: typeof AuthenticatedPortalResourcesRouteRoute
     }
+    '/_authenticated/portal/team/$id': {
+      id: '/_authenticated/portal/team/$id'
+      path: '/team/$id'
+      fullPath: '/portal/team/$id'
+      preLoaderRoute: typeof AuthenticatedPortalTeamIdRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
     '/api/public/hooks/dialer': {
       id: '/api/public/hooks/dialer'
       path: '/api/public/hooks/dialer'
@@ -1711,6 +1731,7 @@ interface AuthenticatedPortalRouteRouteChildren {
   AuthenticatedPortalIndexRoute: typeof AuthenticatedPortalIndexRoute
   AuthenticatedPortalCoachIdRoute: typeof AuthenticatedPortalCoachIdRoute
   AuthenticatedPortalCoachTeamRoute: typeof AuthenticatedPortalCoachTeamRoute
+  AuthenticatedPortalTeamIdRoute: typeof AuthenticatedPortalTeamIdRoute
   AuthenticatedPortalCoachIndexRoute: typeof AuthenticatedPortalCoachIndexRoute
 }
 
@@ -1740,6 +1761,7 @@ const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildr
     AuthenticatedPortalIndexRoute: AuthenticatedPortalIndexRoute,
     AuthenticatedPortalCoachIdRoute: AuthenticatedPortalCoachIdRoute,
     AuthenticatedPortalCoachTeamRoute: AuthenticatedPortalCoachTeamRoute,
+    AuthenticatedPortalTeamIdRoute: AuthenticatedPortalTeamIdRoute,
     AuthenticatedPortalCoachIndexRoute: AuthenticatedPortalCoachIndexRoute,
   }
 

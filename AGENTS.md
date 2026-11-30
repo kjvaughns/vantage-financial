@@ -45,3 +45,4 @@
 - Roleplay startup returns only fictional lead-sheet fields; answers stay server-only.
 - Release outcomes use applyReleaseDecision; course locks are RLS (course_release_ok).
 - Staff roles bypass dialer_release_ok so they're never locked out.
+- Team member profiles (/portal/team/$id) reuse the learning-profile server functions with an optional profileId checked by resolveLearningTarget (can_access_user or training reviewer), so uplines see downline progress without new privileged paths.

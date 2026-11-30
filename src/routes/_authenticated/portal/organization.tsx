@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { changeUpline, getHierarchyOptions } from "@/lib/hierarchy.functions";
@@ -154,7 +154,7 @@ function TreeNode({
             </span>
           )}
           <Avatar name={node.name} size={26} />
-          <span className={`truncate text-[13.5px] ${isLeaderRole ? "font-semibold" : ""}`}>{node.name}</span>
+          <Link to="/portal/team/$id" params={{ id: node.id }} search={{ tab: "courses" }} className={`truncate text-[13.5px] hover:text-primary hover:underline ${isLeaderRole ? "font-semibold" : ""}`}>{node.name}</Link>
           <Badge tone={ROLE_TONE[node.role ?? ""] ?? "neutral"} className="capitalize shrink-0">
             {node.role ?? "—"}
           </Badge>
