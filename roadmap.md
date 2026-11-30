@@ -1,6 +1,5 @@
-# Homework versions
-- [x] Allow two pending recordings per training day with explicit replacement and database-enforced limits.
-- [x] Show both versions to trainees and preserve trainer queue, review and release gates.
-- [x] Tests: 15 passed; signed-in submission, limit, replacement, reload and mobile checks passed.
-Verification limitation: trainer page check did not load successfully; trainer review actions were not exercised.
-Open implementation tasks: none.
+# Homework playback and scenarios
+- [x] Restore homework player duration and seeking across current and historical trainer reviews.
+- [x] Explain and label If Yes (has coverage) and If No (no coverage) homework recordings.
+- [x] 18 focused tests passed; actual submitted homework seeked to 50 seconds, played forward, and showed scenario labels without browser errors.
+Open: none.

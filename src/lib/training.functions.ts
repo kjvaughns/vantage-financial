@@ -39,6 +39,8 @@ export type TrainingSubmission = {
   reviewed_at: string | null;
   created_at: string;
   review_id: string | null;
+  duration_seconds?: number;
+  coverage?: string;
   file_url?: string | null;
   review?: { id: string; status: string; overall: number | null } | null;
 };
@@ -110,11 +112,22 @@ async function loadTrack(sb: any, profileId: string, withUrls: boolean) {
     sb.from("training_submissions").select("*").eq("profile_id", profileId).order("created_at", { ascending: false }),
   ]);
   const submissions = (subs ?? []) as TrainingSubmission[];
-  if (withUrls) await attachUrls(sb, submissions);
+  await attachUrls(sb, submissions, withUrls);
   return { days: (days ?? []) as TrainingDay[], progress: progress ?? [], submissions };
 }
 
-async function attachUrls(sb: any, subs: TrainingSubmission[]) {
+async function attachUrls(sb: any, subs: TrainingSubmission[], withUrls = true) {
+  const reviewIds = subs.map((s) => s.review_id).filter((id): id is string => !!id);
+  if (reviewIds.length) {
+    const { data: attempts, error } = await sb.from("training_roleplay_attempts").select("review_id,duration_seconds,coverage").in("review_id", reviewIds);
+    if (error) throw new Error("Couldn't load homework recording details.");
+    const byReview = new Map<string, { duration_seconds: number; coverage: string }>((attempts ?? []).map((a: any) => [a.review_id, a]));
+    for (const s of subs) {
+      const attempt = s.review_id ? byReview.get(s.review_id) : null;
+      if (attempt) { s.duration_seconds = attempt.duration_seconds; s.coverage = attempt.coverage; }
+    }
+  }
+  if (!withUrls) return;
   await Promise.all(
     subs.map(async (s) => {
       if (!s.file_path) return;

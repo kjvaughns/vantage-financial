@@ -292,11 +292,12 @@ function TrainingRecording({ submission: s }: { submission: any }) {
   const directSrc = cr?.audioUrl ?? s.file_url ?? null;
   const url = s.link_url ?? (s.drive_file_id ? `https://drive.google.com/file/d/${s.drive_file_id}/view` : null);
   if (!directSrc && !url) return <p className="text-[13px] text-muted-foreground">No recording attached.</p>;
-  const segments = cr?.transcript?.segments ?? [];
+  const segments = Array.isArray(cr?.transcript) ? cr.transcript : cr?.transcript?.segments ?? [];
   const hasTranscript = segments.length > 0 || !!cr?.transcript_text;
   return (
     <div className="min-w-0 space-y-2">
       <VantageMedia
+        durationSeconds={s.duration_seconds ?? 0}
         kind="video"
         directSrc={directSrc}
         url={directSrc ? null : url}
@@ -335,7 +336,7 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
   const addChip = (c: string) => setFeedback((f) => (f.includes(c) ? f : f ? `${f.trim()}\n• ${c}` : `• ${c}`));
   return (
     <Panel
-      title={<span>{isRelease ? `${day?.day_label ?? "Thursday"} · Release evaluation` : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Submission #{attemptNo}</span></span>}
+      title={<span>{isRelease ? `${day?.day_label ?? "Thursday"} · Release evaluation` : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Submission #{attemptNo}{s.coverage === "with" ? " · If Yes (has coverage)" : s.coverage === "without" ? " · If No (no coverage)" : ""}</span></span>}
       actions={<span className="text-[12px] text-muted-foreground">{highlight ? <Badge tone="amber">Up next</Badge> : null} {ago(s.created_at)}</span>}
     >
       <div className="space-y-4 text-[14px]">
@@ -509,7 +510,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
       <div className="mt-5 space-y-4 border-t border-border pt-4">
         {!f.is_release && <div><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><ClipboardCheck size={16} /> 02 / Quiz</h3>{day.id ? <details><summary className="cursor-pointer text-sm font-medium text-primary">Edit quiz questions</summary><TrainingQuizEditor dayId={day.id} /></details> : <p className="text-sm text-muted-foreground">Save the lesson before adding quiz questions.</p>}</div>}
         <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Mic size={16} /> 03 / Recorded roleplay</h3><p className="text-sm text-muted-foreground">{f.is_release ? "Practice the full presentation and objections for release evaluation." : "After passing the quiz, trainees practice with the Vantage AI Sales Coach."} Every attempt records automatically; trainees can review and retry.</p></div>
-        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Send size={16} /> 04 / Homework review</h3><p className="text-sm text-muted-foreground">Trainees can submit up to two Intermediate recordings per day. Both versions appear in the review queue with their own scorecards. They can replace either waiting version before review. Unsubmitted attempts remain practice history.</p></div>
+        <div><h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Send size={16} /> 04 / Homework review</h3><p className="text-sm text-muted-foreground">Trainees can submit two Intermediate recordings: If Yes (the client has coverage) and If No (the client has no coverage). Both versions appear in the review queue with their own scorecards. They can replace either waiting version before review. Unsubmitted attempts remain practice history.</p></div>
       </div>
       <details className="mt-5 border-t border-border pt-3"><summary className="cursor-pointer text-xs text-muted-foreground">Archived instructions</summary><div className="mt-3 space-y-3"><Field label="Previous roleplay prompt"><Textarea rows={4} value={f.prompt} readOnly /></Field><Field label="Previous instructions"><Textarea rows={3} value={f.instructions} readOnly /></Field></div></details>
     </Panel>

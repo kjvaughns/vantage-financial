@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { resolveMedia } from "@/lib/academy/media";
 import { ensureAcademyMediaCached } from "@/lib/media-cache.functions";
 import { TranscriptViewer, useMediaSeek, type Segment } from "@/components/vantage/academy/transcript-viewer";
+import { recordingDuration } from "./timeline";
 
 export type VantageMediaHandle = { seek: (ms: number) => void };
 
@@ -96,7 +97,8 @@ export const VantageMedia = forwardRef<VantageMediaHandle, Props>(function Vanta
       </Empty>
     );
   } else if (nativeSrc) {
-    player = <NativePlayer durationSeconds={durationSeconds} src={nativeSrc} kind={kind} elRef={el} onMs={setNativeMs} title={title} onError={nativeSrc === driveStream ? () => setStreamFailed(true) : undefined} />;
+    const transcriptEnd = Math.max(0, ...(segments ?? []).map((s) => s.end ?? s.start));
+    player = <NativePlayer key={nativeSrc} durationSeconds={recordingDuration(0, durationSeconds, transcriptEnd)} src={nativeSrc} kind={kind} elRef={el} onMs={setNativeMs} title={title} onError={nativeSrc === driveStream ? () => setStreamFailed(true) : undefined} />;
   } else if (embedUrl) {
     player = (
       <div className="space-y-1">
@@ -195,6 +197,8 @@ function NativePlayer({
     onWaiting: () => setLoading(true),
     onError: () => onError?.(),
     onCanPlay: () => setLoading(false),
+    onDurationChange: (e: React.SyntheticEvent<HTMLMediaElement>) => setDur(e.currentTarget.duration),
+    onSeeked: (e: React.SyntheticEvent<HTMLMediaElement>) => { setT(e.currentTarget.currentTime); onMs(Math.floor(e.currentTarget.currentTime * 1000)); setLoading(false); },
     onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => {
       setDur(e.currentTarget.duration); setLoading(false);
       const v = e.currentTarget as HTMLVideoElement;
@@ -202,14 +206,15 @@ function NativePlayer({
     },
     onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => { setT(e.currentTarget.currentTime); onMs(Math.floor(e.currentTarget.currentTime * 1000)); },
   };
-  const length = Number.isFinite(dur) && dur > 0 ? dur : Number.isFinite(durationSeconds) ? Math.max(0, durationSeconds) : 0;
+  const length = recordingDuration(dur, durationSeconds);
   const a = () => elRef.current;
   const toggle = () => (a()?.paused ? void a()?.play() : a()?.pause());
   const skip = (d: number) => { const m = a(); if (m) m.currentTime = Math.max(0, Math.min(length || Infinity, m.currentTime + d)); };
   const cycle = () => {
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
     setSpeed(next);
-    if (a()) a()!.playbackRate = next;
+    const media = a();
+    if (media && next !== undefined) media.playbackRate = next;
   };
   const fullscreen = async () => {
     const container = wrap.current;
@@ -258,8 +263,9 @@ function NativePlayer({
       <div className="shrink-0 p-3">
         <input
           type="range" min={0} max={length} step={0.1} value={Math.min(t, length)} aria-label="Seek"
-          onChange={(e) => { if (a()) a()!.currentTime = Number(e.target.value); }}
-          className="w-full accent-primary"
+          disabled={length <= 0}
+          onChange={(e) => { const media = a(); if (media) { const value = Number(e.target.value); media.currentTime = value; setT(value); onMs(Math.floor(value * 1000)); } }}
+          className="h-5 w-full cursor-pointer accent-primary disabled:cursor-wait"
         />
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="w-28 text-[12px] tabular-nums" style={{ color: "var(--p-text-3)" }}>{fmt(t)} / {fmt(length)}</span>

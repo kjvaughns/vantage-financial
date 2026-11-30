@@ -1,0 +1,1 @@
+- Resolve recording timeline length from finite native metadata, saved duration, then transcript timestamps; browser-created WebM may report Infinity, so review callers must pass stored duration and listen for duration changes.

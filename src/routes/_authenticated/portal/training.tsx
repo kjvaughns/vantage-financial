@@ -330,7 +330,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
       {active === "quiz" && !day.is_release && <DayKnowledgeCheck dayId={day.id} />}
       {active === "roleplay" && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">Every attempt records automatically. Try as many times as you like, then submit up to two versions{day.is_release ? " for release review" : " for homework"}.</p>
+          <p className="text-sm text-muted-foreground">Every attempt records automatically. Submit an If Yes (has coverage) recording and an If No (no coverage) recording{day.is_release ? " for release review" : " for homework"}. You can practice as many times as you like.</p>
           {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the quiz to unlock the roleplay."}</p>}
           {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved"} pending={pending} />}
           {day.checklist?.length > 0 && (
@@ -339,7 +339,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
           {latest?.feedback && (
             <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
           )}
-          {pending.map((s, i) => <div key={s.id} className="space-y-3 rounded-md border border-border p-3"><p className="font-medium">Version {i + 1} · Awaiting trainer review</p>{s.note && <p className="text-muted-foreground">{s.note}</p>}{s.review_id && s.review && <CoachAnalysis reviewId={s.review_id} review={s.review} />}</div>)}
+          {pending.map((s, i) => <div key={s.id} className="space-y-3 rounded-md border border-border p-3"><p className="font-medium">{s.coverage === "with" ? "If Yes · Has coverage" : s.coverage === "without" ? "If No · No coverage" : `Version ${i + 1}`} · Awaiting trainer review</p>{s.note && <p className="text-muted-foreground">{s.note}</p>}{s.review_id && s.review && <CoachAnalysis reviewId={s.review_id} review={s.review} />}</div>)}
         </div>
       )}
     </div>
