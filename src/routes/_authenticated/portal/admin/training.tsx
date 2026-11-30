@@ -8,8 +8,8 @@ import { VantageMedia } from "@/components/media/VantageMedia";
 import { PillarBars, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
 import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
 import { scoreTone } from "@/lib/coach-scoring";
-import { getAgentTrainingReview, listReleaseCourses, listReviewAgents, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, setCourseReleaseAccess, type ReleaseStatus, type TrainingDay } from "@/lib/training.functions";
-import { RELEASE_LABEL, ReleaseControls } from "@/components/vantage/training-panel";
+import { getAgentTrainingReview, listReleaseCourses, listReleaseRoster, listReviewAgents, overrideTraining, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, setCourseReleaseAccess, type ReleaseStatus, type TrainingDay } from "@/lib/training.functions";
+import { RELEASE_LABEL, RELEASE_TONE, ReleaseControls } from "@/components/vantage/training-panel";
 import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
 import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
 import { getMe } from "@/lib/portal.functions";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated/portal/admin/training")({
 });
 
 
-type View = "agents" | "cleared" | "content" | "release";
+type View = "agents" | "roster" | "cleared" | "content" | "release";
 
 function AdminTrainingPage() {
   const [view, setView] = useState<View>("agents");
@@ -38,14 +38,80 @@ function AdminTrainingPage() {
           onChange={setView}
           tabs={[
             { value: "agents", label: `Review queue${total ? ` (${total})` : ""}` },
+            { value: "roster", label: "Release agents" },
             { value: "cleared", label: "Cleared to call" },
             { value: "content", label: "Lessons & quizzes" },
             { value: "release", label: "Release settings" },
           ]}
         />
-        <div className="mt-4">{view === "release" ? <ReleaseSettings /> : view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : agentsQ.error ? <EmptyState title="Couldn't load trainees" action={<Button onClick={() => agentsQ.refetch()}>Retry</Button>} /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
+        <div className="mt-4">{view === "roster" ? <ReleaseRoster /> : view === "release" ? <ReleaseSettings /> : view === "content" ? <ContentEditor /> : view === "cleared" ? <ClearedList /> : agentsQ.error ? <EmptyState title="Couldn't load trainees" action={<Button onClick={() => agentsQ.refetch()}>Retry</Button>} /> : <AgentReview agents={agentsQ.data?.agents ?? []} loading={agentsQ.isLoading} />}</div>
       </PageBody>
     </PortalShell>
+  );
+}
+
+function ReleaseRoster() {
+  const qc = useQueryClient();
+  const listFn = useServerFn(listReleaseRoster);
+  const setFn = useServerFn(overrideTraining);
+  const q = useQuery({ queryKey: ["training-review", "roster"], queryFn: () => listFn() });
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "none" | ReleaseStatus>("all");
+  const [open, setOpen] = useState<string | null>(null);
+  const [pending, setPending] = useState<ReleaseStatus | "reset" | null>(null);
+  const m = useMutation({
+    mutationFn: (v: { applicantId: string; decision: ReleaseStatus | "reset"; conditions?: string; feedback?: string }) =>
+      setFn({ data: v.decision === "reset" ? { applicantId: v.applicantId, action: "reset_release" } : { applicantId: v.applicantId, action: "release", releaseDecision: v.decision, conditions: v.conditions || null, feedback: v.feedback || null } }),
+    onMutate: (v) => setPending(v.decision),
+    onSettled: () => setPending(null),
+    onSuccess: (_r, v) => {
+      notify.success(v.decision === "reset" ? "Set back to not released" : `${RELEASE_LABEL[v.decision]} saved`);
+      setOpen(null);
+      qc.invalidateQueries({ queryKey: ["training-review"] });
+      qc.invalidateQueries({ queryKey: ["applicant-training"] });
+    },
+    onError: (e: any) => notify.error(e?.message ?? "Couldn't update release"),
+  });
+  if (q.isLoading) return <Panel><TextSkeleton lines={6} /></Panel>;
+  if (q.error) return <EmptyState title="Couldn't load agents" action={<Button onClick={() => q.refetch()}>Retry</Button>} />;
+  const term = search.trim().toLowerCase();
+  const rows = (q.data?.rows ?? []).filter((r) => (filter === "all" || (filter === "none" ? !r.status : r.status === filter)) && (!term || r.name.toLowerCase().includes(term) || (r.email ?? "").toLowerCase().includes(term)));
+  return (
+    <Panel>
+      <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_200px]">
+        <Input placeholder="Search agents by name or email" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search agents" />
+        <select aria-label="Release status filter" className="h-9 rounded-md border border-border bg-background px-2 text-[14px]" value={filter} onChange={(e) => setFilter(e.target.value as any)}>
+          <option value="all">All statuses</option>
+          <option value="none">Not released</option>
+          {(Object.keys(RELEASE_LABEL) as ReleaseStatus[]).map((k) => <option key={k} value={k}>{RELEASE_LABEL[k]}</option>)}
+        </select>
+      </div>
+      {!rows.length ? <EmptyState title="No agents match" /> : (
+        <ul className="divide-y divide-border">
+          {rows.map((r) => (
+            <li key={r.id} className="py-2.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                <div className="min-w-0">
+                  <Link to="/portal/applicants/$applicantId" params={{ applicantId: r.id }} className="block truncate text-[14px] font-medium hover:underline">{r.name}</Link>
+                  <p className="truncate text-[12.5px] text-muted-foreground">{r.email}{r.decided_at ? ` · ${new Date(r.decided_at).toLocaleDateString()}` : ""}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Badge tone={r.status ? RELEASE_TONE[r.status] : "neutral"}>{r.status ? RELEASE_LABEL[r.status] : "Not released"}</Badge>
+                  <Button size="sm" variant={open === r.id ? "primary" : "secondary"} onClick={() => setOpen(open === r.id ? null : r.id)}>Set status</Button>
+                </div>
+              </div>
+              {open === r.id && (
+                <div className="mt-3 space-y-3 rounded-md border border-border p-3">
+                  {r.status === "conditional" && r.conditions && <p className="text-[12.5px] text-muted-foreground">Current conditions: {r.conditions}</p>}
+                  <ReleaseControls pending={pending && pending !== "reset" ? pending : null} onDecide={(decision, conditions, feedback) => m.mutate({ applicantId: r.id, decision, conditions, feedback })} />
+                  {r.status && <Button size="sm" variant="ghost" className="w-full" loading={pending === "reset"} disabled={!!pending} onClick={() => m.mutate({ applicantId: r.id, decision: "reset" })}>Reset to not released (no email)</Button>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

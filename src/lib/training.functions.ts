@@ -493,7 +493,7 @@ export const overrideTraining = createServerFn({ method: "POST" })
     z
       .object({
         applicantId: z.string().uuid(),
-        action: z.enum(["unlock", "lock", "approve_day", "unapprove_day", "pass_release", "release"]),
+        action: z.enum(["unlock", "lock", "approve_day", "unapprove_day", "pass_release", "release", "reset_release"]),
         dayId: z.string().uuid().optional(),
         releaseDecision: z.enum(["full", "conditional", "try_again", "failed"]).optional(),
         conditions: z.string().max(4000).nullable().optional(),
@@ -523,12 +523,40 @@ export const overrideTraining = createServerFn({ method: "POST" })
       const { error } = await supabase.from("training_progress").delete().eq("profile_id", pid).eq("day_id", data.dayId);
       if (error) throw new Error(error.message);
       await log(a.id, "training_unapproved", "Training day approval removed", { day_id: data.dayId }, userId);
+    } else if (data.action === "reset_release") {
+      const { error } = await sb.from("applicants").update({ release_status: null, release_conditions: null, release_decided_at: new Date().toISOString(), release_decided_by: userId }).eq("id", a.id);
+      if (error) throw new Error(error.message);
+      await log(a.id, "release_reset", "Release status reset to not released", {}, userId);
     } else if (data.action === "pass_release" || data.action === "release") {
       await applyReleaseDecision({ profileId: pid, decision: data.action === "pass_release" ? "full" : data.releaseDecision ?? "full", conditions: data.conditions ?? null, feedback: data.feedback ?? null, actor: userId });
     }
     const { writeAudit } = await import("@/lib/audit");
     await writeAudit(supabase, { action: `training_${data.action}`, actor_id: userId, target_applicant_id: a.id, metadata: { day_id: data.dayId } });
     return { ok: true };
+  });
+
+/** Every visible agent with a portal account and their release status (caller-scoped by RLS). */
+export const listReleaseRoster = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabase, userId } = context;
+    const { data, error } = await supabase
+      .from("applicants")
+      .select("id, first_name, last_name, email, portal_profile_id, release_status, release_conditions, release_decided_at, created_at")
+      .not("portal_profile_id", "is", null)
+      .neq("portal_profile_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    if (error) throw new Error(error.message);
+    const seen = new Set<string>();
+    const rows = [] as { id: string; name: string; email: string | null; status: ReleaseStatus | null; conditions: string | null; decided_at: string | null }[];
+    for (const r of (data ?? []) as any[]) {
+      if (seen.has(r.portal_profile_id)) continue;
+      seen.add(r.portal_profile_id);
+      rows.push({ id: r.id, name: `${r.first_name ?? ""} ${r.last_name ?? ""}`.trim() || "Agent", email: r.email, status: r.release_status, conditions: r.release_conditions, decided_at: r.release_decided_at });
+    }
+    rows.sort((a, b) => a.name.localeCompare(b.name));
+    return { rows };
   });
 
 /* ----------------------------- Content ----------------------------- */
