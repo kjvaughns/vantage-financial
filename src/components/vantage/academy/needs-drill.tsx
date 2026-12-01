@@ -11,14 +11,16 @@ function shuffleStep(step: DrillScenario["need"]): DrillScenario["need"] {
 }
 
 /** Two-step scenario drill: pick the hidden need, then the right pivot, with feedback after each. */
-export function NeedsDrill() {
+export function NeedsDrill({ mini = false }: { mini?: boolean }) {
   const [level, setLevel] = useState<Level>("core");
-  const bank = useMemo(() => NEEDS_DRILL.filter((s) => s.level === level), [level]);
+  const [round, setRound] = useState(0);
+  // Mini mode: 3 random scenarios from the whole bank, fresh each round.
+  const bank = useMemo(() => (mini ? [...NEEDS_DRILL].sort(() => Math.random() - 0.5).slice(0, 3) : NEEDS_DRILL.filter((s) => s.level === level)), [level, mini, round]);
   const [i, setI] = useState(0);
   const [needPick, setNeedPick] = useState<number | null>(null);
   const [pivotPick, setPivotPick] = useState<number | null>(null);
   const [results, setResults] = useState<{ need: boolean; pivot: boolean }[]>([]);
-  const reset = (l: Level) => { setLevel(l); setI(0); setNeedPick(null); setPivotPick(null); setResults([]); };
+  const reset = (l: Level) => { setRound((r) => r + 1); setLevel(l); setI(0); setNeedPick(null); setPivotPick(null); setResults([]); };
   const done = i >= bank.length;
   const raw: DrillScenario | undefined = bank[i];
   // Shuffle answer order per scenario view so the right answer isn't always in the same spot.
@@ -32,7 +34,7 @@ export function NeedsDrill() {
         <p className="text-sm text-muted-foreground">A scenario counts only when both the need and the pivot are right.</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => reset(level)}>Try again</Button>
-          {level === "core" && <Button size="sm" variant="ghost" onClick={() => reset("advanced")}>Try the harder set</Button>}
+          {!mini && level === "core" && <Button size="sm" variant="ghost" onClick={() => reset("advanced")}>Try the harder set</Button>}
         </div>
       </div>
     );
@@ -61,8 +63,10 @@ export function NeedsDrill() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        {!mini && <>
         <Button size="sm" variant={level === "core" ? "primary" : "ghost"} onClick={() => reset("core")}>Core scenarios</Button>
         <Button size="sm" variant={level === "advanced" ? "primary" : "ghost"} onClick={() => reset("advanced")}>Harder scenarios</Button>
+        </>}
         <Badge>Scenario {i + 1} of {bank.length}</Badge>
       </div>
       <div className="rounded-md border border-border p-4">
