@@ -330,8 +330,8 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
         </div>
       )}
       {active === "quiz" && !day.is_release && <DayKnowledgeCheck dayId={day.id} />}
-      {active === "quiz" && isNeedsAnalysisDay(day) && <div className="space-y-3 border-t border-border pt-4"><div><h3 className="font-semibold">Needs Analysis scenario drill</h3><p className="text-sm text-muted-foreground">Read each client, spot the real need, then pick the right next move. Practice as often as you like.</p></div><NeedsDrill /></div>}
-      {active === "quiz" && !day.is_release && !isNeedsAnalysisDay(day) && <div className="space-y-3 border-t border-border pt-4"><div><h3 className="font-semibold">Mini Needs Analysis quiz</h3><p className="text-sm text-muted-foreground">3 random client scenarios to keep your needs analysis sharp. New ones every time you try again.</p></div><NeedsDrill mini /></div>}
+      {active === "quiz" && isNeedsAnalysisDay(day) && <div className="space-y-3 border-t border-border pt-4"><div><h3 className="font-semibold">Needs Analysis scenario drill</h3><p className="text-sm text-muted-foreground">Answer every client first, then see your score with the correct answers and why. Practice as often as you like.</p></div><NeedsDrill /></div>}
+      {active === "quiz" && !day.is_release && !isNeedsAnalysisDay(day) && <div className="space-y-3 border-t border-border pt-4"><div><h3 className="font-semibold">Mini Needs Analysis quiz</h3><p className="text-sm text-muted-foreground">5 random client scenarios. Answer them all, then see your score with the correct answers and why.</p></div><NeedsDrill mini /></div>}
       {active === "roleplay" && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Every attempt records automatically. Submit an If Yes (has coverage) recording and an If No (no coverage) recording{day.is_release ? " for release review" : " for homework"}. You can practice as many times as you like.</p>
