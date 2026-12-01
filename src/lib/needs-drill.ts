@@ -125,13 +125,38 @@ function shuffleStep(step: DrillStep, rand: () => number): DrillStep {
   return { ...step, options: order.map((n) => step.options[n]!), answer: order.indexOf(step.answer) };
 }
 
+/** No answer in the first slot, and no slot reused for more than 3 of the 10 steps in a set. */
+const MAX_AT_POSITION = 3;
+function placeStep(step: DrillStep, rand: () => number, used: number[], avoid?: number): DrillStep {
+  let out = shuffleStep(step, rand);
+  for (let t = 0; t < 24; t++) {
+    const p = out.answer;
+    if (p !== 0 && p !== avoid && (used[p] ?? 0) < MAX_AT_POSITION) break;
+    out = shuffleStep(step, rand);
+  }
+  const at = out.answer;
+  if (at === 0 || at === avoid || (used[at] ?? 0) >= MAX_AT_POSITION) {
+    const target = [1, 2, 3].find((i) => i !== avoid && (used[i] ?? 0) < MAX_AT_POSITION) ?? [1, 2, 3].find((i) => i !== avoid) ?? 1;
+    const options = [...out.options];
+    const a = options[at]!, b = options[target]!;
+    options[at] = b; options[target] = a;
+    out = { ...out, options, answer: target };
+  }
+  used[out.answer] = (used[out.answer] ?? 0) + 1;
+  return out;
+}
+
 /** The fixed 5-scenario set for one training day: same every visit, harder as the week goes on. */
 export function dailyDrillSet(seed: string, dayLabel?: string | null): DrillScenario[] {
   const rand = seeded(seed);
   const hard = hardCountForDay(dayLabel);
   const pick = (level: DrillScenario["level"], n: number) => shuffled(NEEDS_DRILL.filter((x) => x.level === level), rand).slice(0, n);
+  const used = [0, 0, 0, 0];
   return shuffled([...pick("core", DAILY_SET_SIZE - hard), ...pick("advanced", hard)], rand)
-    .map((x) => ({ ...x, need: shuffleStep(x.need, rand), pivot: shuffleStep(x.pivot, rand) }));
+    .map((x) => {
+      const need = placeStep(x.need, rand, used);
+      return { ...x, need, pivot: placeStep(x.pivot, rand, used, need.answer) };
+    });
 }
 
 /** Legacy check for Monday's Needs Analysis day. */
