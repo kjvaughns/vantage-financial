@@ -11,12 +11,12 @@ const LT2 = "They're likely overpaying because their veteran benefits were never
 const INFL = "Their coverage won't keep up with rising final expense costs";
 const TERM = "It's almost certainly term coverage they'll likely outlive";
 const NONE = "They have no real need — wrap up the call";
-const TRAP_PATH = "Their policy may not cover what they bought it for";
+const TRAP_PATH = "Their policy was probably sold for retirement savings, not to cover a funeral";
 const opts = [LT2, INFL, TERM, TRAP_PATH];
 const PRICE_FIX = "Ask the monthly price, ask \"Do you have cancer or anything as serious?\" and which company, explain the veteran benefits were never activated so they're overpaying, then transition to medical to beat the price";
 const INFL_FIX = "Ask \"Why only $__K, is that all you could get approved for?\" and about cancer, explain final expenses run $15–30K and rising with inflation, then transition to medical to fix it with veteran rates";
 const TERM_FIX = "Ask if they didn't qualify for whole life or the agent just signed them up for term, explain term pays nothing if they outlive it, ask about cancer and state benefits, then switch it to veteran burial coverage";
-const REPLACE_NOW = "Ask the monthly price and about cancer, explain final expenses run $15–30K and rising, then switch it to veteran burial coverage";
+const REPLACE_NOW = "Agree the policy was the wrong fit, ask what the coverage is actually meant to do, then replace it with a permanent veteran burial policy";
 const QUOTE_ONLY = "Explain the risk, then go straight to medical and read them a price without asking burial, leave money behind, or both";
 const fixes = [PRICE_FIX, INFL_FIX, TERM_FIX, REPLACE_NOW];
 
@@ -45,16 +45,16 @@ export const NEEDS_DRILL: DrillScenario[] = [
     path(1, "4 years old and $35K is under $40K → Final Expense Inflation."),
     fix(1, "At $35K it won't cover burial plus something for the grandkids long term once inflation hits.")),
   s("barbara", "core", "Barbara, 74", "Says she doesn't need life insurance — she prepaid her funeral 5 years ago. No other coverage.",
-    { options: ["Prepaid funerals usually cover only the casket and service — and may not be honored if the funeral home closes or changes owners", "She's fully covered", "She needs term life", NONE], answer: 0, why: "Outside costs like the cemetery plot, digging the grave and medical bills still fall on her family." },
-    { options: ["Ask which funeral home, if it's paid off and how much she paid, explain what it doesn't cover, then go back to the IF NO questions", "Tell her to cancel the prepaid plan", "Thank her and hang up", QUOTE_ONLY], answer: 0, why: "\"That's why the veterans always recommend some type of permanent burial coverage… let's fix that.\" Then transition back to IF NO." }),
+    { options: ["Prepaid funerals usually cover only the casket and service — and may not be honored if the funeral home closes or changes owners", "Her prepaid plan already covers the cemetery plot and medical bills", "She needs term life", NONE], answer: 0, why: "Outside costs like the cemetery plot, digging the grave and medical bills still fall on her family." },
+    { options: ["Ask which funeral home, if it's paid off and how much she paid, explain what it doesn't cover, then go back to the IF NO questions", "Tell her to cancel the prepaid plan", "Ask her to send the prepaid contract and promise to call back next week", QUOTE_ONLY], answer: 0, why: "\"That's why the veterans always recommend some type of permanent burial coverage… let's fix that.\" Then transition back to IF NO." }),
   s("carl", "core", "Carl, 68", "Plans to donate his body to science. No policy. His kids know his wishes.",
     { options: ["Donation programs turn people down for many reasons, so he needs a backup plan", "He has no need", "He's overpaying", "He needs term life"], answer: 0, why: "He has to enroll and be accepted, and they can't take him if he dies 100+ miles from home, unwitnessed, in a medical-examiner case, when they're full, or with a communicable disease." },
     { options: ["Ask if he has the membership card, explain how the program works and its exclusions, then position coverage as the backup plan", "Argue him out of donating", "Drop it", QUOTE_ONLY], answer: 0, why: "\"There's a lot of reasons why they can't take you, so that's why they always recommend having a backup plan.\"" }),
   s("patricia", "core", "Patricia, 70", "Got a policy 1 year ago: $15,000 for $61/month. After going through medical, your price is slightly higher for the same coverage.",
-    { options: ["Her rate is already as good as it gets, but $15,000 won't stretch far enough — the real need is more coverage", "Her rate is already as good as it gets, so she's in good shape and there's no real need", "She's likely overpaying because her veteran benefits were never activated", "It's almost certainly term coverage she'll likely outlive"], answer: 0, why: "Policy is under 2 years, but the quote came in higher, so don't fight on price. Shift to more coverage and the over-2-years path." },
+    { options: ["Her rate is already as good as it gets, but $15,000 won't stretch far enough — the real need is more coverage", "She's in good shape and there's no real need", "She's likely overpaying because her veteran benefits were never activated", "It's almost certainly term coverage she'll likely outlive"], answer: 0, why: "Policy is under 2 years, but the quote came in higher, so don't fight on price. Shift to more coverage and the over-2-years path." },
     { options: ["Ask what the policy is meant to cover, explain final expenses keep rising and her current amount may not cover everything, then get her more coverage at veteran rates", "Thank her, tell her she has a great rate, and politely end the call", "Re-quote the same amount and keep explaining why she's overpaying", "Ask if she didn't qualify for whole life, explain she'll outlive the term, then switch to veteran burial coverage"], answer: 0, why: "$15K is under $40K, so it's the Final Expense Inflation pitch, aimed at more coverage." }),
   s("derrick", "core", "Derrick, 58", "Has $75,000 through his job. No personal policy. Says he's covered.",
-    { options: ["Work coverage is group life owned by the employer — it ends when he quits, is laid off or retires", "He's covered for life", TERM, NONE], answer: 0, why: "It's not his, and it expires with his job." },
+    { options: ["Work coverage is group life owned by the employer — it ends when he quits, is laid off or retires", "His work plan keeps paying after he retires", TERM, NONE], answer: 0, why: "It's not his, and it expires with his job." },
     { options: ["Ask if he's still working or retired, explain group life expires, then ask: burial costs, leave money behind, or both?", "Tell him to drop the job plan", "Agree and hang up", QUOTE_ONLY], answer: 0, why: "\"They just want to make sure you have something you control that never expires.\" Then transition to medical / back to IF NO." }),
   s("gloria", "core", "Gloria, 77", "Got a policy 6 years ago with $10,000. Only wants cremation, doesn't care about leaving money.",
     path(1, "6 years old and $10K is under $40K → Final Expense Inflation."),
@@ -64,7 +64,7 @@ export const NEEDS_DRILL: DrillScenario[] = [
     fix(2, "Ask if he didn't qualify for whole life, explain he'll likely outlive the term, then switch to veteran burial coverage.")),
   // Harder set — same script, trickier details
   s("frank", "advanced", "Frank, 73", "Retired Army. Says \"I don't pay anything for my insurance\" — he has VA/VGLI coverage.",
-    { options: ["Once retired, VA coverage turns into term that gets more expensive every 5 years", "He's covered for free forever", INFL, NONE], answer: 0, why: "VGLI rises every 5 years and becomes unsustainable as he ages." },
+    { options: ["Once retired, VA coverage turns into term that gets more expensive every 5 years", "His VA coverage is a permanent policy he owns", INFL, NONE], answer: 0, why: "VGLI rises every 5 years and becomes unsustainable as he ages." },
     { options: ["Thank him for his service, ask active or retired, ask if he got the updated veteran burial benefit and his branch, explain the 5-year increases and recommend a smaller permanent policy he owns", "Tell him to cancel VGLI", "Agree it's free and hang up", QUOTE_ONLY], answer: 0, why: "\"That's why the Veterans always recommend you have a smaller permanent policy you own.\"" }),
   s("marcus", "advanced", "Marcus, 62", "Got a $55,000 policy 18 months ago.",
     path(0, "Trap: it's over $50K, but it's under 2 years old — policy age decides first, so ask the price, not Term Conversion."),
@@ -73,13 +73,13 @@ export const NEEDS_DRILL: DrillScenario[] = [
     path(1, "3 years old and under $40K → Final Expense Inflation."),
     fix(1, "She just answered \"Is that all you could get approved for?\" — follow with \"Do you have cancer or anything as serious?\" and the inflation pitch.")),
   s("evelyn", "advanced", "Evelyn, 68", "Has a prepaid funeral she's still making payments on. She heard the funeral home might be sold.",
-    { options: ["If the funeral home changes owners, they may not honor her prepaid — and it still leaves outside costs", "She's covered once it's paid off", INFL, NONE], answer: 0, why: "Ownership changes and outside costs (plot, grave digging, medical bills) are exactly the prepaid funeral risk." },
+    { options: ["If the funeral home changes owners, they may not honor her prepaid — and it still leaves outside costs", "If she finishes the payments, the funeral home has to honor it", INFL, NONE], answer: 0, why: "Ownership changes and outside costs (plot, grave digging, medical bills) are exactly the prepaid funeral risk." },
     { options: ["Ask which funeral home, if it's paid off and how much she's paid, explain the risks, then go back to the IF NO questions", "Tell her to stop paying the funeral home", "Thank her and hang up", QUOTE_ONLY], answer: 0, why: "Then transition back to IF NO." }),
   s("leon", "advanced", "Leon, 66", "Says \"I have insurance through my job.\" When you ask, he says he retired last spring.",
-    { options: ["Group life expires when you retire — his coverage has likely already ended", "He's covered", TERM, NONE], answer: 0, why: "Group life is tied to employment, and he's no longer employed." },
+    { options: ["Group life expires when you retire — his coverage has likely already ended", "He can keep his work plan at the group rate after retiring", TERM, NONE], answer: 0, why: "Group life is tied to employment, and he's no longer employed." },
     { options: ["Explain group life ends at retirement, then ask: burial costs, leave money behind, or both?", "Tell him he's fine", "Hang up", QUOTE_ONLY], answer: 0, why: "Move him into IF NO: priority, beneficiary, and why." }),
   s("harold", "advanced", "Harold, 75", "Plans to donate his body to science. Spends half the year at his daughter's home 300 miles away.",
-    { options: ["If he dies 100+ miles from home, the program can't take him", "He has no need", INFL, NONE], answer: 0, why: "Distance is one of the exclusions, and he's away half the year." },
+    { options: ["If he dies 100+ miles from home, the program can't take him", "His donation membership guarantees they can take him", INFL, NONE], answer: 0, why: "Distance is one of the exclusions, and he's away half the year." },
     { options: ["Ask for his membership card, walk through the exclusions (distance, unwitnessed, medical examiner, full, communicable disease), then set up the backup plan", "Tell him not to travel", "Drop it", QUOTE_ONLY], answer: 0, why: "\"That's why they always recommend having a backup plan.\"" }),
   s("gwen", "advanced", "Gwen, 67", "Got a $30,000 whole life policy 20 months ago. Says she loves it and the price never goes up.",
     path(0, "Trap: under $40K and whole life, but it's only 20 months old — policy age decides first, so ask the price."),
