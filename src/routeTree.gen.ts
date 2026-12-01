@@ -18,8 +18,10 @@ import { Route as EvaluationRouteImport } from './routes/evaluation'
 import { Route as LicensedRouteImport } from './routes/licensed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ScheduleRouteImport } from './routes/schedule'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnlicensedRouteImport } from './routes/unlicensed'
 import { Route as WatchRouteImport } from './routes/watch'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -132,6 +134,11 @@ const McpRoute = McpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -140,6 +147,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ScheduleRoute = ScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UnlicensedRoute = UnlicensedRouteImport.update({
@@ -540,8 +552,10 @@ export interface FileRoutesByFullPath {
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/terms': typeof TermsRoute
   '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/portal': typeof AuthenticatedPortalRouteRouteWithChildren
@@ -617,8 +631,10 @@ export interface FileRoutesByTo {
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/terms': typeof TermsRoute
   '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -692,8 +708,10 @@ export interface FileRoutesById {
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
+  '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/schedule': typeof ScheduleRoute
+  '/terms': typeof TermsRoute
   '/unlicensed': typeof UnlicensedRoute
   '/watch': typeof WatchRoute
   '/_authenticated/portal': typeof AuthenticatedPortalRouteRouteWithChildren
@@ -773,8 +791,10 @@ export interface FileRouteTypes {
     | '/licensed'
     | '/login'
     | '/mcp'
+    | '/privacy'
     | '/reset-password'
     | '/schedule'
+    | '/terms'
     | '/unlicensed'
     | '/watch'
     | '/portal'
@@ -850,8 +870,10 @@ export interface FileRouteTypes {
     | '/licensed'
     | '/login'
     | '/mcp'
+    | '/privacy'
     | '/reset-password'
     | '/schedule'
+    | '/terms'
     | '/unlicensed'
     | '/watch'
     | '/.well-known/oauth-protected-resource'
@@ -924,8 +946,10 @@ export interface FileRouteTypes {
     | '/licensed'
     | '/login'
     | '/mcp'
+    | '/privacy'
     | '/reset-password'
     | '/schedule'
+    | '/terms'
     | '/unlicensed'
     | '/watch'
     | '/_authenticated/portal'
@@ -1005,8 +1029,10 @@ export interface RootRouteChildren {
   LicensedRoute: typeof LicensedRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
+  PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ScheduleRoute: typeof ScheduleRoute
+  TermsRoute: typeof TermsRoute
   UnlicensedRoute: typeof UnlicensedRoute
   WatchRoute: typeof WatchRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -1089,6 +1115,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -1101,6 +1134,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/schedule'
       preLoaderRoute: typeof ScheduleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unlicensed': {
@@ -1822,8 +1862,10 @@ const rootRouteChildren: RootRouteChildren = {
   LicensedRoute: LicensedRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
+  PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ScheduleRoute: ScheduleRoute,
+  TermsRoute: TermsRoute,
   UnlicensedRoute: UnlicensedRoute,
   WatchRoute: WatchRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:

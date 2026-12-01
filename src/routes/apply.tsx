@@ -498,6 +498,9 @@ function ApplyPage() {
           </button>
           <p className="text-center text-[12px] text-vantage-faint">
             By applying you agree to be contacted about agent opportunities. No spam.
+            {" "}
+            <Link to="/privacy" className="underline">Privacy</Link> ·{" "}
+            <Link to="/terms" className="underline">Terms</Link>
           </p>
 
           <div className="mt-2 text-center text-[13px] text-vantage-faint">
