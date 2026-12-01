@@ -5,6 +5,11 @@ import { NEEDS_DRILL, scoreDrill, type DrillScenario } from "@/lib/needs-drill";
 
 type Level = "core" | "advanced";
 
+function shuffleStep(step: DrillScenario["need"]): DrillScenario["need"] {
+  const order = step.options.map((_, n) => n).sort(() => Math.random() - 0.5);
+  return { ...step, options: order.map((n) => step.options[n]!), answer: order.indexOf(step.answer) };
+}
+
 /** Two-step scenario drill: pick the hidden need, then the right pivot, with feedback after each. */
 export function NeedsDrill() {
   const [level, setLevel] = useState<Level>("core");
@@ -15,7 +20,9 @@ export function NeedsDrill() {
   const [results, setResults] = useState<{ need: boolean; pivot: boolean }[]>([]);
   const reset = (l: Level) => { setLevel(l); setI(0); setNeedPick(null); setPivotPick(null); setResults([]); };
   const done = i >= bank.length;
-  const sc: DrillScenario | undefined = bank[i];
+  const raw: DrillScenario | undefined = bank[i];
+  // Shuffle answer order per scenario view so the right answer isn't always in the same spot.
+  const sc = useMemo(() => (raw ? { ...raw, need: shuffleStep(raw.need), pivot: shuffleStep(raw.pivot) } : undefined), [raw, results.length, level]);
 
   if (done) {
     const r = scoreDrill(results);

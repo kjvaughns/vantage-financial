@@ -12,12 +12,13 @@ const LT2 = "Under 2 years old — ask the price; they're likely overpaying beca
 const INFL = "2+ years old and under $40K — it won't keep up with final expense costs (Final Expense Inflation)";
 const TERM = "2+ years old and over $50K — almost certainly term that they'll likely outlive (Term Conversion)";
 const NONE = "They have no real need — wrap up the call";
-const opts = [LT2, INFL, TERM, NONE];
+const TRAP_PATH = "Under 2 years old — skip the price and ask what the policy is supposed to do";
+const opts = [LT2, INFL, TERM, TRAP_PATH];
 const PRICE_FIX = "Ask the monthly price, ask \"Do you have cancer or anything as serious?\" and which company, explain the veteran benefits were never activated so they're overpaying, then transition to medical to beat the price";
 const INFL_FIX = "Ask \"Why only $__K, is that all you could get approved for?\" and about cancer, explain final expenses run $15–30K and rising with inflation, then transition to medical to fix it with veteran rates";
 const TERM_FIX = "Ask if they didn't qualify for whole life or the agent just signed them up for term, explain term pays nothing if they outlive it, ask about cancer and state benefits, then switch it to veteran burial coverage";
-const REPLACE_NOW = "Tell them to cancel their current policy today";
-const QUOTE_ONLY = "Skip the questions and read them a price";
+const REPLACE_NOW = "Ask the monthly price and about cancer, explain final expenses run $15–30K and rising, then switch it to veteran burial coverage";
+const QUOTE_ONLY = "Explain the risk, then go straight to medical and read them a price without asking burial, leave money behind, or both";
 const fixes = [PRICE_FIX, INFL_FIX, TERM_FIX, REPLACE_NOW];
 
 const path = (answer: number, why: string): DrillStep => ({ options: opts, answer, why });
@@ -42,9 +43,9 @@ export const NEEDS_DRILL: DrillScenario[] = [
   s("carl", "core", "Carl, 68", "Plans to donate his body to science. No policy. His kids know his wishes.",
     { options: ["Donation programs turn people down for many reasons, so he needs a backup plan", "He has no need", "He's overpaying", "He needs term life"], answer: 0, why: "He has to enroll and be accepted, and they can't take him if he dies 100+ miles from home, unwitnessed, in a medical-examiner case, when they're full, or with a communicable disease." },
     { options: ["Ask if he has the membership card, explain how the program works and its exclusions, then position coverage as the backup plan", "Argue him out of donating", "Drop it", QUOTE_ONLY], answer: 0, why: "\"There's a lot of reasons why they can't take you, so that's why they always recommend having a backup plan.\"" }),
-  s("patricia", "core", "Patricia, 70", "Got a policy 1 year ago: $15,000 for $61/month. After quoting, your price is slightly higher for the same coverage.",
-    path(0, "1 year old → under 2 years, the price path. A first quote isn't the end — go through medical to qualify her for veteran rates."),
-    fix(0, "Ask about cancer and the company, then transition to medical to beat the price: same if not more coverage for less.")),
+  s("patricia", "core", "Patricia, 70", "Got a policy 1 year ago: $15,000 for $61/month. After going through medical, your price is slightly higher for the same coverage.",
+    { options: ["You can't beat her price — get her more coverage and transition to the over-2-years pitch", "You can't beat her price — tell her she's set and end the call", "Under 2 years old — keep pushing the overpaying pitch at the same coverage", "2+ years old and under $40K — skip straight to Term Conversion"], answer: 0, why: "When the quote comes in higher, don't fight on price. Shift to more coverage and use the over-2-years path." },
+    { options: ["Ask what the policy is supposed to do, then use Final Expense Inflation: $15K won't keep up with $15–30K final expenses, so get her more coverage with veteran rates", "Ask what the policy is supposed to do, then use Term Conversion because she's over $50K", "Re-quote her at $15K and keep insisting she's overpaying", "Ask the monthly price again, then go back to the IF NO questions"], answer: 0, why: "$15K is under $40K, so it's the Final Expense Inflation pitch, aimed at more coverage." }),
   s("derrick", "core", "Derrick, 58", "Has $75,000 through his job. No personal policy. Says he's covered.",
     { options: ["Work coverage is group life owned by the employer — it ends when he quits, is laid off or retires", "He's covered for life", TERM, NONE], answer: 0, why: "It's not his, and it expires with his job." },
     { options: ["Ask if he's still working or retired, explain group life expires, then ask: burial costs, leave money behind, or both?", "Tell him to drop the job plan", "Agree and hang up", QUOTE_ONLY], answer: 0, why: "\"They just want to make sure you have something you control that never expires.\" Then transition to medical / back to IF NO." }),
