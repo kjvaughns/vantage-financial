@@ -2,17 +2,16 @@
 export type DrillStep = { options: string[]; answer: number; why: string };
 export type DrillScenario = { id: string; level: "core" | "advanced"; client: string; prompt: string; need: DrillStep; pivot: DrillStep };
 
-const s = (id: string, level: DrillScenario["level"], client: string, prompt: string, need: DrillStep, pivot: DrillStep): DrillScenario => ({ id, level, client, prompt, need, pivot });
 
 // Answers follow KJ's Needs Analysis script: policy age decides the path first
 // (< 2 years → ask price, overpaying without veteran rates; 2+ years → ask what it's for),
 // then the pitch cheat sheet (under $40K → final expense inflation; over $50K → term conversion),
 // plus the prepaid funeral, body donation, VA/VGLI and work insurance rebuttals.
-const LT2 = "Under 2 years old — ask the price; they're likely overpaying because veteran benefits were never activated";
-const INFL = "2+ years old and under $40K — it won't keep up with final expense costs (Final Expense Inflation)";
-const TERM = "2+ years old and over $50K — almost certainly term that they'll likely outlive (Term Conversion)";
+const LT2 = "They're likely overpaying because their veteran benefits were never activated";
+const INFL = "Their coverage won't keep up with rising final expense costs";
+const TERM = "It's almost certainly term coverage they'll likely outlive";
 const NONE = "They have no real need — wrap up the call";
-const TRAP_PATH = "Under 2 years old — skip the price and ask what the policy is supposed to do";
+const TRAP_PATH = "Their policy may not cover what they bought it for";
 const opts = [LT2, INFL, TERM, TRAP_PATH];
 const PRICE_FIX = "Ask the monthly price, ask \"Do you have cancer or anything as serious?\" and which company, explain the veteran benefits were never activated so they're overpaying, then transition to medical to beat the price";
 const INFL_FIX = "Ask \"Why only $__K, is that all you could get approved for?\" and about cancer, explain final expenses run $15–30K and rising with inflation, then transition to medical to fix it with veteran rates";
@@ -21,6 +20,14 @@ const REPLACE_NOW = "Ask the monthly price and about cancer, explain final expen
 const QUOTE_ONLY = "Explain the risk, then go straight to medical and read them a price without asking burial, leave money behind, or both";
 const fixes = [PRICE_FIX, INFL_FIX, TERM_FIX, REPLACE_NOW];
 
+// Step 2 decoys mirror wrong Step 1 picks, so a wrong diagnosis leads to a matching (wrong) move.
+const WRAP_UP = "Agree they're covered, thank them for their time and end the call";
+const s = (id: string, level: DrillScenario["level"], client: string, prompt: string, need: DrillStep, pivot: DrillStep): DrillScenario => {
+  const mirror: Record<string, string> = { [LT2]: PRICE_FIX, [INFL]: INFL_FIX, [TERM]: TERM_FIX, [TRAP_PATH]: REPLACE_NOW, [NONE]: WRAP_UP };
+  const decoys = need.options.filter((o, n) => n !== need.answer).map((o) => mirror[o]).filter((o): o is string => !!o);
+  const options = pivot.options.map((o, n) => (n === pivot.answer || pivot.options === fixes ? o : decoys.shift() ?? o));
+  return { id, level, client, prompt, need, pivot: { ...pivot, options } };
+};
 const path = (answer: number, why: string): DrillStep => ({ options: opts, answer, why });
 const fix = (answer: number, why: string): DrillStep => ({ options: fixes, answer, why });
 

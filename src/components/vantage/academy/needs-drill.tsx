@@ -71,7 +71,7 @@ export function NeedsDrill({ seed, dayLabel }: { seed: string; dayLabel?: string
         <p className="mt-1 text-muted-foreground">{sc.prompt}</p>
       </div>
       <div><div className="p-label mb-2">Step 1 · What's the real need or risk?</div><Options k="need" /></div>
-      <div><div className="p-label mb-2">Step 2 · What's the right next move?</div><Options k="pivot" /></div>
+      {answers[sc.id]?.need !== undefined && <div><div className="p-label mb-2">Step 2 · What's the right next move?</div><Options k="pivot" /></div>}
       <div className="flex justify-between gap-2">
         <Button onClick={() => setIndex((i) => i - 1)} disabled={index === 0}><ChevronLeft size={14} /> Previous</Button>
         {index < bank.length - 1
