@@ -18,6 +18,8 @@ import { listMyReviews } from "@/lib/coach.functions";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { VoicePractice } from "@/components/vantage/academy/voice-practice";
 import { getLearningProfile } from "@/lib/learning-profile.functions";
+import { NeedsDrill } from "@/components/vantage/academy/needs-drill";
+import { isNeedsAnalysisDay } from "@/lib/needs-drill";
 import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
 
 /** Call review tools live inside the AI Sales Coach tab. */
@@ -328,6 +330,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
         </div>
       )}
       {active === "quiz" && !day.is_release && <DayKnowledgeCheck dayId={day.id} />}
+      {active === "quiz" && isNeedsAnalysisDay(day) && <div className="space-y-3 border-t border-border pt-4"><div><h3 className="font-semibold">Needs Analysis scenario drill</h3><p className="text-sm text-muted-foreground">Read each client, spot the real need, then pick the right next move. Practice as often as you like.</p></div><NeedsDrill /></div>}
       {active === "roleplay" && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Every attempt records automatically. Submit an If Yes (has coverage) recording and an If No (no coverage) recording{day.is_release ? " for release review" : " for homework"}. You can practice as many times as you like.</p>
