@@ -4,56 +4,78 @@ export type DrillScenario = { id: string; level: "core" | "advanced"; client: st
 
 const s = (id: string, level: DrillScenario["level"], client: string, prompt: string, need: DrillStep, pivot: DrillStep): DrillScenario => ({ id, level, client, prompt, need, pivot });
 
+// Answers follow KJ's Needs Analysis script: policy age decides the path first
+// (< 2 years → ask price, overpaying without veteran rates; 2+ years → ask what it's for),
+// then the pitch cheat sheet (under $40K → final expense inflation; over $50K → term conversion),
+// plus the prepaid funeral, body donation, VA/VGLI and work insurance rebuttals.
+const LT2 = "Under 2 years old — ask the price; they're likely overpaying because veteran benefits were never activated";
+const INFL = "2+ years old and under $40K — it won't keep up with final expense costs (Final Expense Inflation)";
+const TERM = "2+ years old and over $50K — almost certainly term that they'll likely outlive (Term Conversion)";
+const NONE = "They have no real need — wrap up the call";
+const opts = [LT2, INFL, TERM, NONE];
+const PRICE_FIX = "Ask the monthly price, ask \"Do you have cancer or anything as serious?\" and which company, explain the veteran benefits were never activated so they're overpaying, then transition to medical to beat the price";
+const INFL_FIX = "Ask \"Why only $__K, is that all you could get approved for?\" and about cancer, explain final expenses run $15–30K and rising with inflation, then transition to medical to fix it with veteran rates";
+const TERM_FIX = "Ask if they didn't qualify for whole life or the agent just signed them up for term, explain term pays nothing if they outlive it, ask about cancer and state benefits, then switch it to veteran burial coverage";
+const REPLACE_NOW = "Tell them to cancel their current policy today";
+const QUOTE_ONLY = "Skip the questions and read them a price";
+const fixes = [PRICE_FIX, INFL_FIX, TERM_FIX, REPLACE_NOW];
+
+const path = (answer: number, why: string): DrillStep => ({ options: opts, answer, why });
+const fix = (answer: number, why: string): DrillStep => ({ options: fixes, answer, why });
+
 export const NEEDS_DRILL: DrillScenario[] = [
   s("mary", "core", "Mary, 66", "Got a policy 8 months ago. Pays $92/month for $12,000 of whole life. She mainly wanted her kids not to pay for her funeral.",
-    { options: ["She's fully covered and needs nothing", "She's likely overpaying and may be in a graded / 2-year waiting period", "She needs a much larger policy for income replacement", "Her policy has expired"], answer: 1, why: "$92 for $12k at 66 is high. That price usually means a graded or guaranteed-issue plan, so her kids may get only premiums back if she passes in the first two years." },
-    { options: ["Tell her to cancel today", "Ask if there's a waiting period, run health questions, and see if she qualifies for day-one coverage — keep the old policy until the new one is approved", "Sell her a second policy on top without asking anything", "Leave it alone, it's whole life"], answer: 1, why: "Confirm the waiting period first, then qualify her. Never let a client drop coverage before new coverage is in force." }),
+    path(0, "8 months is under 2 years, so the age path wins: ask the price. $92/month for $12K means she's severely overpaying."),
+    fix(0, "\"They set you up with an open market policy but never activated your veteran benefits… you'd rather pay less for the same if not more coverage, so let's fix that.\" Then medical to beat the price.")),
   s("robert", "core", "Robert, 71", "Got a policy 7 years ago with $18,000 of coverage. Wants burial covered and something left for his daughter.",
-    { options: ["Nothing — 7 years means it's safe", "Find out if it's term (it may end soon) and whether $18k really covers burial plus a gift", "He's overpaying", "He needs disability insurance"], answer: 1, why: "Many policies bought in their 60s are term and end at 75–80. And burial alone can take most of $18k, leaving little for his daughter." },
-    { options: ["Replace it outright", "Confirm the policy type and end date, then add coverage to fill the gap for his daughter", "Tell him to save cash instead", "Skip to closing"], answer: 1, why: "His policy is past contestability — keep it. Supplement the gap instead of replacing." }),
+    path(1, "7 years old and $18K is under $40K → Final Expense Inflation. Skip asking the price."),
+    fix(1, "Final expenses run $15–30K and rising, so $18K won't cover burial and leave something for his daughter.")),
   s("linda", "core", "Linda, 63", "Got a policy 9 years ago: $100,000 for $78/month. Got it to protect her husband.",
-    { options: ["She's overinsured", "A $100k policy at that price is almost always term — it may expire soon and leave her husband with nothing", "She's in a waiting period", "She only needs burial coverage"], answer: 1, why: "$78 for $100k is term pricing. A 10-year term bought 9 years ago ends next year." },
-    { options: ["Ask when the term ends and set up permanent coverage now while she's healthy", "Tell her she's fine", "Cancel the term today", "Sell an annuity"], answer: 0, why: "Lock in permanent coverage before the term ends and before health changes. Keep the term running until the new policy is active." }),
+    path(2, "9 years old and $100K is over $50K → Term Conversion."),
+    fix(2, "Term only pays if she passes during the window; most people outlive it. Switch her to veteran burial coverage.")),
   s("james", "core", "James, 69", "Got a policy 4 years ago with $35,000. Wants burial covered and to leave his grandkids a little something.",
-    { options: ["He's past the 2-year period, so check the type — term may end before he does", "He's overpaying", "He's in a waiting period", "He doesn't need anything"], answer: 0, why: "4 years in means it's past contestability. The real risk is term coverage ending in his late 70s." },
-    { options: ["Replace it with a cheaper policy", "Confirm whether it's term or whole life and the end date; if permanent, keep it and only fill gaps", "Tell him to drop it", "Push a bigger policy"], answer: 1, why: "A good, permanent policy past contestability should stay. Your job is to confirm, not replace." }),
+    path(1, "4 years old and $35K is under $40K → Final Expense Inflation."),
+    fix(1, "At $35K it won't cover burial plus something for the grandkids long term once inflation hits.")),
   s("barbara", "core", "Barbara, 74", "Says she doesn't need life insurance — she prepaid her funeral 5 years ago. No other coverage.",
-    { options: ["She's fully covered", "A prepaid funeral covers the service only — not medical bills, debts, cemetery costs, or travel for family", "She needs term life", "She's in a waiting period"], answer: 1, why: "Prepaid plans often leave out the plot, headstone, opening/closing, final medical bills and debts." },
-    { options: ["Thank her and hang up", "Ask what the plan doesn't cover and who pays the rest, then offer a small policy for those leftover costs", "Tell her to cancel the prepaid plan", "Sell a $250k policy"], answer: 1, why: "Respect what she already did. Find the gaps and size a policy for what's left." }),
+    { options: ["Prepaid funerals usually cover only the casket and service — and may not be honored if the funeral home closes or changes owners", "She's fully covered", "She needs term life", NONE], answer: 0, why: "Outside costs like the cemetery plot, digging the grave and medical bills still fall on her family." },
+    { options: ["Ask which funeral home, if it's paid off and how much she paid, explain what it doesn't cover, then go back to the IF NO questions", "Tell her to cancel the prepaid plan", "Thank her and hang up", QUOTE_ONLY], answer: 0, why: "\"That's why the veterans always recommend some type of permanent burial coverage… let's fix that.\" Then transition back to IF NO." }),
   s("carl", "core", "Carl, 68", "Plans to donate his body to science. No policy. His kids know his wishes.",
-    { options: ["He has no need", "Donation programs can turn bodies down (illness, autopsy, distance) — then his kids pay for everything", "He needs income replacement", "He's overpaying"], answer: 1, why: "Programs reject donations often. With no backup plan, the full cost falls on his kids at the worst time." },
-    { options: ["Argue against donating", "Honor his wish, ask 'What happens if they can't accept you?', and set up a small backup policy for transport, memorial and final bills", "Drop it", "Sell a large policy"], answer: 1, why: "Support his choice and protect his kids with a backup plan." }),
-  s("patricia", "core", "Patricia, 70", "Got a policy 1 year ago: $15,000 for $61/month. Your quote for the same coverage is slightly higher.",
-    { options: ["Replace it anyway", "Her policy is a better deal — the only question is whether it has a waiting period", "She needs more income", "She's overinsured"], answer: 1, why: "If your price is higher for the same coverage, replacing hurts her. Only check for a waiting period or gap." },
-    { options: ["Keep her policy, confirm it's day-one coverage, and only offer extra if there's a real gap", "Replace it to earn the sale", "Tell her to cancel", "Ignore the quote"], answer: 0, why: "Doing right by her builds trust and referrals. Never replace for a worse deal." }),
+    { options: ["Donation programs turn people down for many reasons, so he needs a backup plan", "He has no need", "He's overpaying", "He needs term life"], answer: 0, why: "He has to enroll and be accepted, and they can't take him if he dies 100+ miles from home, unwitnessed, in a medical-examiner case, when they're full, or with a communicable disease." },
+    { options: ["Ask if he has the membership card, explain how the program works and its exclusions, then position coverage as the backup plan", "Argue him out of donating", "Drop it", QUOTE_ONLY], answer: 0, why: "\"There's a lot of reasons why they can't take you, so that's why they always recommend having a backup plan.\"" }),
+  s("patricia", "core", "Patricia, 70", "Got a policy 1 year ago: $15,000 for $61/month. After quoting, your price is slightly higher for the same coverage.",
+    path(0, "1 year old → under 2 years, the price path. A first quote isn't the end — go through medical to qualify her for veteran rates."),
+    fix(0, "Ask about cancer and the company, then transition to medical to beat the price: same if not more coverage for less.")),
   s("derrick", "core", "Derrick, 58", "Has $75,000 through his job. No personal policy. Says he's covered.",
-    { options: ["He's covered for life", "Work coverage usually ends when he retires, quits or is let go — and it's often hard to keep", "He's in a waiting period", "He's overpaying"], answer: 1, why: "Group life is tied to the job. At 58, retirement is close, and coverage ends with it." },
-    { options: ["Ask what happens to it when he retires, then set up personal coverage he owns now while he's healthier", "Tell him to quit the job plan", "Agree and hang up", "Sell an annuity"], answer: 0, why: "Buying personal coverage now locks in better rates and health than waiting until retirement." }),
+    { options: ["Work coverage is group life owned by the employer — it ends when he quits, is laid off or retires", "He's covered for life", TERM, NONE], answer: 0, why: "It's not his, and it expires with his job." },
+    { options: ["Ask if he's still working or retired, explain group life expires, then ask: burial costs, leave money behind, or both?", "Tell him to drop the job plan", "Agree and hang up", QUOTE_ONLY], answer: 0, why: "\"They just want to make sure you have something you control that never expires.\" Then transition to medical / back to IF NO." }),
   s("gloria", "core", "Gloria, 77", "Got a policy 6 years ago with $10,000. Only wants cremation, doesn't care about leaving money.",
-    { options: ["She's underinsured", "She's likely covered — cremation usually costs well under $10k. Just confirm it's permanent", "She needs income replacement", "She's in a waiting period"], answer: 1, why: "Her goal is small and clear. The only real risk is if it's term and ends." },
-    { options: ["Confirm it's whole life, honor her wishes, and don't push extra coverage", "Sell her a bigger policy", "Replace it", "Tell her to cancel"], answer: 0, why: "Not every call is a sale. Confirming she's set builds trust." }),
+    path(1, "6 years old and $10K is under $40K → Final Expense Inflation."),
+    fix(1, "Ask \"Is that all you could get approved for?\" and explain final expense costs keep rising, so $10K may not cover everything long term.")),
   s("thomas", "core", "Thomas, 65", "Has $60,000 he bought 5 years ago for $49/month. Didn't want his wife dealing with funeral costs.",
-    { options: ["$60k for $49 at that age is term pricing — it may end before he needs it", "He's overpaying", "He's in a waiting period", "He's fully set"], answer: 0, why: "Permanent $60k at 60 costs much more than $49. That's term, and it will end." },
-    { options: ["Ask the end date and set up permanent final-expense coverage before it ends", "Tell him he's fine", "Cancel the term today", "Sell more term"], answer: 0, why: "He wants his wife protected at death, whenever it happens — that needs permanent coverage." }),
-  // Advanced bank
-  s("health-locked", "advanced", "Walter, 72", "Pays $95/month on an old $15,000 policy bought 9 years ago. Six months ago he was diagnosed with congestive heart failure and has diabetes with neuropathy.",
-    { options: ["He's overpaying — replace him", "His health now likely blocks day-one coverage elsewhere — his old policy is his best asset", "He needs term life", "He's in a waiting period"], answer: 1, why: "With CHF he would only qualify for guaranteed issue with a 2-year wait. Replacing would leave his family exposed." },
-    { options: ["Keep his policy in force, make sure premiums stay paid, and only add a small graded plan if there's a gap", "Replace it today", "Tell him to stop paying", "Sell a large term policy"], answer: 0, why: "Protecting existing coverage is the right call when health has changed." }),
-  s("debt", "advanced", "Denise, 67", "Has $10,000 whole life. Co-signed a $22,000 car loan for her son and has $8,000 on credit cards. Wants 'just burial'.",
-    { options: ["She's covered", "Her real need is burial plus debts that could land on her family", "She needs disability", "She's in a waiting period"], answer: 1, why: "A co-signed loan can become her son's full burden. 'Just burial' hides a bigger gap." },
-    { options: ["Ask who'd pay the loan and cards, then size coverage for burial plus debts while keeping her current policy", "Replace her policy", "Sell only $5k", "Ignore the debt"], answer: 0, why: "Uncover the hidden obligations, then size for them." }),
-  s("lapse", "advanced", "Henry, 70", "Has a $20,000 whole life policy from 15 years ago. Says he 'stopped paying a few months ago' because money's tight.",
-    { options: ["He's still covered", "His policy may be lapsed or in a grace / reinstatement window — he may have no coverage right now", "He's overpaying", "He's fine"], answer: 1, why: "Missed payments can lapse a policy. Reinstating an old policy is often far better than starting over." },
-    { options: ["Help him call the carrier about reinstatement or reduced paid-up options before writing anything new", "Write a new policy immediately", "Tell him nothing can be done", "Sell term"], answer: 0, why: "Save the old policy first; it has years of value and no new waiting period." }),
-  s("spouse", "advanced", "Ruth, 69", "Her husband's $50,000 policy names her as beneficiary. She has no coverage of her own. Husband is 75 with health issues.",
-    { options: ["She's set through her husband", "She has zero coverage on her own life — if she passes first, nothing pays her final expenses", "She's in a waiting period", "She's overinsured"], answer: 1, why: "Being a beneficiary isn't coverage. Her own death creates its own costs." },
-    { options: ["Set up her own final-expense policy and confirm who'd be her beneficiary", "Add her to his policy", "Tell her she's fine", "Replace his policy"], answer: 0, why: "Each person needs their own coverage." }),
-  s("beneficiary", "advanced", "George, 74", "Has $25,000 whole life from 12 years ago. His wife — the listed beneficiary — passed last year. He wants it to go to his grandson.",
-    { options: ["He needs a new policy", "The policy is fine but the beneficiary is outdated — money could go to his estate and probate", "He's overpaying", "He's in a waiting period"], answer: 1, why: "A deceased beneficiary sends the benefit through probate, delaying or reducing what his grandson gets." },
-    { options: ["Help him contact the carrier to update the beneficiary, and keep the policy", "Replace it to fix the beneficiary", "Cancel it", "Ignore it"], answer: 0, why: "A simple beneficiary change solves it. Replacing would waste years of value." }),
-  s("graded-near-end", "advanced", "Shirley, 68", "Got a guaranteed-issue $8,000 policy 22 months ago for $70/month. Her health has improved and she's off oxygen.",
-    { options: ["She's fine", "She's 2 months from full coverage on a pricey plan — and may now qualify for a better day-one plan", "She's lapsed", "She's overinsured"], answer: 1, why: "She's nearly past the waiting period, but her better health may open a cheaper day-one plan with more coverage." },
-    { options: ["Qualify her for a day-one plan; if approved, compare value — and never drop the old one until the new one is in force", "Cancel immediately", "Tell her nothing can be done", "Sell term"], answer: 0, why: "Weigh both options honestly, and never leave a gap in coverage." }),
+    path(2, "5 years old and $60K is over $50K → Term Conversion."),
+    fix(2, "Ask if he didn't qualify for whole life, explain he'll likely outlive the term, then switch to veteran burial coverage.")),
+  // Harder set — same script, trickier details
+  s("frank", "advanced", "Frank, 73", "Retired Army. Says \"I don't pay anything for my insurance\" — he has VA/VGLI coverage.",
+    { options: ["Once retired, VA coverage turns into term that gets more expensive every 5 years", "He's covered for free forever", INFL, NONE], answer: 0, why: "VGLI rises every 5 years and becomes unsustainable as he ages." },
+    { options: ["Thank him for his service, ask active or retired, ask if he got the updated veteran burial benefit and his branch, explain the 5-year increases and recommend a smaller permanent policy he owns", "Tell him to cancel VGLI", "Agree it's free and hang up", QUOTE_ONLY], answer: 0, why: "\"That's why the Veterans always recommend you have a smaller permanent policy you own.\"" }),
+  s("marcus", "advanced", "Marcus, 62", "Got a $55,000 policy 18 months ago.",
+    path(0, "Trap: it's over $50K, but it's under 2 years old — policy age decides first, so ask the price, not Term Conversion."),
+    fix(0, "Under 2 years: ask the monthly price, ask about cancer and the company, then medical to beat the price.")),
+  s("dorothy", "advanced", "Dorothy, 70", "Got a $25,000 policy 3 years ago. Says \"That's all they'd approve me for.\"",
+    path(1, "3 years old and under $40K → Final Expense Inflation."),
+    fix(1, "She just answered \"Is that all you could get approved for?\" — follow with \"Do you have cancer or anything as serious?\" and the inflation pitch.")),
+  s("evelyn", "advanced", "Evelyn, 68", "Has a prepaid funeral she's still making payments on. She heard the funeral home might be sold.",
+    { options: ["If the funeral home changes owners, they may not honor her prepaid — and it still leaves outside costs", "She's covered once it's paid off", INFL, NONE], answer: 0, why: "Ownership changes and outside costs (plot, grave digging, medical bills) are exactly the prepaid funeral risk." },
+    { options: ["Ask which funeral home, if it's paid off and how much she's paid, explain the risks, then go back to the IF NO questions", "Tell her to stop paying the funeral home", "Thank her and hang up", QUOTE_ONLY], answer: 0, why: "Then transition back to IF NO." }),
+  s("leon", "advanced", "Leon, 66", "Says \"I have insurance through my job.\" When you ask, he says he retired last spring.",
+    { options: ["Group life expires when you retire — his coverage has likely already ended", "He's covered", TERM, NONE], answer: 0, why: "Group life is tied to employment, and he's no longer employed." },
+    { options: ["Explain group life ends at retirement, then ask: burial costs, leave money behind, or both?", "Tell him he's fine", "Hang up", QUOTE_ONLY], answer: 0, why: "Move him into IF NO: priority, beneficiary, and why." }),
+  s("harold", "advanced", "Harold, 75", "Plans to donate his body to science. Spends half the year at his daughter's home 300 miles away.",
+    { options: ["If he dies 100+ miles from home, the program can't take him", "He has no need", INFL, NONE], answer: 0, why: "Distance is one of the exclusions, and he's away half the year." },
+    { options: ["Ask for his membership card, walk through the exclusions (distance, unwitnessed, medical examiner, full, communicable disease), then set up the backup plan", "Tell him not to travel", "Drop it", QUOTE_ONLY], answer: 0, why: "\"That's why they always recommend having a backup plan.\"" }),
+  s("ruth", "advanced", "Ruth, 69", "Says she doesn't have any coverage at all.",
+    { options: ["IF NO — she's still open, so build the need", NONE, LT2, TERM], answer: 0, why: "No coverage means the IF NO path." },
+    { options: ["Ask burial, leave money behind, or both; who's the beneficiary and their name; why she wants it; what stopped her before; then \"something is better than nothing\" and medical", "Read her a price right away", "Tell her to call back later", "Sell term"], answer: 0, why: "Make her explain her need and sell herself on it before medical." }),
 ];
 
 /** Score: a scenario counts as correct only when both steps are right. */
