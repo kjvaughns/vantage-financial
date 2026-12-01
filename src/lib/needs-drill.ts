@@ -74,6 +74,15 @@ export const NEEDS_DRILL: DrillScenario[] = [
   s("harold", "advanced", "Harold, 75", "Plans to donate his body to science. Spends half the year at his daughter's home 300 miles away.",
     { options: ["If he dies 100+ miles from home, the program can't take him", "He has no need", INFL, NONE], answer: 0, why: "Distance is one of the exclusions, and he's away half the year." },
     { options: ["Ask for his membership card, walk through the exclusions (distance, unwitnessed, medical examiner, full, communicable disease), then set up the backup plan", "Tell him not to travel", "Drop it", QUOTE_ONLY], answer: 0, why: "\"That's why they always recommend having a backup plan.\"" }),
+  s("gwen", "advanced", "Gwen, 67", "Got a $30,000 whole life policy 20 months ago. Says she loves it and the price never goes up.",
+    path(0, "Trap: under $40K and whole life, but it's only 20 months old — policy age decides first, so ask the price."),
+    fix(0, "Under 2 years: ask the monthly price, ask about cancer and the company, explain veteran benefits were never activated, then medical to beat the price.")),
+  s("earl", "advanced", "Earl, 72", "Got a $150,000 policy 12 years ago to cover his mortgage. The house is paid off now.",
+    path(2, "12 years old and well over $50K → Term Conversion, no matter why he bought it."),
+    fix(2, "Ask if he didn't qualify for whole life or was just signed up for term, explain he'll likely outlive it, ask about cancer, then switch to veteran burial coverage.")),
+  s("nadine", "advanced", "Nadine, 64", "Got a $20,000 policy 26 months ago. Says \"It's whole life, so I'm all set.\"",
+    path(1, "Trap: 26 months is over 2 years, and $20K is under $40K → Final Expense Inflation, even though it's whole life."),
+    fix(1, "Ask \"Why only $20K, is that all you could get approved for?\" and about cancer, explain final expenses run $15–30K and rising, then medical.")),
   s("ruth", "advanced", "Ruth, 69", "Says she doesn't have any coverage at all.",
     { options: ["IF NO — she's still open, so build the need", NONE, LT2, TERM], answer: 0, why: "No coverage means the IF NO path." },
     { options: ["Ask burial, leave money behind, or both; who's the beneficiary and their name; why she wants it; what stopped her before; then \"something is better than nothing\" and medical", "Read her a price right away", "Tell her to call back later", "Sell term"], answer: 0, why: "Make her explain her need and sell herself on it before medical." }),
@@ -85,7 +94,40 @@ export function scoreDrill(results: { need: boolean; pivot: boolean }[]) {
   return { correct, total: results.length, percent: results.length ? Math.round((correct / results.length) * 100) : 0 };
 }
 
-/** The drill lives on Monday's Needs Analysis day only. */
+/** Harder scenarios per daily set, by weekday: Monday is all core, Friday all harder. */
+const HARD_BY_DAY: Record<string, number> = { monday: 0, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
+export const DAILY_SET_SIZE = 5;
+
+export function hardCountForDay(dayLabel?: string | null) {
+  const key = Object.keys(HARD_BY_DAY).find((d) => new RegExp(d, "i").test(dayLabel ?? ""));
+  return key ? HARD_BY_DAY[key]! : 2;
+}
+
+function seeded(seed: string) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
+}
+function shuffled<T>(items: T[], rand: () => number) {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j]!, a[i]!]; }
+  return a;
+}
+function shuffleStep(step: DrillStep, rand: () => number): DrillStep {
+  const order = shuffled(step.options.map((_, n) => n), rand);
+  return { ...step, options: order.map((n) => step.options[n]!), answer: order.indexOf(step.answer) };
+}
+
+/** The fixed 5-scenario set for one training day: same every visit, harder as the week goes on. */
+export function dailyDrillSet(seed: string, dayLabel?: string | null): DrillScenario[] {
+  const rand = seeded(seed);
+  const hard = hardCountForDay(dayLabel);
+  const pick = (level: DrillScenario["level"], n: number) => shuffled(NEEDS_DRILL.filter((x) => x.level === level), rand).slice(0, n);
+  return shuffled([...pick("core", DAILY_SET_SIZE - hard), ...pick("advanced", hard)], rand)
+    .map((x) => ({ ...x, need: shuffleStep(x.need, rand), pivot: shuffleStep(x.pivot, rand) }));
+}
+
+/** Legacy check for Monday's Needs Analysis day. */
 export function isNeedsAnalysisDay(day: { title?: string | null; day_label?: string | null }) {
   return /needs/i.test(day.title ?? "") && /monday/i.test(day.day_label ?? "");
 }
