@@ -10,10 +10,13 @@ export const roleplaySetupSchema = z.object({
 export type RoleplaySetup = Omit<z.infer<typeof roleplaySetupSchema>, "practiceOnly"> & { practiceOnly?: boolean };
 export type RoleplayTranscript = { speaker: "Agent" | "Prospect"; text: string; start: number; end: number };
 export const OFFICIAL_ROLEPLAY_DIFFICULTY = "intermediate";
+export function homeworkDifficulty(day: { day_label?: string | null; slug?: string; is_release?: boolean }): "intermediate" | "advanced" {
+  return day.is_release || /\b(wednesday|thursday)\b/i.test(`${day.day_label ?? ""} ${day.slug ?? ""}`) ? "advanced" : OFFICIAL_ROLEPLAY_DIFFICULTY;
+}
 export const MAX_ROLEPLAY_BYTES = 100 * 1024 * 1024;
 
-export function canSubmitRoleplay(attempt: { difficulty: string; status: string; reviewStatus: string | null; submissionId: string | null; practiceOnly?: boolean }) {
-  return !attempt.practiceOnly && attempt.difficulty === OFFICIAL_ROLEPLAY_DIFFICULTY && attempt.status === "ready" && attempt.reviewStatus === "done" && !attempt.submissionId;
+export function canSubmitRoleplay(attempt: { difficulty: string; status: string; reviewStatus: string | null; submissionId: string | null; practiceOnly?: boolean }, requiredDifficulty: string = OFFICIAL_ROLEPLAY_DIFFICULTY) {
+  return !attempt.practiceOnly && attempt.difficulty === requiredDifficulty && attempt.status === "ready" && attempt.reviewStatus === "done" && !attempt.submissionId;
 }
 
 export function recordingExtension(mime: string) {

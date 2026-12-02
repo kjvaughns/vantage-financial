@@ -334,7 +334,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Every attempt records automatically. Submit an If Yes (has coverage) recording and an If No (no coverage) recording{day.is_release ? " for release review" : " for homework"}. You can practice as many times as you like.</p>
           {!practiceReady && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock size={14} /> {knowledge.error ? "Knowledge check unavailable. Retry before practicing." : knowledge.isLoading ? "Checking quiz progress…" : "Pass the quiz to unlock the roleplay."}</p>}
-          {practiceReady && <VoicePractice dayId={day.id} isRelease={day.is_release} canSubmit={state !== "approved"} pending={pending} />}
+          {practiceReady && <VoicePractice dayId={day.id} dayLabel={day.day_label} daySlug={day.slug} isRelease={day.is_release} canSubmit={state !== "approved"} pending={pending} />}
           {day.checklist?.length > 0 && (
             <ul className="list-disc space-y-1 pl-5">{day.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
           )}
