@@ -8,7 +8,7 @@ export const PROSPECT_TTS_MODEL = "eleven_v3_conversational";
 
 export function prospectVoiceSettings(scenario: ProspectScenario) {
   const style = scenario.speakingStyle;
-  return { voice_id: prospectVoice(scenario), speed: style.speed, stability: style.stability, similarity_boost: 0.75 };
+  return { voice_id: prospectVoice(scenario), speed: style.speed, stability: style.stability, similarity_boost: 0.9 };
 }
 
 // Natural American Voice Library voices; agents reject live-moderated voices, so check before adding (added to the ElevenLabs account), grouped by client age/gender.

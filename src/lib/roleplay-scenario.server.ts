@@ -113,10 +113,10 @@ export type ProspectScenario = ReturnType<typeof createProspectScenario>;
 
 /** Voice delivery per persona: speed/stability stay inside natural, live-safe ranges. */
 export const SPEAKING_STYLES = [
-  { id: "slow", label: "Slow and gentle; pauses to think, trails off when unsure", speed: 0.9, stability: 0.4 },
-  { id: "steady", label: "Steady and matter-of-fact; plain short answers", speed: 1.0, stability: 0.5 },
-  { id: "quick", label: "Quick and a little impatient; clipped replies, speeds up when bored", speed: 1.08, stability: 0.33 },
-  { id: "warm", label: "Warm and expressive; tone lifts when comfortable, flattens when wary", speed: 0.97, stability: 0.3 },
+  { id: "slow", label: "Slow and gentle; pauses to think, trails off when unsure", speed: 0.9, stability: 0.6 },
+  { id: "steady", label: "Steady and matter-of-fact; plain short answers", speed: 1.0, stability: 0.65 },
+  { id: "quick", label: "Quick and a little impatient; clipped replies, speeds up when bored", speed: 1.08, stability: 0.55 },
+  { id: "warm", label: "Warm and expressive; tone lifts when comfortable, flattens when wary", speed: 0.97, stability: 0.55 },
 ] as const;
 
 /** Only lead-sheet fields leave the server; scenario answers and learning stay private. */

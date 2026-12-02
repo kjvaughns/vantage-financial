@@ -4,6 +4,15 @@ import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectV
 
 describe("ElevenLabs prospect roleplay", () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it("always gives female clients a female voice and male clients a male voice", () => {
+    const female = new Set<string>([...PROSPECT_VOICES.female, ...PROSPECT_VOICES.olderFemale]);
+    for (let i = 0; i < 300; i++) {
+      const sc = createProspectScenario({ difficulty: "beginner" } as never);
+      const tts = prospectInitiation(sc).conversation_config_override.tts;
+      expect(female.has(tts.voice_id)).toBe(sc.client.gender === "female");
+      expect(tts.voice_id).toBe(prospectVoice(sc));
+    }
+  });
   it("allows 45-minute conversations for new agents", () => {
     expect(prospectAgentConfig().conversation_config.conversation.max_duration_seconds).toBe(2700);
   });
@@ -53,7 +62,7 @@ describe("ElevenLabs prospect roleplay", () => {
 describe("prospect voice cadence", () => {
   it("keeps every speaking style in a natural, live-safe range", async () => {
     const { SPEAKING_STYLES } = await import("./roleplay-scenario.server");
-    for (const s of SPEAKING_STYLES) { expect(s.speed).toBeGreaterThanOrEqual(0.88); expect(s.speed).toBeLessThanOrEqual(1.1); expect(s.stability).toBeGreaterThanOrEqual(0.3); expect(s.stability).toBeLessThanOrEqual(0.55); }
+    for (const s of SPEAKING_STYLES) { expect(s.speed).toBeGreaterThanOrEqual(0.88); expect(s.speed).toBeLessThanOrEqual(1.1); expect(s.stability).toBeGreaterThanOrEqual(0.55); expect(s.stability).toBeLessThanOrEqual(0.7); }
   });
   it("sends the persona's pace and tone with the voice", async () => {
     const { createProspectScenario } = await import("./roleplay-scenario.server");
