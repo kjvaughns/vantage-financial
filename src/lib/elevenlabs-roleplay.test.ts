@@ -19,6 +19,7 @@ describe("ElevenLabs prospect roleplay", () => {
       expect(ADVANCED_INTRO_REACTIONS).toContain(adv.introReaction);
       const prompt = prospectInitiation(adv).conversation_config_override.agent.prompt.prompt;
       expect(prompt).toContain("ADVANCED INTRO");
+      expect(prompt).toContain("CURSING");
       expect(prompt).not.toContain("cooperate after reasonable reassurance");
     }
     for (const difficulty of ["beginner", "intermediate"]) {
