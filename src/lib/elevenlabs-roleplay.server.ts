@@ -49,7 +49,7 @@ export function prospectAgentConfig() {
     conversation_config: {
       agent: { first_message: "Hello?", language: "en", prompt: prospectModelConfig() },
       tts: { voice_id: DEFAULT_PROSPECT_VOICE, model_id: PROSPECT_TTS_MODEL, agent_output_audio_format: "pcm_16000", stability: 0.45, similarity_boost: 0.75, speed: 1 },
-      conversation: { max_duration_seconds: 2700, client_events: ["audio", "interruption", "user_transcript", "agent_response", "agent_response_correction"] },
+      conversation: { max_duration_seconds: 1800, client_events: ["audio", "interruption", "user_transcript", "agent_response", "agent_response_correction"] },
     },
     platform_settings: {
       auth: { enable_auth: true },
