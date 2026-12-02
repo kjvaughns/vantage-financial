@@ -36,7 +36,7 @@ describe("ElevenLabs prospect roleplay", () => {
       const sc = createProspectScenario({ difficulty: "advanced" } as never);
       expect(ADVANCED_INTRO_REACTIONS).toContain(sc.introReaction);
       expect(ADVANCED_PERSONALITIES).toContain(sc.personality);
-      expect(["immediate_hangup", "hair_trigger", "relentless"]).toContain(sc.advancedDisposition);
+      expect(["confused", "scam_wary", "burned_before"]).toContain(sc.advancedDisposition);
       if (sc.advancedDisposition) dispositions.add(sc.advancedDisposition);
       expect(publicProspectClient(sc)).not.toHaveProperty("advancedDisposition");
     }

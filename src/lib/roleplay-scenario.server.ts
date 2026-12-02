@@ -6,7 +6,7 @@ export const INTERMEDIATE_PERSONALITIES = ["Rude and impatient; hates sales call
 export const INTERMEDIATE_INTRO_REACTIONS = ["Irritated: gets these calls every day and wants them to stop", "Hostile: assumes it's a scam and says so", "Dismissive: repeats \"I'm good\" and \"not interested\"", "Angry: demands to be taken off the list"];
 
 export const ADVANCED_PERSONALITIES = ["Explosive and unreasonable; refuses to hear a sales pitch", "Aggressively sarcastic; rejects even clear explanations", "Hair-trigger temper; cuts callers off and hangs up", "Relentlessly combative; every answer becomes another objection"];
-export const ADVANCED_INTRO_REACTIONS = ["Furious: immediately demands the calls stop", "Explosive: curses and dismisses the first explanation", "Unreasonable: repeats no and interrupts any pitch", "Combative: accuses the caller of wasting their time"];
+export const ADVANCED_INTRO_REACTIONS = ["Confused and suspicious: doesn't remember requesting anything and assumes a scam", "Skeptical: demands to know how the caller got the number before listening", "Lost: misunderstands the first explanation and gets frustrated", "Burned before: says the last agent lied and expects the same"];
 
 export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
   const pick = <T,>(items: readonly T[]): T => {
@@ -111,7 +111,7 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
       anchor: pick(["Restoring an old pickup in the garage", "A loud beagle that barks at the mailman", "Grandkids who play travel softball", "Grows heirloom tomatoes out back", "Bass fishing at the lake on weekends", "Volunteers at church on Wednesdays", "Diehard college football fan", "Fixes up birdhouses for neighbors"]),
       hometown: pick(["Small town, moved for work years ago", "Born and raised in this same city", "Grew up on a farm out in the country", "Military brat who never stayed anywhere long"]),
     },
-    ...(setup.difficulty === "advanced" ? { advancedDisposition: pick(["immediate_hangup", "hair_trigger", "relentless"] as const) } : {}),
+    ...(setup.difficulty === "advanced" ? { advancedDisposition: pick(["confused", "scam_wary", "burned_before"] as const) } : {}),
     difficulty: setup.difficulty,
     leadType: setup.leadType,
   };
