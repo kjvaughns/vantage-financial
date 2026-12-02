@@ -97,6 +97,14 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     sensitiveConcerns: { socialSecurity: pick(["Why do they need my Social?", "I don't usually give that out over the phone.", "Cooperate immediately"]), banking: pick(["Is that going to come out every month?", "Can't I just pay with a card?", "Cooperate immediately"]) },
     motivation: pick(["Not leaving funeral costs to children", "Leaving something for a spouse", "Making sure burial costs are handled", "A friend just passed and the family struggled to pay for it", "Wants to leave a little something for the grandkids", "Paid for a sibling's funeral and doesn't want family to go through that", "Not sure yet; mostly curious what the veteran benefit is"]),
     objection: pick(["Worries about monthly affordability", "Wants to discuss with family", "Is unsure who is calling", "Had a prior agent who never followed up", "Thinks the VA already covers burial", "Is busy and wants a call back later", "Got burned by a policy that raised its price", "Thinks they are too old or unhealthy to qualify"]),
+    backstory: {
+      career: pick(["30 years as a diesel mechanic", "Retired postal carrier", "Drove interstate trucks for 25 years", "Telephone lineman until a bad shoulder retired them", "County clerk's office for 22 years", "Ran a small HVAC business", "School cafeteria manager", "Machinist at a plant that closed"]),
+      service: setup.leadType === "veteran"
+        ? pick(["Army motor pool mechanic stationed in Germany", "Navy boiler technician aboard a carrier", "Marine stationed at Camp Lejeune", "Air Force aircraft maintenance in Texas", "Army infantry, did a tour overseas", "Navy Seabee building runways"])
+        : "Never served",
+      anchor: pick(["Restoring an old pickup in the garage", "A loud beagle that barks at the mailman", "Grandkids who play travel softball", "Grows heirloom tomatoes out back", "Bass fishing at the lake on weekends", "Volunteers at church on Wednesdays", "Diehard college football fan", "Fixes up birdhouses for neighbors"]),
+      hometown: pick(["Small town, moved for work years ago", "Born and raised in this same city", "Grew up on a farm out in the country", "Military brat who never stayed anywhere long"]),
+    },
     difficulty: setup.difficulty,
     leadType: setup.leadType,
   };

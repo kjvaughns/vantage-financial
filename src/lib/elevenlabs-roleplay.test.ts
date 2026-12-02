@@ -62,4 +62,15 @@ describe("prospect voice cadence", () => {
     expect(tts.speed).toBe(sc.speakingStyle.speed);
     expect(tts.stability).toBe(sc.speakingStyle.stability);
   });
+  it("gives Advanced a sustained objection gauntlet that other levels skip", () => {
+    const prompt = prospectInitiation(createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "advanced", coverage: "with" })).conversation_config_override.agent.prompt.prompt;
+    expect(prompt).toContain('ADVANCED GAUNTLET (applies ONLY when your stored difficulty is "advanced"');
+    expect(prompt).toContain('"advancedFumblesBeforeHangUp":3');
+  });
+  it("keeps the hidden backstory server-side and off the lead sheet", async () => {
+    const { publicProspectClient } = await import("./roleplay-scenario.server");
+    const s = createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "advanced", coverage: "with" });
+    expect(s.backstory.career).toBeTruthy();
+    expect(JSON.stringify(publicProspectClient(s))).not.toContain(s.backstory.career);
+  });
 });
