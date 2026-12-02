@@ -2,6 +2,9 @@ import type { RoleplaySetup } from "./roleplay";
 import type { RoleplayClient } from "./roleplay-client";
 import { prospectBehaviorInstructions, prospectRules } from "./prospect-rules.server";
 
+export const ADVANCED_PERSONALITIES = ["Rude and impatient; hates sales calls and says so", "Gruff old-school veteran; short-tempered, respects only confidence", "Sarcastic; mocks scripted lines", "Irritable and distracted; keeps trying to get off the phone"];
+export const ADVANCED_INTRO_REACTIONS = ["Irritated: gets these calls every day and wants them to stop", "Hostile: assumes it's a scam and says so", "Dismissive: repeats \"I'm good\" and \"not interested\"", "Angry: demands to be taken off the list"];
+
 export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
   const pick = <T,>(items: readonly T[]): T => {
     const random = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
@@ -87,11 +90,11 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date()) {
     ...finances,
     leadRecall: pick(["Remembers requesting veteran benefit information online", "Vaguely remembers a benefit information form", "Does not remember submitting information; is willing to listen"]),
     priorCalls: pick(["Has received several similar calls", "Has received one similar call", "Does not recall a similar call"]),
-    personality: pick(["Warm but cautious; patient with clear explanations", "Quiet and practical; answers briefly", "Talkative when comfortable; mildly impatient with jargon", "Gruff at first, loosens up once respected", "Distracted; TV on in the background, asks you to repeat things", "Friendly joker who drifts into small talk", "Polite but guarded; wants to know who you are before sharing"]),
-    introReaction: pick(["Confused: doesn't remember any form and asks who this is", "Suspicious: asks if this is a sales call or a scam", "Annoyed: says they get these calls all the time", "Busy: tries to get off the phone quickly", "Mixed up: thinks you're calling from the VA or their doctor's office", "Defensive: asks how you got their number", "Dismissive: says they're already taken care of"]),
+    personality: setup.difficulty === "advanced" ? pick(ADVANCED_PERSONALITIES) : pick(["Warm but cautious; patient with clear explanations", "Quiet and practical; answers briefly", "Talkative when comfortable; mildly impatient with jargon", "Gruff at first, loosens up once respected", "Distracted; TV on in the background, asks you to repeat things", "Friendly joker who drifts into small talk", "Polite but guarded; wants to know who you are before sharing"]),
+    introReaction: setup.difficulty === "advanced" ? pick(ADVANCED_INTRO_REACTIONS) : pick(["Confused: doesn't remember any form and asks who this is", "Suspicious: asks if this is a sales call or a scam", "Annoyed: says they get these calls all the time", "Busy: tries to get off the phone quickly", "Mixed up: thinks you're calling from the VA or their doctor's office", "Defensive: asks how you got their number", "Dismissive: says they're already taken care of"]),
     currentSituation: pick(["Just got home from errands", "In the middle of watching a game", "Was expecting a call from the doctor's office", "Sitting on the porch; relaxed", "Cooking dinner; a little rushed", "Had a long day and is tired"]),
     speakingStyle: pick(age >= 75 ? SPEAKING_STYLES.filter(x => x.id !== "quick") : SPEAKING_STYLES),
-    skepticism: pick(["Mild", "Moderate", "Initially cautious because of a past unwanted call"]),
+    skepticism: setup.difficulty === "advanced" ? "High; assumes every caller is a scammer or telemarketer" : pick(["Mild", "Moderate", "Initially cautious because of a past unwanted call"]),
     fictionalSsn: `${pick(Array.from({ length: prospectRules.ssnPrefix.max - prospectRules.ssnPrefix.min + 1 }, (_, i) => prospectRules.ssnPrefix.min + i))}-${String(pick(Array.from({ length: 100 }, (_, i) => i))).padStart(2, "0")}-${String(pick(Array.from({ length: 10000 }, (_, i) => i))).padStart(4, "0")}`,
     banking: { accountHolder: `${firstName} ${lastName}`, bankName: pick(["Chase", "Wells Fargo", "Bank of America"]), accountType: pick(["Checking", "Savings"]), routingNumber: prospectRules.routingNumber, accountNumber: prospectRules.accountNumber, preferredDraftDay: pick([3, 10, 15, 20]) },
     sensitiveConcerns: { socialSecurity: pick(["Why do they need my Social?", "I don't usually give that out over the phone.", "Cooperate immediately"]), banking: pick(["Is that going to come out every month?", "Can't I just pay with a card?", "Cooperate immediately"]) },

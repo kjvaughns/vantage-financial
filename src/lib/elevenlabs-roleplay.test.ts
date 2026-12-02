@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProspectScenario } from "./roleplay-scenario.server";
+import { createProspectScenario, ADVANCED_INTRO_REACTIONS } from "./roleplay-scenario.server";
 import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectVoice, PROSPECT_VOICES, DEFAULT_PROSPECT_VOICE } from "./elevenlabs-roleplay.server";
 
 describe("ElevenLabs prospect roleplay", () => {
@@ -11,6 +11,20 @@ describe("ElevenLabs prospect roleplay", () => {
       const tts = prospectInitiation(sc).conversation_config_override.tts;
       expect(female.has(tts.voice_id)).toBe(sc.client.gender === "female");
       expect(tts.voice_id).toBe(prospectVoice(sc));
+    }
+  });
+  it("makes Advanced clients hostile at the intro", () => {
+    for (let i = 0; i < 50; i++) {
+      const adv = createProspectScenario({ difficulty: "advanced" } as never);
+      expect(ADVANCED_INTRO_REACTIONS).toContain(adv.introReaction);
+      const prompt = prospectInitiation(adv).conversation_config_override.agent.prompt.prompt;
+      expect(prompt).toContain("ADVANCED INTRO");
+      expect(prompt).not.toContain("cooperate after reasonable reassurance");
+    }
+    for (const difficulty of ["beginner", "intermediate"]) {
+      const sc = createProspectScenario({ difficulty } as never);
+      expect(ADVANCED_INTRO_REACTIONS).not.toContain(sc.introReaction);
+      expect(prospectInitiation(sc).conversation_config_override.agent.prompt.prompt).toContain("cooperate after reasonable reassurance");
     }
   });
   it("allows 45-minute conversations for new agents", () => {
