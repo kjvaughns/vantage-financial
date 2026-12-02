@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProspectScenario, ADVANCED_INTRO_REACTIONS } from "./roleplay-scenario.server";
+import { createProspectScenario, ADVANCED_INTRO_REACTIONS, INTERMEDIATE_INTRO_REACTIONS, INTERMEDIATE_PERSONALITIES, ADVANCED_PERSONALITIES } from "./roleplay-scenario.server";
 import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectVoice, PROSPECT_VOICES, DEFAULT_PROSPECT_VOICE } from "./elevenlabs-roleplay.server";
 
 describe("ElevenLabs prospect roleplay", () => {
@@ -13,20 +13,38 @@ describe("ElevenLabs prospect roleplay", () => {
       expect(tts.voice_id).toBe(prospectVoice(sc));
     }
   });
-  it("makes Advanced clients hostile at the intro", () => {
+  it("moves former Advanced hostile personas to Intermediate", () => {
     for (let i = 0; i < 50; i++) {
-      const adv = createProspectScenario({ difficulty: "advanced" } as never);
-      expect(ADVANCED_INTRO_REACTIONS).toContain(adv.introReaction);
-      const prompt = prospectInitiation(adv).conversation_config_override.agent.prompt.prompt;
-      expect(prompt).toContain("ADVANCED INTRO");
-      expect(prompt).toContain("CURSING");
-      expect(prompt).not.toContain("cooperate after reasonable reassurance");
+      const sc = createProspectScenario({ difficulty: "intermediate" } as never);
+      expect(INTERMEDIATE_INTRO_REACTIONS).toContain(sc.introReaction);
+      expect(INTERMEDIATE_PERSONALITIES).toContain(sc.personality);
+      expect(sc.advancedDisposition).toBeUndefined();
     }
-    for (const difficulty of ["beginner", "intermediate"]) {
-      const sc = createProspectScenario({ difficulty } as never);
+  });
+  it("keeps Beginner moderate without hostile persona pools or hangup dispositions", () => {
+    for (let i = 0; i < 50; i++) {
+      const sc = createProspectScenario({ difficulty: "beginner" } as never);
+      expect(INTERMEDIATE_INTRO_REACTIONS).not.toContain(sc.introReaction);
       expect(ADVANCED_INTRO_REACTIONS).not.toContain(sc.introReaction);
-      expect(prospectInitiation(sc).conversation_config_override.agent.prompt.prompt).toContain("cooperate after reasonable reassurance");
+      expect(sc.advancedDisposition).toBeUndefined();
     }
+  });
+  it("gives new Advanced extreme personas and a private actual-hangup disposition", async () => {
+    const { publicProspectClient } = await import("./roleplay-scenario.server");
+    const dispositions = new Set<string>();
+    for (let i = 0; i < 150; i++) {
+      const sc = createProspectScenario({ difficulty: "advanced" } as never);
+      expect(ADVANCED_INTRO_REACTIONS).toContain(sc.introReaction);
+      expect(ADVANCED_PERSONALITIES).toContain(sc.personality);
+      expect(["immediate_hangup", "hair_trigger", "relentless"]).toContain(sc.advancedDisposition);
+      if (sc.advancedDisposition) dispositions.add(sc.advancedDisposition);
+      expect(publicProspectClient(sc)).not.toHaveProperty("advancedDisposition");
+    }
+    expect(dispositions.size).toBe(3);
+  });
+  it("enables provider-native end_call for real hangups", () => {
+    expect(prospectModelConfig().built_in_tools.end_call.params.system_tool_type).toBe("end_call");
+    expect(prospectAgentConfig().conversation_config.agent.prompt.built_in_tools.end_call.type).toBe("system");
   });
   it("allows 30-minute conversations for new agents", () => {
     expect(prospectAgentConfig().conversation_config.conversation.max_duration_seconds).toBe(1800);
@@ -42,6 +60,7 @@ describe("ElevenLabs prospect roleplay", () => {
     const update = request.mock.calls[1]?.[1] as RequestInit | undefined;
     if (typeof update?.body !== "string") throw new Error("Existing agent update missing");
     expect(JSON.parse(update.body).conversation_config.conversation.max_duration_seconds).toBe(1800);
+    expect(JSON.parse(update.body).conversation_config.agent.prompt.built_in_tools.end_call.params.system_tool_type).toBe("end_call");
   });
   const generated = createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "intermediate", coverage: "without" });
   const scenario = { ...generated, firstName: "Robert", age: 59, client: { ...generated.client, firstName: "Robert", age: 59, gender: "male" as const } };
@@ -86,10 +105,15 @@ describe("prospect voice cadence", () => {
     expect(tts.speed).toBe(sc.speakingStyle.speed);
     expect(tts.stability).toBe(sc.speakingStyle.stability);
   });
-  it("gives Advanced a sustained objection gauntlet that other levels skip", () => {
-    const prompt = prospectInitiation(createProspectScenario({ dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran", difficulty: "advanced", coverage: "with" })).conversation_config_override.agent.prompt.prompt;
-    expect(prompt).toContain('ADVANCED GAUNTLET (applies ONLY when your stored difficulty is "advanced"');
-    expect(prompt).toContain('"advancedFumblesBeforeHangUp":3');
+  it("isolates the selected difficulty rules and raises Advanced resistance above the former level", async () => {
+    const { prospectRules, getProspectBehaviorInstructions } = await import("./prospect-rules.server");
+    expect(prospectRules.moderateObjections).toEqual({ min: 2, max: 4 });
+    expect(prospectRules.intermediateObjections).toEqual({ min: 6, max: 10 });
+    expect(prospectRules.advancedObjections).toEqual({ min: 10, max: 16 });
+    expect(getProspectBehaviorInstructions("beginner")).not.toContain("INTERMEDIATE GAUNTLET");
+    expect(getProspectBehaviorInstructions("intermediate")).toContain("INTERMEDIATE GAUNTLET");
+    expect(getProspectBehaviorInstructions("advanced")).not.toContain("never be impossible");
+    expect(getProspectBehaviorInstructions("advanced")).not.toContain("INTERMEDIATE GAUNTLET");
   });
   it("keeps the hidden backstory server-side and off the lead sheet", async () => {
     const { publicProspectClient } = await import("./roleplay-scenario.server");
