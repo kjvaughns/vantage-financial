@@ -35,14 +35,20 @@ export async function applyAccountAction(admin: any, userId: string, action: Acc
   const { data: r, error } = await admin.from("dialer_requests").select("*").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!r) throw new Error("This agent has no dialer account yet.");
-  const { readSheet, locateRow, writeAccountStatus } = await import("./sheets.server");
+  const { readSheet, locateRow, writeAccountStatus, writeRequestStatus } = await import("./sheets.server");
   const hit = locateRow(await readSheet(), r.sheet_row, r.agent_name);
   const sheetStatus = action === "pause" ? "paused" : action === "terminate" ? "terminated" : "active";
-  if (hit) await writeAccountStatus(hit.row, ACCOUNT_SHEET_LABEL[sheetStatus]);
+  if (hit) {
+    await writeAccountStatus(hit.row, ACCOUNT_SHEET_LABEL[sheetStatus]);
+    // Column G may still say Done from an older login/update request. This account
+    // action is a new task for Justin and must not inherit that completed state.
+    await writeRequestStatus(hit.row, "Request");
+  }
   const now = new Date().toISOString();
   const status = deriveDialerStatus(r.status, hit?.username || r.dialer_username, sheetStatus);
   const { error: ue } = await admin.from("dialer_requests").update({
-    status, account_action: action, account_action_at: now, updated_at: now, ...(hit ? { sheet_row: hit.row } : {}),
+    status, account_action: action, account_action_at: now, request_status: "requested",
+    changed_at: now, updated_at: now, ...(hit ? { sheet_row: hit.row } : {}),
   }).eq("id", r.id);
   if (ue) throw new Error(ue.message);
   await notifyAccountStatus(admin, r, action, { notifyJustin: true });
