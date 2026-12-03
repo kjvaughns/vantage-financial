@@ -6,7 +6,7 @@ import { AudioLines, Check, Download, Mic, MicOff, Phone, PhoneOff, Play, Rotate
 import { Badge, Button, Field, IconButton, Select, Textarea, btnClass, notify } from "@/components/portal/ui";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { usePracticeRecording } from "@/hooks/use-practice-recording";
-import { discardVoicePractice, finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
+import { discardVoicePractice, finishVoicePractice, getHomeworkDifficulties, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
 import { RESTART_WINDOW_SECONDS, allowedRoleplayDifficulties, appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
 import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
@@ -21,16 +21,20 @@ type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
 export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, practiceOnly = false, pending = [] }: { dayId: string; canSubmit: boolean; isRelease: boolean; dayLabel?: string | null; daySlug?: string; practiceOnly?: boolean; pending?: TrainingSubmission[] }) {
   const requiredDifficulty = homeworkDifficulty({ day_label: dayLabel ?? null, slug: daySlug ?? "", is_release: isRelease });
-  const allowedDifficulties = allowedRoleplayDifficulties(requiredDifficulty);
+  const rules = useQuery({ queryKey: ["homework-difficulties", dayId], queryFn: () => getHomeworkDifficulties({ data: { dayId } }), enabled: !practiceOnly });
+  // The server reads the stored day, matching preparation and submission checks; props are only a first-render fallback.
+  const allowedDifficulties = rules.data?.allowed ?? allowedRoleplayDifficulties(requiredDifficulty);
+  const lowestAllowed = allowedDifficulties[0] ?? requiredDifficulty;
   const difficultyLabel = allowedDifficulties.map(d => d === "beginner" ? "Beginner" : d === "advanced" ? "Advanced" : "Intermediate").join(" or ");
   const qc = useQueryClient();
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
   const submitFn = useServerFn(submitHomework);
   const discardFn = useServerFn(discardVoicePractice);
-  const dropNextRecording = useRef<(() => void) | null>(null);
-  const [setup, setSetup] = useState<Omit<RoleplaySetup, "dayId" | "practiceOnly">>({ leadType: "veteran", difficulty: practiceOnly ? "intermediate" : requiredDifficulty, coverage: "random" });
-  useEffect(() => { setSetup(s => ({ ...s, difficulty: practiceOnly ? "intermediate" : requiredDifficulty })); setPicked(null); }, [dayId, practiceOnly, requiredDifficulty]);
+  const sessions = useRef(new Map<string, { attemptId: string; profileId: string }>());
+  const discarded = useRef(new Set<string>());
+  const [setup, setSetup] = useState<Omit<RoleplaySetup, "dayId" | "practiceOnly">>({ leadType: "veteran", difficulty: practiceOnly ? "intermediate" : lowestAllowed, coverage: "random" });
+  useEffect(() => { setSetup(s => ({ ...s, difficulty: practiceOnly ? "intermediate" : lowestAllowed })); setPicked(null); }, [dayId, practiceOnly, lowestAllowed]);
   const [preparing, setPreparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -55,9 +59,10 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   }, []);
   useEffect(() => () => { if (downloadUrl) URL.revokeObjectURL(downloadUrl); }, [downloadUrl]);
 
-  const saveRecording = async (blob: Blob) => {
-    const current = session.current;
-    if (dropNextRecording.current) { const done = dropNextRecording.current; dropNextRecording.current = null; done(); return; }
+  const saveRecording = async (blob: Blob, owner: string | null) => {
+    // Each recording saves only against the attempt that produced it; discarded attempts' late recordings are dropped.
+    if (!owner || discarded.current.has(owner)) return;
+    const current = sessions.current.get(owner);
     if (!current) return;
     retained.current = blob;
     if (mounted.current) { setSaving(true); setSaveError(null); setDownloadUrl(URL.createObjectURL(blob)); }
@@ -80,7 +85,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     } catch (e) { if (mounted.current) setSaveError(e instanceof Error ? e.message : "Couldn't save the recording."); }
     finally { if (mounted.current) setSaving(false); }
   };
-  const recording = usePracticeRecording(blob => { void saveRecording(blob); });
+  const recording = usePracticeRecording((blob, owner) => { void saveRecording(blob, owner); });
   const handleEvent = (event: LiveEvent) => {
     if (event.type === "app.stopping" || event.type === "app.closed") { recording.stop(); recording.cancelPreparation(); }
     if ((event.type === "session.usage.updated" || event.type === "session.closed") && typeof event.usage?.seconds === "number") setUsage(Math.max(0, event.usage.seconds));
@@ -90,7 +95,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     }
     if (event.type === "app.closed") void qc.invalidateQueries({ queryKey: ["voice-practice"] });
   };
-  const voice = useLiveVoice({ onEvent: handleEvent, onStreams: recording.capture });
+  const voice = useLiveVoice({ onEvent: handleEvent, onStreams: (mic: MediaStream, playback: MediaStream) => recording.capture(mic, playback, session.current?.attemptId ?? null) });
   const active = ["connecting", "connected", "stopping"].includes(voice.status);
   useEffect(() => {
     if (client) clientCard.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -110,7 +115,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
       recording.prepare();
       const prepared = await prepareFn({ data: { dayId, practiceOnly, ...setup } });
       if (cancelled.current || !mounted.current) { recording.cancelPreparation(); voice.cancelAudio(); return; }
-      session.current = prepared;
+      session.current = prepared; sessions.current.set(prepared.attemptId, prepared);
       setClient(prepared.client);
       voice.start(prepared.ticket);
     } catch (e) { recording.cancelPreparation(); voice.cancelAudio(); notify.error("Couldn't start practice", e instanceof Error ? e.message : "Try again."); }
@@ -118,13 +123,11 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   };
   const restart = async () => {
     const current = session.current;
-    // The discarded call's recording arrives asynchronously; drop it before starting the next call.
-    const dropped = recording.recording ? new Promise<void>(resolve => { dropNextRecording.current = resolve; }) : Promise.resolve();
+    // The discarded call's recording may arrive later; it is bound to its own attempt and dropped.
+    if (current) discarded.current.add(current.attemptId);
     end();
     session.current = null; retained.current = null;
     setClient(null); setCaptions([]); setElapsed(0); setUsage(null);
-    await Promise.race([dropped, new Promise(resolve => setTimeout(resolve, 3000))]);
-    dropNextRecording.current = null;
     try { if (current) await discardFn({ data: { attemptId: current.attemptId } }); }
     catch (e) { notify.error("Couldn't discard that call", e instanceof Error ? e.message : "Try again."); return; }
     finally { void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
@@ -151,7 +154,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     {(voice.error || recording.error) && <p role="alert" className="text-sm text-destructive">{voice.error || recording.error}</p>}
     {usage !== null && <p className="text-xs text-muted-foreground">Voice usage: {usage.toFixed(0)} seconds{voice.finalized === false ? " · Final usage unconfirmed" : ""}</p>}
     {!!captions.length && active && <details><summary className="cursor-pointer text-xs text-muted-foreground">Live transcript</summary><div className="mt-2 max-h-48 overflow-y-auto space-y-2 text-sm">{captions.map((c, i) => <p key={i}><span className="font-medium text-primary">{c.speaker}: </span>{c.text}</p>)}</div></details>}
-    {saveError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{saveError}</p><Button disabled={saving} onClick={() => { if (retained.current) void saveRecording(retained.current); }}><RotateCcw size={14} /> Retry saving</Button>{downloadUrl && <a href={downloadUrl} download="vantage-roleplay.webm" className={btnClass("ghost", "sm")}><Download size={14} /> Download recording</a>}</div>}
+    {saveError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{saveError}</p><Button disabled={saving} onClick={() => { if (retained.current) void saveRecording(retained.current, session.current?.attemptId ?? null); }}><RotateCcw size={14} /> Retry saving</Button>{downloadUrl && <a href={downloadUrl} download="vantage-roleplay.webm" className={btnClass("ghost", "sm")}><Download size={14} /> Download recording</a>}</div>}
     {!practiceOnly && <div className="space-y-2 border-t border-border pt-5"><h3 className="font-semibold">04 / {isRelease ? "Submit for release review" : "Submit for homework"}</h3><p className="text-sm text-muted-foreground">Submit up to two {difficultyLabel} recordings: one If Yes (the client has coverage) and one If No (the client has no coverage). Choose the matching coverage scenario before starting each call. Practice as many times as you want and replace either submitted version while it is waiting for review.</p><Badge tone={full ? "amber" : "neutral"}>{pending.length} of 2 versions awaiting review</Badge></div>}
     <PracticeHistory requiredDifficulty={requiredDifficulty} dayId={practiceOnly ? undefined : dayId} practiceOnly={practiceOnly} canSubmit={canSubmit && !practiceOnly} picked={picked} onSelect={setPicked} showHeading={practiceOnly} />
     {picked && canSubmit && <div className="space-y-3 rounded-md border border-primary p-4">{!!pending.length && <Field label="Homework version"><Select aria-label="Homework version" value={replaceId} onChange={e => setReplaceId(e.target.value)}><option value="">{full ? "Choose a waiting version to replace" : "Add a second version"}</option>{pending.map((s, i) => <option key={s.id} value={s.id}>Replace version {i + 1} · {new Date(s.created_at).toLocaleString()}</option>)}</Select></Field>}<p className="text-sm text-muted-foreground">{replacing ? "Only this waiting version will be replaced. Your other version stays available for review." : full ? "Two versions are already waiting. Choose one to replace." : "This recording will be sent to your trainer. Unsubmitted attempts stay in your practice history."}</p><Field label="Note for your trainer (optional)"><Textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Button variant="primary" loading={submit.isPending} disabled={active || saving || (full && !replacing)} onClick={() => submit.mutate()}><Check size={14} /> {replacing ? "Replace this version" : isRelease ? "Submit for release review" : "Submit for homework"}</Button></div>}

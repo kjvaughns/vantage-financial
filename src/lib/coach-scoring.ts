@@ -102,6 +102,12 @@ export function expectedPillarsForDay(label: string | null | undefined): PillarK
   return PILLARS.map((p) => p.key);
 }
 
+/** Expected sections for a review: on-demand practice has no assignment, a linked training day decides, else the title. */
+export function expectedPillarsForReview(r: { source: string; title: string | null; dayLabel?: string | null; practiceOnly?: boolean }): PillarKey[] | undefined {
+  if (!["homework", "voice_practice"].includes(r.source) || r.practiceOnly) return undefined;
+  return expectedPillarsForDay(r.dayLabel ?? r.title);
+}
+
 /** Parse a monthly premium like "$54.50", "54.5" or "54 dollars and 50 cents" into cents; null when absent. */
 export function premiumCents(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) : null;

@@ -4,7 +4,7 @@ import { getProspectBehaviorInstructions, prospectRules } from "./prospect-rules
 export const PROSPECT_AGENT_NAME = "Vantage Academy Prospect v1";
 export const END_ROLEPLAY_MESSAGE = "__vantage_roleplay_end__";
 
-export const PROSPECT_TTS_MODEL = "eleven_v3_conversational";
+export const PROSPECT_TTS_MODEL = "eleven_v4_turbo";
 
 export function prospectVoiceSettings(scenario: ProspectScenario) {
   const style = scenario.speakingStyle;

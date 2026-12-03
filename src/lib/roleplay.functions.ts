@@ -72,3 +72,13 @@ export const discardVoicePractice = createServerFn({ method: "POST" }).middlewar
     if (delError) throw new Error("Couldn't restart the call.");
     return { ok: true };
   });
+
+/** Difficulties this training day accepts for homework, derived from the stored day exactly as preparation and submission do. */
+export const getHomeworkDifficulties = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ dayId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: day, error } = await context.supabase.from("training_days").select("day_label,slug,is_release").eq("id", data.dayId).maybeSingle();
+    if (error || !day) throw new Error("Training day unavailable.");
+    const { allowedRoleplayDifficulties, homeworkDifficulty } = await import("./roleplay");
+    return { allowed: [...allowedRoleplayDifficulties(homeworkDifficulty(day))] };
+  });

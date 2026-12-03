@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PILLARS, expectedPillarsForDay, overallScore, type PillarScores } from "@/lib/coach-scoring";
+import { PILLARS, expectedPillarsForReview, overallScore, type PillarScores } from "@/lib/coach-scoring";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -182,6 +182,9 @@ async function runScoring(sb: any, row: any) {
     gs.from("coach_reference_calls").select("title, transcript_text").eq("is_active", true).eq("status", "done").limit(3),
     gs.from("coach_settings").select("*").eq("id", true).maybeSingle(),
   ]);
+  // Use the call's real training assignment, never its display title, when it came from a roleplay attempt.
+  const { data: attempt } = await gs.from("training_roleplay_attempts").select("practice_only, training_days(day_label)").eq("review_id", row.id).maybeSingle();
+  const dayLabel = (attempt as any)?.training_days?.day_label ?? null;
   const segs = (row.transcript?.segments ?? []) as { start: number; text: string; speaker?: string | null }[];
   const result = await scoreCall({
     transcript: segs.length ? timedTranscript(segs) : row.transcript_text ?? "",
@@ -189,7 +192,7 @@ async function runScoring(sb: any, row: any) {
     references: (refs ?? []).map((r: any) => ({ title: r.title, transcript: r.transcript_text ?? "" })),
     rubricNotes: (settings?.rubric_notes ?? {}) as Record<string, string>,
     callType: row.call_type,
-    expectedPillars: ["homework", "voice_practice"].includes(row.source) ? expectedPillarsForDay(row.title) : undefined,
+    expectedPillars: expectedPillarsForReview({ source: row.source, title: row.title, dayLabel, practiceOnly: !!attempt?.practice_only }),
   });
   const overall = overallScore(result.pillars, (settings?.weights ?? {}) as Record<string, number>);
   await sb

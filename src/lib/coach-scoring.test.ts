@@ -61,3 +61,15 @@ describe("quote vs. solidification check", () => {
     expect(r.pillars.close.score).toBeNull();
   });
 });
+
+import { expectedPillarsForReview } from "./coach-scoring";
+describe("expectedPillarsForReview", () => {
+  it("uses the linked training day instead of the scorecard title", () => {
+    expect(expectedPillarsForReview({ source: "voice_practice", title: "AI practice · Intermediate", dayLabel: "Monday" })).toEqual(["intro", "needs_analysis", "rapport", "tonality", "script"]);
+    expect(expectedPillarsForReview({ source: "homework", title: "Homework", dayLabel: "Tuesday" })).toContain("social");
+    expect(expectedPillarsForReview({ source: "homework", title: "Homework", dayLabel: "Tuesday" })).not.toContain("close");
+  });
+  it("gives on-demand practice no homework expectations", () => {
+    expect(expectedPillarsForReview({ source: "voice_practice", title: "Monday practice", dayLabel: "Monday", practiceOnly: true })).toBeUndefined();
+  });
+});

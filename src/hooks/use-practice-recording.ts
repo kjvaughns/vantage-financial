@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Mix agent microphone and remote prospect tracks without capturing the user's speakers twice. */
-export function usePracticeRecording(onRecording: (blob: Blob) => void) {
+export function usePracticeRecording(onRecording: (blob: Blob, owner: string | null) => void) {
   const latest = useRef(onRecording);
   latest.current = onRecording;
   const recorder = useRef<MediaRecorder | null>(null);
@@ -21,7 +21,8 @@ export function usePracticeRecording(onRecording: (blob: Blob) => void) {
     void audio.resume();
     setError(null);
   };
-  const capture = (microphone: MediaStream, playback: MediaStream) => {
+  /** owner binds the finished recording to the attempt that produced it, even if it arrives after a restart. */
+  const capture = (microphone: MediaStream, playback: MediaStream, owner: string | null = null) => {
     try {
       const audio = context.current;
       if (!audio) throw new Error("Recording was not prepared.");
@@ -31,18 +32,19 @@ export function usePracticeRecording(onRecording: (blob: Blob) => void) {
       const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
       if (!mime) throw new Error("This browser can't record this call. Try Chrome or Safari.");
       const active = new MediaRecorder(destination.stream, { mimeType: mime });
-      chunks.current = [];
+      const parts: Blob[] = [];
+      chunks.current = parts;
       recorder.current = active;
-      active.ondataavailable = e => { if (e.data.size) chunks.current.push(e.data); };
+      active.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
       active.onerror = () => setError("The browser couldn't record this call.");
       active.onstop = () => {
         setRecording(false);
-        const blob = new Blob(chunks.current, { type: active.mimeType });
-        recorder.current = null;
+        const blob = new Blob(parts, { type: active.mimeType });
+        if (recorder.current === active) recorder.current = null;
         void audio.close();
-        context.current = null;
+        if (context.current === audio) context.current = null;
         destination.stream.getTracks().forEach(t => t.stop());
-        if (blob.size > 0) latest.current(blob);
+        if (blob.size > 0) latest.current(blob, owner);
       };
       active.start(1000);
       setRecording(true);
