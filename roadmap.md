@@ -1,10 +1,10 @@
 # Completed roleplay recovery
 - [x] Wait up to 20 seconds for provider history and recheck delayed hangups during saving; genuine disconnects remain practice-only.
-- [x] Recover Noel's two completed calls; both scorecards show 81/100 in the signed-in portal. These Intermediate calls remain ineligible for Wednesday's Advanced homework rule.
+- [x] Recover Noel's two completed calls; both scorecards show 81/100 in the signed-in portal. The revised Wednesday Intermediate rule now accepts their difficulty.
 - [x] 21 focused tests passed; latest app compilation clean. A new 20-minute live call was not exercised.
 
 # Homework difficulty
-- [x] Require Advanced for Wednesday and Thursday release submissions, preserving Monday/Tuesday and prior history.
+- [x] Original Wednesday Advanced rule implemented, then superseded by the revised day-specific requirements below; prior history is preserved.
 - [x] Match trainee defaults, eligible attempts and trainer guidance to each day.
 - [x] 17 focused tests passed; live database day rules and signed-in Wednesday/Thursday Advanced defaults verified, with Tuesday unchanged and no browser errors.
 - Full new-recording submission was not exercised; existing homework history remains unchanged.
@@ -13,3 +13,9 @@
 - [x] Move former Intermediate behavior to Beginner and former Advanced behavior to Intermediate.
 - [x] Add almost-unclosable Advanced personalities and actual provider hangups.
 - [x] 46 focused tests passed; two signed-in Advanced calls connected and hung up automatically, recording retained and latest attempt entered grading with no browser errors.
+
+# Revised homework difficulty
+- [x] Set Monday Beginner, Tuesday/Wednesday Intermediate, and release-only Advanced across choices, preparation, and submission checks.
+- [x] Explain ineligible recordings and preserve on-demand practice and existing submissions.
+- [x] 19 focused tests passed; live database function definitions and all four signed-in day choices verified, with all three on-demand choices and no browser errors.
+- A new recorded-call submission was not exercised; existing submissions were left unchanged.

@@ -10,13 +10,25 @@ export const roleplaySetupSchema = z.object({
 export type RoleplaySetup = Omit<z.infer<typeof roleplaySetupSchema>, "practiceOnly"> & { practiceOnly?: boolean };
 export type RoleplayTranscript = { speaker: "Agent" | "Prospect"; text: string; start: number; end: number };
 export const OFFICIAL_ROLEPLAY_DIFFICULTY = "intermediate";
-export function homeworkDifficulty(day: { day_label?: string | null; slug?: string; is_release?: boolean }): "intermediate" | "advanced" {
-  return day.is_release || /\b(wednesday|thursday)\b/i.test(`${day.day_label ?? ""} ${day.slug ?? ""}`) ? "advanced" : OFFICIAL_ROLEPLAY_DIFFICULTY;
+export function homeworkDifficulty(day: { day_label?: string | null; slug?: string; is_release?: boolean }): "beginner" | "intermediate" | "advanced" {
+  if (day.is_release) return "advanced";
+  return /\bmonday\b/i.test(`${day.day_label ?? ""} ${day.slug ?? ""}`) ? "beginner" : OFFICIAL_ROLEPLAY_DIFFICULTY;
 }
 export const MAX_ROLEPLAY_BYTES = 100 * 1024 * 1024;
 
-export function canSubmitRoleplay(attempt: { difficulty: string; status: string; reviewStatus: string | null; submissionId: string | null; practiceOnly?: boolean }, requiredDifficulty: string = OFFICIAL_ROLEPLAY_DIFFICULTY) {
-  return !attempt.practiceOnly && attempt.difficulty === requiredDifficulty && attempt.status === "ready" && attempt.reviewStatus === "done" && !attempt.submissionId;
+export function roleplaySubmissionIssue(attempt: { difficulty: string; status: string; reviewStatus: string | null; submissionId: string | null; practiceOnly?: boolean }, requiredDifficulty: string = OFFICIAL_ROLEPLAY_DIFFICULTY): string | null {
+  if (attempt.submissionId) return "This recording has already been submitted.";
+  if (attempt.practiceOnly) return "On-demand practice cannot count as homework. Start a recording inside this training day.";
+  if (attempt.difficulty !== requiredDifficulty) return `This day requires ${requiredDifficulty[0]?.toUpperCase()}${requiredDifficulty.slice(1)} difficulty; this recording is ${attempt.difficulty}. Start a new call at the required difficulty.`;
+  if (attempt.status === "interrupted" || attempt.status === "failed") return "This call did not finish successfully. Complete a new call before submitting homework.";
+  if (attempt.status !== "ready") return "Finish the call and save its recording before submitting.";
+  if (attempt.reviewStatus === "failed") return "Call Coach analysis failed. Open the scorecard and retry analysis before submitting.";
+  if (attempt.reviewStatus !== "done") return "Wait for Call Coach analysis to finish before submitting this recording.";
+  return null;
+}
+
+export function canSubmitRoleplay(attempt: Parameters<typeof roleplaySubmissionIssue>[0], requiredDifficulty: string = OFFICIAL_ROLEPLAY_DIFFICULTY) {
+  return roleplaySubmissionIssue(attempt, requiredDifficulty) === null;
 }
 
 export function recordingExtension(mime: string) {

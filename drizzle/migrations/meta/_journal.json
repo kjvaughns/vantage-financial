@@ -379,6 +379,13 @@
       "when": 1796229453552,
       "tag": "0053_advanced_wednesday_release_homework",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796303815741,
+      "tag": "0054_day_specific_homework_difficulty",
+      "breakpoints": true
     }
   ]
 }

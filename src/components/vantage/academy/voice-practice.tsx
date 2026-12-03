@@ -7,7 +7,7 @@ import { Badge, Button, Field, IconButton, Select, Textarea, btnClass, notify } 
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { usePracticeRecording } from "@/hooks/use-practice-recording";
 import { finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
-import { appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
+import { appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
 import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
 import { MAX_HOMEWORK_VERSIONS } from "@/lib/training-homework";
@@ -21,7 +21,7 @@ type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
 export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, practiceOnly = false, pending = [] }: { dayId: string; canSubmit: boolean; isRelease: boolean; dayLabel?: string | null; daySlug?: string; practiceOnly?: boolean; pending?: TrainingSubmission[] }) {
   const requiredDifficulty = homeworkDifficulty({ day_label: dayLabel ?? null, slug: daySlug ?? "", is_release: isRelease });
-  const difficultyLabel = requiredDifficulty === "advanced" ? "Advanced" : "Intermediate";
+  const difficultyLabel = requiredDifficulty === "beginner" ? "Beginner" : requiredDifficulty === "advanced" ? "Advanced" : "Intermediate";
   const qc = useQueryClient();
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
@@ -120,7 +120,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     <p className="text-sm text-muted-foreground">Start a live roleplay with your AI prospect. Both sides of the conversation are recorded automatically—no separate recorder or upload needed.</p>
     <div className="grid gap-3 sm:grid-cols-3">
       <Field label="Lead type"><Select aria-label="Practice lead type" disabled={active || preparing || saving} value={setup.leadType} onChange={e => setSetup(s => ({ ...s, leadType: e.target.value === "final_expense" ? "final_expense" : "veteran" }))}><option value="veteran">Veteran</option><option value="final_expense">Final Expense</option></Select></Field>
-      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}><option value="beginner">Beginner · practice only</option><option value="intermediate">{!practiceOnly && requiredDifficulty === "intermediate" ? "Intermediate · official homework" : "Intermediate · practice only"}</option><option value="advanced">{!practiceOnly && requiredDifficulty === "advanced" ? "Advanced · official homework" : "Advanced · practice only"}</option></Select></Field>
+      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}>{practiceOnly ? <><option value="beginner">Beginner · practice only</option><option value="intermediate">Intermediate · practice only</option><option value="advanced">Advanced · practice only</option></> : <option value={requiredDifficulty}>{difficultyLabel} · {isRelease ? "release call" : "official homework"}</option>}</Select></Field>
       <Field label="Coverage scenario"><Select aria-label="Practice coverage" disabled={active || preparing || saving} value={setup.coverage} onChange={e => setSetup(s => ({ ...s, coverage: e.target.value === "with" ? "with" : e.target.value === "without" ? "without" : "random" }))}><option value="random">Randomized</option><option value="with">If Yes · Has coverage</option><option value="without">If No · No coverage</option></Select></Field>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
@@ -143,12 +143,14 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
 function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, onChange, requiredDifficulty }: { requiredDifficulty: string; attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void; onChange: () => void }) {
   useReviewPolling(attempt.review_id ?? "", attempt.review?.status ?? "done", onChange);
   const eligible = canSubmitRoleplay({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
+  const issue = roleplaySubmissionIssue({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
   const segments = attempt.transcript.map(row => ({ start: row.start, end: row.end, text: row.text, speaker: row.speaker }));
   return <article className={`space-y-3 rounded-md border p-3 ${selected ? "border-primary" : "border-border"}`}>
     <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-medium">Attempt {number} · {attempt.practice_only ? "On demand" : "Daily training"}</h4><p className="text-xs text-muted-foreground">{new Date(attempt.created_at).toLocaleDateString()} · {attempt.lead_type === "veteran" ? "Veteran" : "Final Expense"} · {attempt.difficulty} · {formatLearningTime(attempt.duration_seconds * 1000)}</p><p className="text-xs text-primary">{attempt.coverage === "with" ? "If Yes · Has coverage" : attempt.coverage === "without" ? "If No · No coverage" : "Randomized coverage"}</p></div><Badge tone={attempt.review?.status === "done" ? "gold" : "neutral"}>{attempt.submission_id ? "Submitted" : attempt.review?.status === "done" ? `${attempt.review.overall ?? "—"}/100` : attempt.review?.status === "failed" ? "Analysis failed" : attempt.review ? "Analyzing…" : attempt.status === "prepared" ? "Not connected" : attempt.status === "live" ? "Call in progress" : attempt.recordingUrl ? "Practice only" : "Recording not saved"}</Badge></div>
     <div className="flex flex-wrap gap-2">{attempt.recordingUrl && <Button size="sm" variant="ghost" onClick={onOpen}><Play size={13} /> {open ? "Close recording" : "Review recording"}</Button>}{attempt.review_id && <Link to="/portal/coach/$id" params={{ id: attempt.review_id }} className={btnClass("ghost", "sm")}>Scorecard</Link>}{eligible && canSubmit && <Button size="sm" variant={selected ? "primary" : "secondary"} onClick={onSelect}>{selected && <Check size={13} />}{selected ? "Chosen" : "Choose this attempt"}</Button>}</div>
     {open && attempt.recordingUrl && <VantageMedia kind="audio" durationSeconds={attempt.duration_seconds} directSrc={attempt.recordingUrl} segments={segments} fallbackText={attempt.review?.transcript_text} title={`Practice attempt ${number}`} />}
     {attempt.error && <p className="text-xs text-destructive">{attempt.error}</p>}
+    {canSubmit && issue && !attempt.submission_id && <p className="text-xs text-muted-foreground">Cannot submit: {issue}</p>}
   </article>;
 }
 

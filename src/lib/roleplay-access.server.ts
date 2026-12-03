@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertTrainingQuizPassed } from "./training-learning.server";
 import { createProspectScenario, publicProspectClient, type ProspectScenario } from "./roleplay-scenario.server";
-import { roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
+import { homeworkDifficulty, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
 import { z } from "zod";
 
 export async function hashVoiceTicket(ticket: string) {
@@ -12,7 +12,7 @@ export async function hashVoiceTicket(ticket: string) {
 export async function assertRoleplayAccess(client: SupabaseClient<Database>, profileId: string, dayId: string, practiceOnly = false) {
   const { data: profile, error: profileError } = await client.from("profiles").select("is_active").eq("id", profileId).maybeSingle();
   if (profileError || !profile?.is_active) throw new Error("This account isn't active.");
-  const { data: day, error } = await client.from("training_days").select("id,title,day_label,is_release,is_published").eq("id", dayId).eq("is_published", true).maybeSingle();
+  const { data: day, error } = await client.from("training_days").select("id,title,slug,day_label,is_release,is_published").eq("id", dayId).eq("is_published", true).maybeSingle();
   if (error || !day) throw new Error("This training day isn't available.");
   if (practiceOnly) return day;
   const { data: applicant, error: applicantError } = await client.from("applicants").select("onboarding_completed_at,training_unlocked_at").eq("portal_profile_id", profileId).order("created_at", { ascending: false }).limit(1).maybeSingle();
@@ -24,7 +24,8 @@ export async function assertRoleplayAccess(client: SupabaseClient<Database>, pro
 
 export async function prepareRoleplay(client: SupabaseClient<Database>, profileId: string, raw: unknown) {
   const data = roleplaySetupSchema.parse(raw);
-  await assertRoleplayAccess(client, profileId, data.dayId, data.practiceOnly);
+  const day = await assertRoleplayAccess(client, profileId, data.dayId, data.practiceOnly);
+  if (!data.practiceOnly && data.difficulty !== homeworkDifficulty(day)) throw new Error(`This day requires ${homeworkDifficulty(day)} difficulty. Choose the required difficulty before starting.`);
   const { loadProspectLearning } = await import("./prospect-learning.server");
   const learningGuidance = await loadProspectLearning(client);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

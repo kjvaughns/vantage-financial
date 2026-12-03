@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, recordingExtension } from "./roleplay";
+import { appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, recordingExtension } from "./roleplay";
 
 describe("Phase 2 practice rules", () => {
   const ready = { difficulty: "intermediate", status: "ready", reviewStatus: "done", submissionId: null };
-  it("requires Advanced for Wednesday homework", () => {
+  it("allows only Intermediate for Wednesday homework", () => {
     const required = homeworkDifficulty({ day_label: "Wednesday", slug: "day-3", is_release: false });
-    expect(required).toBe("advanced");
-    expect(canSubmitRoleplay(ready, required)).toBe(false);
-    expect(canSubmitRoleplay({ ...ready, difficulty: "advanced" }, required)).toBe(true);
+    expect(required).toBe("intermediate");
+    expect(canSubmitRoleplay(ready, required)).toBe(true);
+    expect(canSubmitRoleplay({ ...ready, difficulty: "advanced" }, required)).toBe(false);
     expect(canSubmitRoleplay({ ...ready, difficulty: "beginner" }, required)).toBe(false);
   });
   it("requires Advanced for Thursday release calls", () => {
@@ -16,11 +16,30 @@ describe("Phase 2 practice rules", () => {
     expect(canSubmitRoleplay(ready, required)).toBe(false);
     expect(canSubmitRoleplay({ ...ready, difficulty: "advanced" }, required)).toBe(true);
     expect(homeworkDifficulty({ is_release: true })).toBe("advanced");
-    expect(homeworkDifficulty({ slug: "wednesday" })).toBe("advanced");
-    expect(homeworkDifficulty({ day_label: "Thursday" })).toBe("advanced");
+    expect(homeworkDifficulty({ slug: "wednesday" })).toBe("intermediate");
+    expect(homeworkDifficulty({ day_label: "Thursday", is_release: false })).toBe("intermediate");
   });
-  it("keeps Monday and Tuesday homework at Intermediate", () => {
-    for (const day_label of ["Monday", "Tuesday"]) expect(homeworkDifficulty({ day_label })).toBe("intermediate");
+  it("allows only Beginner for Monday homework", () => {
+    const required = homeworkDifficulty({ day_label: "Monday" });
+    expect(required).toBe("beginner");
+    expect(homeworkDifficulty({ slug: "monday" })).toBe("beginner");
+    expect(canSubmitRoleplay({ ...ready, difficulty: "beginner" }, required)).toBe(true);
+    expect(canSubmitRoleplay(ready, required)).toBe(false);
+    expect(canSubmitRoleplay({ ...ready, difficulty: "advanced" }, required)).toBe(false);
+  });
+  it("allows only Intermediate for Tuesday homework", () => {
+    const required = homeworkDifficulty({ day_label: "Tuesday" });
+    expect(required).toBe("intermediate");
+    expect(canSubmitRoleplay(ready, required)).toBe(true);
+    expect(canSubmitRoleplay({ ...ready, difficulty: "beginner" }, required)).toBe(false);
+    expect(canSubmitRoleplay({ ...ready, difficulty: "advanced" }, required)).toBe(false);
+  });
+  it("identifies each reason an attempt cannot be submitted", () => {
+    expect(roleplaySubmissionIssue(ready, "intermediate")).toBeNull();
+    for (const attempt of [{ ...ready, practiceOnly: true }, { ...ready, difficulty: "beginner" }, { ...ready, status: "interrupted" }, { ...ready, status: "live" }, { ...ready, reviewStatus: "failed" }, { ...ready, reviewStatus: "scoring" }, { ...ready, submissionId: "submitted" }]) {
+      expect(roleplaySubmissionIssue(attempt)).not.toBeNull();
+      expect(canSubmitRoleplay(attempt)).toBe(false);
+    }
   });
   it("keeps Advanced on-demand calls separate from homework", () => {
     expect(canSubmitRoleplay({ ...ready, difficulty: "advanced", practiceOnly: true }, "advanced")).toBe(false);
