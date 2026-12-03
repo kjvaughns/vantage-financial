@@ -2,6 +2,7 @@ import { claimRoleplayTicket, storeRoleplaySession } from "./roleplay-access.ser
 import { ensureProspectAgent, elevenRequest, prospectInitiation, END_ROLEPLAY_MESSAGE } from "./elevenlabs-roleplay.server";
 import { appendRoleplayTranscript, type RoleplayTranscript } from "./roleplay";
 import { createRoleplayEndDetector } from "./prospect-rules.server";
+import { waitForRoleplayHistory, prospectEndedCall, historyTranscript } from "./roleplay-history.server";
 
 export type LiveConfig = { provider: "elevenlabs" };
 export type LiveSocket = {
@@ -127,19 +128,11 @@ export function bindLiveConnection(browser: LiveSocket, _config: LiveConfig, exe
     let seconds = Math.max(0, (Date.now() - started) / 1000);
     if (sessionId) {
       try {
-        type History = { metadata?: { call_duration_secs?: number; termination_reason?: string }; transcript?: { role: string; message?: string; time_in_call_secs?: number; tool_calls?: { tool_name?: string }[] }[] };
-        let details: History = {};
-        // Native end_call can close the socket before provider history exposes its
-        // tool result. Wait briefly before classifying a normal close as interrupted.
-        for (let retry = 0; retry < 4; retry++) {
-          details = await (await elevenRequest(`/convai/conversations/${encodeURIComponent(sessionId)}`)).json() as History;
-          if (details.metadata?.termination_reason === "end_call tool was called." || details.transcript?.some(row => row.tool_calls?.some(tool => tool.tool_name === "end_call"))) intentional = true;
-          if (intentional || failure || retry === 3) break;
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
+        const details = await waitForRoleplayHistory(sessionId, intentional);
+        if (prospectEndedCall(details)) { intentional = true; failure = undefined; }
         if (typeof details.metadata?.call_duration_secs === "number" && details.metadata.call_duration_secs > 0) seconds = details.metadata.call_duration_secs;
-        if (details.transcript?.some(row => row.tool_calls?.some(tool => tool.tool_name === "end_call"))) intentional = true;
-        if (details.transcript?.length) transcript = details.transcript.flatMap(row => row.message ? [{ speaker: row.role === "user" ? "Agent" as const : "Prospect" as const, text: row.message, start: (row.time_in_call_secs ?? 0) * 1000, end: (row.time_in_call_secs ?? 0) * 1000 }] : []);
+        const authoritative = historyTranscript(details);
+        if (authoritative.length) transcript = authoritative;
       } catch { /* Live captions still persist when provider history is processing. */ }
     }
     try { await persist(true, seconds); }

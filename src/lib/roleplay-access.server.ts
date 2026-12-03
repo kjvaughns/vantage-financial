@@ -61,7 +61,7 @@ export async function storeRoleplaySession(attemptId: string, update: { transcri
     ...(update.runId ? { run_id: update.runId } : {}),
     ...(update.seconds !== undefined ? { duration_seconds: update.seconds } : {}),
     ...(update.ended ? { ended_at: new Date().toISOString(), status: update.error ? "failed" : update.intentional ? "ended" : "interrupted" } : {}),
-    ...(update.error ? { error: update.error } : {}),
+    ...(update.error ? { error: update.error } : update.ended && update.intentional ? { error: null } : {}),
   }).eq("id", attemptId).in("status", ["prepared", "live", "ended", "interrupted", "failed"]);
   if (error) throw new Error("Couldn't save the practice transcript.");
 }

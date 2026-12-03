@@ -20,6 +20,19 @@ export const finishVoicePractice = createServerFn({ method: "POST" }).middleware
     const { data: files, error: fileError } = await context.supabase.storage.from("call-recordings").list(context.userId, { search: `${attempt.id}.`, limit: 10 });
     const file = files?.find(f => `${context.userId}/${f.name}` === path);
     if (fileError || !file || Number(file.metadata?.["size"] ?? 0) < 1 || Number(file.metadata?.["size"] ?? 0) > MAX_ROLEPLAY_BYTES) throw new Error("The recording hasn't been saved yet.");
+    if (attempt.status === "interrupted") {
+      const { readRoleplayHistory, prospectEndedCall, historyTranscript } = await import("./roleplay-history.server");
+      let history;
+      try { history = await readRoleplayHistory(attempt.session_id); }
+      catch { throw new Error("The call is still closing. Try saving again in a moment."); }
+      if (prospectEndedCall(history)) {
+        const { storeRoleplaySession } = await import("./roleplay-access.server");
+        const transcript = historyTranscript(history);
+        await storeRoleplaySession(attempt.id, { ended: true, intentional: true, ...(transcript.length ? { transcript } : {}), ...(history.metadata?.call_duration_secs ? { seconds: history.metadata.call_duration_secs } : {}) });
+      } else if (history.status !== "done" && history.status !== "failed") {
+        throw new Error("The call is still closing. Try saving again in a moment.");
+      }
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reviewId, error: finalizeError } = await supabaseAdmin.rpc("finalize_training_roleplay", { _attempt: attempt.id, _profile: context.userId, _path: path });
     if (finalizeError) throw new Error("Couldn't finish saving this attempt.");

@@ -1,3 +1,8 @@
+# Completed roleplay recovery
+- [x] Wait up to 20 seconds for provider history and recheck delayed hangups during saving; genuine disconnects remain practice-only.
+- [x] Recover Noel's two completed calls; both scorecards show 81/100 in the signed-in portal. These Intermediate calls remain ineligible for Wednesday's Advanced homework rule.
+- [x] 21 focused tests passed; latest app compilation clean. A new 20-minute live call was not exercised.
+
 # Homework difficulty
 - [x] Require Advanced for Wednesday and Thursday release submissions, preserving Monday/Tuesday and prior history.
 - [x] Match trainee defaults, eligible attempts and trainer guidance to each day.

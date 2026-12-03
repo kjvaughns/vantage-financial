@@ -68,9 +68,9 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
       }
       // Read-only closing status can lag final transcript drain; retry saving only, never start another voice session.
       let completed = false;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 16; i++) {
         try { await finishFn({ data: { attemptId: current.attemptId, mime: blob.type } }); completed = true; break; }
-        catch (e) { if (!(e instanceof Error) || !e.message.includes("still closing") || i === 7) throw e; await new Promise(resolve => setTimeout(resolve, 2000)); }
+        catch (e) { if (!(e instanceof Error) || !e.message.includes("still closing") || i === 15) throw e; await new Promise(resolve => setTimeout(resolve, 2000)); }
       }
       if (completed) { retained.current = null; void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
     } catch (e) { if (mounted.current) setSaveError(e instanceof Error ? e.message : "Couldn't save the recording."); }
