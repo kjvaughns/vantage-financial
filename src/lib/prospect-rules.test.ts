@@ -40,6 +40,20 @@ describe("Advanced prospect stays closable", () => {
   });
 });
 
+describe("Advanced intro pressure", () => {
+  const advanced = getProspectBehaviorInstructions("advanced");
+  const intermediate = getProspectBehaviorInstructions("intermediate");
+  it("starts cold, interrupts and occasionally disregards the agent", () => {
+    expect(advanced).toMatch(/ADVANCED INTRO/);
+    expect(advanced).toMatch(/interrupt the agent mid-sentence/);
+    expect(advanced).toMatch(/at most about one in four replies/);
+    expect(advanced).toMatch(/MUST budge/);
+  });
+  it("leaves Intermediate unchanged", () => {
+    expect(intermediate).not.toMatch(/ADVANCED INTRO/);
+  });
+});
+
 describe("Prospect conversation realism", () => {
   const advanced = getProspectBehaviorInstructions("advanced");
   it("yields on Advanced after about two calm explanations tied to the beneficiary", () => {
