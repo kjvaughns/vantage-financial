@@ -1,5 +1,17 @@
 export const MAX_HOMEWORK_VERSIONS = 2;
 
+const MODE_LABELS: Record<string, string> = {
+  beginner: "Beginner",
+  intermediate: "Intermediate",
+  advanced: "Advanced",
+};
+
+/** Name the difficulty mode a homework recording was made in; null when the submission has no recorded mode. */
+export function homeworkModeLabel(difficulty: string | null | undefined): string | null {
+  if (!difficulty) return null;
+  return MODE_LABELS[difficulty.trim().toLowerCase()] ?? null;
+}
+
 /** Count only recordings still awaiting review; archived attempts stay in history. */
 export function validateHomeworkVersions(pendingIds: string[], replaceId?: string): void {
   if (replaceId) {

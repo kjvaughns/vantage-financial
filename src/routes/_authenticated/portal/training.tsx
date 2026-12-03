@@ -20,6 +20,7 @@ import { VoicePractice } from "@/components/vantage/academy/voice-practice";
 import { getLearningProfile } from "@/lib/learning-profile.functions";
 import { NeedsDrill } from "@/components/vantage/academy/needs-drill";
 import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
+import { homeworkModeLabel } from "@/lib/training-homework";
 
 /** Call review tools live inside the AI Sales Coach tab. */
 function CoachTab() {
@@ -341,7 +342,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
           {latest?.feedback && (
             <div className="rounded-md border border-border p-3"><div className="p-label mb-1">Trainer feedback</div>{latest.feedback}</div>
           )}
-          {pending.map((s, i) => <div key={s.id} className="space-y-3 rounded-md border border-border p-3"><p className="font-medium">{s.coverage === "with" ? "If Yes · Has coverage" : s.coverage === "without" ? "If No · No coverage" : `Version ${i + 1}`} · Awaiting trainer review</p>{s.note && <p className="text-muted-foreground">{s.note}</p>}{s.review_id && s.review && <CoachAnalysis reviewId={s.review_id} review={s.review} />}</div>)}
+          {pending.map((s, i) => <div key={s.id} className="space-y-3 rounded-md border border-border p-3"><p className="font-medium">{s.coverage === "with" ? "If Yes · Has coverage" : s.coverage === "without" ? "If No · No coverage" : `Version ${i + 1}`}{s.difficulty ? ` · ${homeworkModeLabel(s.difficulty) ?? s.difficulty} mode` : ""} · Awaiting trainer review</p>{s.note && <p className="text-muted-foreground">{s.note}</p>}{s.review_id && s.review && <CoachAnalysis reviewId={s.review_id} review={s.review} />}</div>)}
         </div>
       )}
     </div>

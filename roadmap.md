@@ -25,3 +25,8 @@
 - [x] 20 focused tests passed; database guards updated and verified; signed-in desktop/phone choices and Advanced selection checked for every day with no browser errors or horizontal overflow.
 - [x] Existing Monday Intermediate recording can be chosen and its homework submission button is enabled; rejection explanations and practice-only restrictions remain intact.
 - No homework was sent and no new live call was created during verification; existing submissions remain unchanged.
+
+# Homework submission mode visibility
+- [x] Show the difficulty mode (Beginner / Intermediate / Advanced) each submitted homework recording was made in on the trainer's review card, the reviewed-history cards, and the trainee's own waiting-for-review list.
+- [x] 9 focused tests passed; signed-in Training Admin verified Monday Intermediate and Wednesday Advanced labels with no browser errors.
+- Submissions made before mode tracking (Drive-link uploads, including every existing release call) have no stored mode and deliberately show none rather than a guessed one.

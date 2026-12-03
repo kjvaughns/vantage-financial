@@ -13,6 +13,7 @@ import { RELEASE_LABEL, RELEASE_TONE, ReleaseControls } from "@/components/vanta
 import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
 import { TrainingReferenceLinks } from "@/components/vantage/academy/training-reference-links";
 import { getMe } from "@/lib/portal.functions";
+import { homeworkModeLabel as modeOf } from "@/lib/training-homework";
 
 export const Route = createFileRoute("/_authenticated/portal/admin/training")({
   head: () => ({
@@ -265,7 +266,7 @@ function DayAttempts({ entry, onReviewed }: { entry: any; onReviewed: () => void
               return (
                 <div key={s.id} className="space-y-2 rounded-md border border-border p-3 text-[13px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">Submission #{attempts.length - attempts.indexOf(s)}</span>
+                    <span className="font-medium">Submission #{attempts.length - attempts.indexOf(s)}{modeOf(s.difficulty) ? <span className="text-muted-foreground"> · {modeOf(s.difficulty)} mode</span> : null}</span>
                     <div className="flex items-center gap-2">
                       {cr?.status === "done" && <Badge tone={scoreTone(cr.overall ?? 0, 100)}>{cr.overall}/100</Badge>}
                       <Badge tone={s.status === "approved" ? "green" : s.status === "replaced" ? "neutral" : "red"}>{s.status === "approved" ? "Approved" : s.status === "replaced" ? "Replaced" : "Sent back"}</Badge>
@@ -323,6 +324,7 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
   const reviewFn = useServerFn(reviewSubmission);
   const [feedback, setFeedback] = useState("");
   const isRelease = !!day?.is_release;
+  const mode = modeOf(s.difficulty);
   const cr = s.call_review;
   const m = useMutation({
     mutationFn: (v: { decision: "approve" | "redo" | ReleaseStatus; conditions?: string }) => reviewFn({ data: { id: s.id, decision: v.decision, feedback: feedback.trim() || null, conditions: v.conditions?.trim() || null } }),
@@ -336,7 +338,7 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
   const addChip = (c: string) => setFeedback((f) => (f.includes(c) ? f : f ? `${f.trim()}\n• ${c}` : `• ${c}`));
   return (
     <Panel
-      title={<span>{isRelease ? `${day?.day_label ?? "Thursday"} · Release evaluation` : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Submission #{attemptNo}{s.coverage === "with" ? " · If Yes (has coverage)" : s.coverage === "without" ? " · If No (no coverage)" : ""}</span></span>}
+      title={<span>{isRelease ? `${day?.day_label ?? "Thursday"} · Release evaluation` : `${day?.day_label ? `${day.day_label} · ` : ""}${day?.title ?? ""}`}<span className="text-muted-foreground"> · Submission #{attemptNo}{s.coverage === "with" ? " · If Yes (has coverage)" : s.coverage === "without" ? " · If No (no coverage)" : ""}{mode ? ` · ${mode} mode` : ""}</span></span>}
       actions={<span className="text-[12px] text-muted-foreground">{highlight ? <Badge tone="amber">Up next</Badge> : null} {ago(s.created_at)}</span>}
     >
       <div className="space-y-4 text-[14px]">

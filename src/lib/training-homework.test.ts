@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isGoogleDriveRecordingLink, validateHomeworkRecording, validateHomeworkVersions } from "./training-homework";
+import { homeworkModeLabel, isGoogleDriveRecordingLink, validateHomeworkRecording, validateHomeworkVersions } from "./training-homework";
+
+describe("homework mode label", () => {
+  it("names the mode a submitted recording was made in", () => {
+    expect(homeworkModeLabel("beginner")).toBe("Beginner");
+    expect(homeworkModeLabel("intermediate")).toBe("Intermediate");
+    expect(homeworkModeLabel("advanced")).toBe("Advanced");
+  });
+  it("stays quiet when a submission has no recorded mode", () => {
+    expect(homeworkModeLabel(null)).toBeNull();
+    expect(homeworkModeLabel(undefined)).toBeNull();
+    expect(homeworkModeLabel("  ")).toBeNull();
+    expect(homeworkModeLabel("insured")).toBeNull();
+  });
+});
 
 describe("two homework versions", () => {
   it("allows the first and second versions but rejects a third", () => {
