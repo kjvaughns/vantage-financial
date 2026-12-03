@@ -62,3 +62,14 @@ describe("Phase 2 practice rules", () => {
   });
   it("accepts browser WebM and MP4 but rejects unsupported recordings", () => { expect(recordingExtension("audio/webm;codecs=opus")).toBe("webm"); expect(recordingExtension("audio/mp4")).toBe("mp4"); expect(() => recordingExtension("text/html")).toThrow(); });
 });
+import { canDiscardRoleplayAttempt } from "./roleplay";
+
+describe("early call restart", () => {
+  const base = { status: "live", reviewId: null, submissionId: null, ageSeconds: 30 };
+  it("discards an unsaved call restarted early", () => expect(canDiscardRoleplayAttempt(base)).toBe(true));
+  it("keeps calls that are scored, submitted or past the restart window", () => {
+    expect(canDiscardRoleplayAttempt({ ...base, reviewId: "r" })).toBe(false);
+    expect(canDiscardRoleplayAttempt({ ...base, submissionId: "s" })).toBe(false);
+    expect(canDiscardRoleplayAttempt({ ...base, ageSeconds: 200 })).toBe(false);
+  });
+});

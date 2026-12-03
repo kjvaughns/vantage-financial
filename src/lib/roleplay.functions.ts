@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { MAX_ROLEPLAY_BYTES, recordingExtension, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
+import { MAX_ROLEPLAY_BYTES, canDiscardRoleplayAttempt, recordingExtension, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
 
 export const prepareVoicePractice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => roleplaySetupSchema.parse(d)).handler(async ({ data, context }) => {
@@ -58,4 +58,17 @@ export const listVoicePractice = createServerFn({ method: "GET" }).middleware([r
       if (signedError) throw new Error("Couldn't open a saved recording.");
       return { ...a, transcript: a.transcript as RoleplayTranscript[], recordingUrl: signed?.signedUrl ?? null, review };
     }));
+  });
+/** Early restart: removes the caller's own just-started attempt so it never appears in history or counts toward anything. */
+export const discardVoicePractice = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ attemptId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: attempt, error } = await context.supabase.from("training_roleplay_attempts").select("id,status,review_id,submission_id,created_at").eq("id", data.attemptId).eq("profile_id", context.userId).maybeSingle();
+    if (error || !attempt) throw new Error("Practice attempt unavailable.");
+    const ageSeconds = (Date.now() - new Date(attempt.created_at).getTime()) / 1000;
+    if (!canDiscardRoleplayAttempt({ status: attempt.status, reviewId: attempt.review_id, submissionId: attempt.submission_id, ageSeconds })) throw new Error("This call can no longer be restarted without saving.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: delError } = await supabaseAdmin.from("training_roleplay_attempts").delete().eq("id", attempt.id).eq("profile_id", context.userId).is("review_id", null).is("submission_id", null);
+    if (delError) throw new Error("Couldn't restart the call.");
+    return { ok: true };
   });

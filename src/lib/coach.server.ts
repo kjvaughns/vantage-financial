@@ -1,6 +1,6 @@
 /** Server-only Call Coach helpers: Google Docs script import and AI scoring
  *  against the stored Gold Standard (scripts + reference call transcripts). */
-import { PILLARS, normalizePillars, type PillarScores } from "@/lib/coach-scoring";
+import { PILLARS, applyQuoteCheck, normalizePillars, type PillarScores } from "@/lib/coach-scoring";
 
 const DOCS_GATEWAY = "https://connector-gateway.lovable.dev/google_docs/v1";
 
@@ -78,6 +78,8 @@ This is training homework that is expected to cover: ${input.expectedPillars.joi
 Pillars:
 ${rubric}
 Script (On Script): judge how closely the agent followed the Gold Standard script wording, order and key lines across the sections they performed — 10 = near word-for-word in the right order, low = ad-libbing, skipping key lines, or reading stage directions aloud. In better_line quote the script line they drifted furthest from.
+Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a gap, did the agent make clear it is not the client's fault (it's on the previous agent or how the policy was set up), in a helpful, reassuring tone? Name it in went_well or to_fix for needs_analysis.
+QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
 Also return sections: where each pillar starts in the call, using the [mm:ss] timestamps in the transcript, converted to milliseconds.`;
@@ -98,10 +100,11 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
     properties: {
       pillars: { type: "object", additionalProperties: false, properties: pillarProps, required: PILLARS.map((p) => p.key) },
       summary: { type: "string" },
+      quote_check: { type: "object", additionalProperties: false, properties: { quoted_monthly: { type: "string" }, solidified_monthly: { type: "string" } }, required: ["quoted_monthly", "solidified_monthly"] },
       improvements: { type: "array", items: { type: "string" } },
       sections: { type: "array", items: { type: "object", additionalProperties: false, properties: { pillar: { type: "string" }, start_ms: { type: "integer" } }, required: ["pillar", "start_ms"] } },
     },
-    required: ["pillars", "summary", "improvements", "sections"],
+    required: ["pillars", "summary", "quote_check", "improvements", "sections"],
   };
   const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
   let text = "";
@@ -130,10 +133,13 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
   } catch {
     throw new Error("AI returned an unreadable review. Try again.");
   }
+  const checked = applyQuoteCheck(normalizePillars(parsed.pillars), parsed.quote_check?.quoted_monthly, parsed.quote_check?.solidified_monthly);
+  const improvements = (Array.isArray(parsed.improvements) ? parsed.improvements : []).slice(0, 3).map((s: unknown) => String(s).slice(0, 600));
+  if (checked.mismatch) improvements.unshift(checked.pillars.close.to_fix.split(" — ")[0] + " — confirm the same amount you quoted.");
   return {
-    pillars: normalizePillars(parsed.pillars),
+    pillars: checked.pillars,
     summary: String(parsed.summary ?? "").slice(0, 3000),
-    improvements: (Array.isArray(parsed.improvements) ? parsed.improvements : []).slice(0, 3).map((s: unknown) => String(s).slice(0, 600)),
+    improvements: improvements.slice(0, 3),
     sections: (Array.isArray(parsed.sections) ? parsed.sections : [])
       .filter((s: any) => s && typeof s.pillar === "string")
       .map((s: any) => ({ pillar: String(s.pillar), start_ms: Math.max(0, Number(s.start_ms) || 0) })),

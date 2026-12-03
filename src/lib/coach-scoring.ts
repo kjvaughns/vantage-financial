@@ -101,3 +101,30 @@ export function expectedPillarsForDay(label: string | null | undefined): PillarK
   if (/\btue(s|sday)?\b/.test(t)) return ["intro", "needs_analysis", "medical", "social", ...delivery];
   return PILLARS.map((p) => p.key);
 }
+
+/** Parse a monthly premium like "$54.50", "54.5" or "54 dollars and 50 cents" into cents; null when absent. */
+export function premiumCents(raw: unknown): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) : null;
+  const t = String(raw ?? "").toLowerCase();
+  const spoken = t.match(/(\d+)\s*dollars?(?:\s*(?:and\s*)?(\d{1,2})\s*cents?)?/);
+  if (spoken) return Number(spoken[1]) * 100 + Number(spoken[2] ?? 0);
+  const n = t.replace(/,/g, "").match(/\d+(?:\.\d{1,2})?/);
+  return n ? Math.round(Number(n[0]) * 100) : null;
+}
+
+/** True only when both the quoted and solidified monthly premiums are known and differ. */
+export function premiumMismatch(quoted: unknown, solidified: unknown): boolean {
+  const a = premiumCents(quoted), b = premiumCents(solidified);
+  return a !== null && b !== null && a !== b;
+}
+
+/** Highest Close score allowed when the solidified premium doesn't match the quote. */
+export const MISMATCH_CLOSE_CAP = 5;
+
+/** Flag and deduct a quote/solidification mismatch on the Close pillar; ungraded Close stays ungraded. */
+export function applyQuoteCheck(pillars: PillarScores, quoted: unknown, solidified: unknown): { pillars: PillarScores; mismatch: boolean } {
+  const close = pillars.close;
+  if (!premiumMismatch(quoted, solidified) || close.status === "not_attempted" || close.score === null) return { pillars, mismatch: false };
+  const note = `Quoted ${String(quoted)}/mo but solidified ${String(solidified)}/mo — the numbers must match.`;
+  return { mismatch: true, pillars: { ...pillars, close: { ...close, score: Math.min(close.score, MISMATCH_CLOSE_CAP), to_fix: close.to_fix ? `${note} ${close.to_fix}` : note } } };
+}

@@ -39,3 +39,25 @@ describe("coach scoring", () => {
     expect(expectedPillarsForDay("Wednesday Full call")).toHaveLength(9);
   });
 });
+
+import { applyQuoteCheck, premiumMismatch, MISMATCH_CLOSE_CAP } from "./coach-scoring";
+
+describe("quote vs. solidification check", () => {
+  const graded = (closeStatus: "performed" | "not_attempted", score: number) => normalizePillars({ close: { status: closeStatus, score, to_fix: "" } });
+  it("does not flag matching amounts, however they're said", () => {
+    expect(premiumMismatch("$54.50", "54 dollars and 50 cents")).toBe(false);
+    expect(applyQuoteCheck(graded("performed", 9), "$54.50", "$54.50").pillars.close.score).toBe(9);
+  });
+  it("flags and deducts when the solidified premium differs from the quote", () => {
+    const r = applyQuoteCheck(graded("performed", 9), "$54.50", "$80.25");
+    expect(r.mismatch).toBe(true);
+    expect(r.pillars.close.score).toBe(MISMATCH_CLOSE_CAP);
+    expect(r.pillars.close.to_fix).toMatch(/must match/);
+  });
+  it("does not grade the check when the call never reached solidification", () => {
+    expect(premiumMismatch("$54.50", "")).toBe(false);
+    const r = applyQuoteCheck(graded("not_attempted", 0), "$54.50", "$80.25");
+    expect(r.mismatch).toBe(false);
+    expect(r.pillars.close.score).toBeNull();
+  });
+});

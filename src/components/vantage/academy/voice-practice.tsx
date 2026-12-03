@@ -6,8 +6,8 @@ import { AudioLines, Check, Download, Mic, MicOff, Phone, PhoneOff, Play, Rotate
 import { Badge, Button, Field, IconButton, Select, Textarea, btnClass, notify } from "@/components/portal/ui";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { usePracticeRecording } from "@/hooks/use-practice-recording";
-import { finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
-import { allowedRoleplayDifficulties, appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
+import { discardVoicePractice, finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
+import { RESTART_WINDOW_SECONDS, allowedRoleplayDifficulties, appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
 import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
 import { MAX_HOMEWORK_VERSIONS } from "@/lib/training-homework";
@@ -27,6 +27,8 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
   const submitFn = useServerFn(submitHomework);
+  const discardFn = useServerFn(discardVoicePractice);
+  const dropNextRecording = useRef<(() => void) | null>(null);
   const [setup, setSetup] = useState<Omit<RoleplaySetup, "dayId" | "practiceOnly">>({ leadType: "veteran", difficulty: practiceOnly ? "intermediate" : requiredDifficulty, coverage: "random" });
   useEffect(() => { setSetup(s => ({ ...s, difficulty: practiceOnly ? "intermediate" : requiredDifficulty })); setPicked(null); }, [dayId, practiceOnly, requiredDifficulty]);
   const [preparing, setPreparing] = useState(false);
@@ -55,6 +57,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
 
   const saveRecording = async (blob: Blob) => {
     const current = session.current;
+    if (dropNextRecording.current) { const done = dropNextRecording.current; dropNextRecording.current = null; done(); return; }
     if (!current) return;
     retained.current = blob;
     if (mounted.current) { setSaving(true); setSaveError(null); setDownloadUrl(URL.createObjectURL(blob)); }
@@ -113,6 +116,20 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     } catch (e) { recording.cancelPreparation(); voice.cancelAudio(); notify.error("Couldn't start practice", e instanceof Error ? e.message : "Try again."); }
     finally { if (mounted.current) setPreparing(false); }
   };
+  const restart = async () => {
+    const current = session.current;
+    // The discarded call's recording arrives asynchronously; drop it before starting the next call.
+    const dropped = recording.recording ? new Promise<void>(resolve => { dropNextRecording.current = resolve; }) : Promise.resolve();
+    end();
+    session.current = null; retained.current = null;
+    setClient(null); setCaptions([]); setElapsed(0); setUsage(null);
+    await Promise.race([dropped, new Promise(resolve => setTimeout(resolve, 3000))]);
+    dropNextRecording.current = null;
+    try { if (current) await discardFn({ data: { attemptId: current.attemptId } }); }
+    catch (e) { notify.error("Couldn't discard that call", e instanceof Error ? e.message : "Try again."); return; }
+    finally { void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
+    if (mounted.current) void start();
+  };
   const end = () => { cancelled.current = true; recording.stop(); recording.cancelPreparation(); voice.cancelAudio(); voice.stop(); };
   const submit = useMutation({ mutationFn: () => submitFn({ data: { dayId, attemptId: picked ?? "", note: note.trim() || null, ...(replacing ? { replaceSubmissionId: replaceId } : {}) } }), onSuccess: () => { notify.success(isRelease ? "Release attempt submitted" : "Homework submitted"); setPicked(null); setNote(""); setReplaceId(""); void qc.invalidateQueries({ queryKey: ["my-training"] }); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }, onError: (e: Error) => notify.error("Couldn't submit attempt", e.message) });
 
@@ -126,7 +143,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
       <div><span className="text-2xl font-semibold tabular-nums">{formatLearningTime(elapsed * 1000)}</span><p role="status" className="text-xs text-muted-foreground">{preparing ? "Preparing practice…" : saving ? "Saving recording…" : voice.status === "connected" ? "Live roleplay" : voice.status === "connecting" ? "Connecting…" : voice.status === "stopping" ? "Finishing call…" : "Ready to practice"}</p></div>
-      <div className="flex flex-wrap items-center gap-2"><IconButton label={voice.muted ? "Unmute microphone" : "Mute microphone"} disabled={voice.status !== "connected"} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</IconButton>{active || preparing ? <Button variant="destructive" disabled={voice.status === "stopping"} onClick={end}><PhoneOff size={15} /> End call</Button> : <Button variant="primary" disabled={saving || !!retained.current} onClick={() => { void start(); }}><Phone size={15} /> Start roleplay</Button>}</div>
+      <div className="flex flex-wrap items-center gap-2"><IconButton label={voice.muted ? "Unmute microphone" : "Mute microphone"} disabled={voice.status !== "connected"} onClick={() => voice.setMuted(!voice.muted)}>{voice.muted ? <MicOff size={17} /> : <Mic size={17} />}</IconButton>{voice.status === "connected" && elapsed < RESTART_WINDOW_SECONDS && <Button variant="ghost" onClick={() => { void restart(); }}><RotateCcw size={15} /> Restart call</Button>}{active || preparing ? <Button variant="destructive" disabled={voice.status === "stopping"} onClick={end}><PhoneOff size={15} /> End call</Button> : <Button variant="primary" disabled={saving || !!retained.current} onClick={() => { void start(); }}><Phone size={15} /> Start roleplay</Button>}</div>
     </div>
     {client && <div ref={clientCard} className="scroll-mt-20"><RoleplayClientDetails client={client} /></div>}
     <p className="text-xs text-muted-foreground">Microphone access is used for your voice and practice recording.</p>

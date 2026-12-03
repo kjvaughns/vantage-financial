@@ -53,3 +53,10 @@ export function appendRoleplayTranscript(rows: RoleplayTranscript[], fragment: R
   }
   return [...rows, fragment];
 }
+/** Seconds into a call during which the trainee may restart without keeping the attempt. */
+export const RESTART_WINDOW_SECONDS = 45;
+
+/** An attempt may be discarded only early in an unsaved, unsubmitted call. ageSeconds counts from preparation, so allow connection slack. */
+export function canDiscardRoleplayAttempt(a: { status: string; reviewId: string | null; submissionId: string | null; ageSeconds: number }): boolean {
+  return ["prepared", "live", "ended", "interrupted"].includes(a.status) && !a.reviewId && !a.submissionId && a.ageSeconds <= RESTART_WINDOW_SECONDS + 60;
+}

@@ -39,3 +39,21 @@ describe("Advanced prospect stays closable", () => {
     expect(advanced).toMatch(/Only AFTER Needs Analysis is complete/);
   });
 });
+
+describe("Prospect conversation realism", () => {
+  const advanced = getProspectBehaviorInstructions("advanced");
+  it("yields on Advanced after about two calm explanations tied to the beneficiary", () => {
+    expect(advanced).toMatch(/RELUCTANT YIELD: once the agent has calmly explained about twice and tied it back to your beneficiary/);
+    expect(advanced).toMatch(/accusing .* makes you dig in/);
+  });
+  it("offers known policy details instead of repeating I don't know", () => {
+    for (const d of ["beginner", "intermediate", "advanced"] as const) expect(getProspectBehaviorInstructions(d)).toMatch(/BRIDGE LINES: .*never answer "I don't know" over and over/);
+  });
+  it("answers the intended question when a word is misheard", () => {
+    expect(advanced).toMatch(/MISHEARINGS: .*answer the intended question and never comment on or repeat the misheard word/);
+  });
+  it("gives at most one trust cue, only after Needs Analysis", () => {
+    expect(advanced).toMatch(/TRUST CUE: after Needs Analysis.*at most once per call/);
+    expect(getProspectBehaviorInstructions("beginner")).not.toMatch(/TRUST CUE/);
+  });
+});
