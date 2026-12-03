@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { assertTrainingQuizPassed } from "./training-learning.server";
 import { createProspectScenario, publicProspectClient, type ProspectScenario } from "./roleplay-scenario.server";
-import { homeworkDifficulty, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
+import { allowedRoleplayDifficulties, homeworkDifficulty, meetsHomeworkDifficulty, roleplaySetupSchema, type RoleplayTranscript } from "./roleplay";
 import { z } from "zod";
 
 export async function hashVoiceTicket(ticket: string) {
@@ -25,7 +25,7 @@ export async function assertRoleplayAccess(client: SupabaseClient<Database>, pro
 export async function prepareRoleplay(client: SupabaseClient<Database>, profileId: string, raw: unknown) {
   const data = roleplaySetupSchema.parse(raw);
   const day = await assertRoleplayAccess(client, profileId, data.dayId, data.practiceOnly);
-  if (!data.practiceOnly && data.difficulty !== homeworkDifficulty(day)) throw new Error(`This day requires ${homeworkDifficulty(day)} difficulty. Choose the required difficulty before starting.`);
+  if (!data.practiceOnly && !meetsHomeworkDifficulty(data.difficulty, homeworkDifficulty(day))) throw new Error(`This day accepts ${allowedRoleplayDifficulties(homeworkDifficulty(day)).join(" or ")} difficulty. Choose an allowed difficulty before starting.`);
   const { loadProspectLearning } = await import("./prospect-learning.server");
   const learningGuidance = await loadProspectLearning(client);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

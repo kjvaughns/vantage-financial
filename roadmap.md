@@ -19,3 +19,9 @@
 - [x] Explain ineligible recordings and preserve on-demand practice and existing submissions.
 - [x] 19 focused tests passed; live database function definitions and all four signed-in day choices verified, with all three on-demand choices and no browser errors.
 - A new recorded-call submission was not exercised; existing submissions were left unchanged.
+
+# Minimum homework difficulty clarification
+- [x] Allow Monday all difficulties, Tuesday/Wednesday Intermediate or Advanced, release Advanced only across UI and submission paths.
+- [x] 20 focused tests passed; database guards updated and verified; signed-in desktop/phone choices and Advanced selection checked for every day with no browser errors or horizontal overflow.
+- [x] Existing Monday Intermediate recording can be chosen and its homework submission button is enabled; rejection explanations and practice-only restrictions remain intact.
+- No homework was sent and no new live call was created during verification; existing submissions remain unchanged.

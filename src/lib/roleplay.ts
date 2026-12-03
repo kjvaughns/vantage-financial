@@ -10,6 +10,14 @@ export const roleplaySetupSchema = z.object({
 export type RoleplaySetup = Omit<z.infer<typeof roleplaySetupSchema>, "practiceOnly"> & { practiceOnly?: boolean };
 export type RoleplayTranscript = { speaker: "Agent" | "Prospect"; text: string; start: number; end: number };
 export const OFFICIAL_ROLEPLAY_DIFFICULTY = "intermediate";
+export const ROLEPLAY_DIFFICULTIES = ["beginner", "intermediate", "advanced"] as const;
+export function allowedRoleplayDifficulties(minimum: string) {
+  const index = ROLEPLAY_DIFFICULTIES.findIndex(difficulty => difficulty === minimum);
+  return index < 0 ? [] : ROLEPLAY_DIFFICULTIES.slice(index);
+}
+export function meetsHomeworkDifficulty(difficulty: string, minimum: string) {
+  return allowedRoleplayDifficulties(minimum).some(allowed => allowed === difficulty);
+}
 export function homeworkDifficulty(day: { day_label?: string | null; slug?: string; is_release?: boolean }): "beginner" | "intermediate" | "advanced" {
   if (day.is_release) return "advanced";
   return /\bmonday\b/i.test(`${day.day_label ?? ""} ${day.slug ?? ""}`) ? "beginner" : OFFICIAL_ROLEPLAY_DIFFICULTY;
@@ -19,7 +27,7 @@ export const MAX_ROLEPLAY_BYTES = 100 * 1024 * 1024;
 export function roleplaySubmissionIssue(attempt: { difficulty: string; status: string; reviewStatus: string | null; submissionId: string | null; practiceOnly?: boolean }, requiredDifficulty: string = OFFICIAL_ROLEPLAY_DIFFICULTY): string | null {
   if (attempt.submissionId) return "This recording has already been submitted.";
   if (attempt.practiceOnly) return "On-demand practice cannot count as homework. Start a recording inside this training day.";
-  if (attempt.difficulty !== requiredDifficulty) return `This day requires ${requiredDifficulty[0]?.toUpperCase()}${requiredDifficulty.slice(1)} difficulty; this recording is ${attempt.difficulty}. Start a new call at the required difficulty.`;
+  if (!meetsHomeworkDifficulty(attempt.difficulty, requiredDifficulty)) return `This day accepts ${allowedRoleplayDifficulties(requiredDifficulty).join(" or ")} difficulty; this recording is ${attempt.difficulty}. Start a new call at an allowed difficulty.`;
   if (attempt.status === "interrupted" || attempt.status === "failed") return "This call did not finish successfully. Complete a new call before submitting homework.";
   if (attempt.status !== "ready") return "Finish the call and save its recording before submitting.";
   if (attempt.reviewStatus === "failed") return "Call Coach analysis failed. Open the scorecard and retry analysis before submitting.";

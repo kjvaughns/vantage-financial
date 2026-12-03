@@ -3419,6 +3419,10 @@ export type Database = {
         Args: { _day_label: string; _is_release: boolean; _slug: string }
         Returns: string
       }
+      training_homework_difficulty_allowed: {
+        Args: { _difficulty: string; _minimum: string }
+        Returns: boolean
+      }
       update_onboarding: { Args: { _step: string }; Returns: Json }
     }
     Enums: {

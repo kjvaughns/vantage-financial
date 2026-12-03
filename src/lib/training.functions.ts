@@ -9,7 +9,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertCanManage } from "@/lib/academy/guard";
 import { validateHomeworkRecording, validateHomeworkVersions } from "@/lib/training-homework";
-import { homeworkDifficulty } from "@/lib/roleplay";
+import { allowedRoleplayDifficulties, homeworkDifficulty, meetsHomeworkDifficulty } from "@/lib/roleplay";
 
 export type TrainingDay = {
   id: string;
@@ -220,7 +220,7 @@ export const submitHomework = createServerFn({ method: "POST" })
     if (replacing && !data.attemptId) throw new Error("Choose a recorded roleplay to replace homework.");
     if (data.filePath && !data.filePath.startsWith(`${userId}/`)) throw new Error("Invalid upload.");
     const requiredDifficulty = homeworkDifficulty(entry.day);
-    if (!data.attemptId) throw new Error(`Choose a completed ${requiredDifficulty} recording from this training day. External uploads cannot verify the required difficulty.`);
+    if (!data.attemptId) throw new Error(`Choose a completed ${allowedRoleplayDifficulties(requiredDifficulty).join(" or ")} recording from this training day. External uploads cannot verify the required difficulty.`);
     if (!data.attemptId) validateHomeworkRecording(entry.day.is_release, data.linkUrl, data.filePath);
     const { assertTrainingQuizPassed } = await import("@/lib/training-learning.server");
     await assertTrainingQuizPassed(supabase, userId, data.dayId, entry.day.is_release);
@@ -231,7 +231,7 @@ export const submitHomework = createServerFn({ method: "POST" })
       const { data: attempt, error: attemptError } = await supabase.from("training_roleplay_attempts").select("id,profile_id,day_id,review_id,practice_only,difficulty").eq("id", data.attemptId).eq("profile_id", userId).eq("day_id", data.dayId).maybeSingle();
       if (attemptError || !attempt) throw new Error("Practice attempt unavailable.");
       if (attempt.practice_only) throw new Error("On-demand practice doesn't count as homework. Start an attempt inside your training day.");
-      if (attempt.difficulty !== requiredDifficulty) throw new Error(`This day's homework requires ${requiredDifficulty} difficulty; this recording is ${attempt.difficulty}. Start a new call at the required difficulty.`);
+      if (!meetsHomeworkDifficulty(attempt.difficulty, requiredDifficulty)) throw new Error(`This day accepts ${allowedRoleplayDifficulties(requiredDifficulty).join(" or ")} difficulty; this recording is ${attempt.difficulty}. Start a new call at an allowed difficulty.`);
       const { data: created, error: voiceError } = await (await admin()).rpc("submit_training_roleplay_versions", { _attempt: attempt.id, _profile: userId, _note: data.note ?? "", ...(data.replaceSubmissionId ? { _replace: data.replaceSubmissionId } : {}) });
       if (voiceError) throw new Error(voiceError.message);
       const value = z.object({ id: z.string().uuid(), existing: z.boolean() }).parse(created);

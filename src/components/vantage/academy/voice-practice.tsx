@@ -7,7 +7,7 @@ import { Badge, Button, Field, IconButton, Select, Textarea, btnClass, notify } 
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { usePracticeRecording } from "@/hooks/use-practice-recording";
 import { finishVoicePractice, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
-import { appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
+import { allowedRoleplayDifficulties, appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
 import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
 import { MAX_HOMEWORK_VERSIONS } from "@/lib/training-homework";
@@ -21,7 +21,8 @@ type Attempt = Awaited<ReturnType<typeof listVoicePractice>>[number];
 
 export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, practiceOnly = false, pending = [] }: { dayId: string; canSubmit: boolean; isRelease: boolean; dayLabel?: string | null; daySlug?: string; practiceOnly?: boolean; pending?: TrainingSubmission[] }) {
   const requiredDifficulty = homeworkDifficulty({ day_label: dayLabel ?? null, slug: daySlug ?? "", is_release: isRelease });
-  const difficultyLabel = requiredDifficulty === "beginner" ? "Beginner" : requiredDifficulty === "advanced" ? "Advanced" : "Intermediate";
+  const allowedDifficulties = allowedRoleplayDifficulties(requiredDifficulty);
+  const difficultyLabel = allowedDifficulties.map(d => d === "beginner" ? "Beginner" : d === "advanced" ? "Advanced" : "Intermediate").join(" or ");
   const qc = useQueryClient();
   const prepareFn = useServerFn(prepareVoicePractice);
   const finishFn = useServerFn(finishVoicePractice);
@@ -120,7 +121,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     <p className="text-sm text-muted-foreground">Start a live roleplay with your AI prospect. Both sides of the conversation are recorded automatically—no separate recorder or upload needed.</p>
     <div className="grid gap-3 sm:grid-cols-3">
       <Field label="Lead type"><Select aria-label="Practice lead type" disabled={active || preparing || saving} value={setup.leadType} onChange={e => setSetup(s => ({ ...s, leadType: e.target.value === "final_expense" ? "final_expense" : "veteran" }))}><option value="veteran">Veteran</option><option value="final_expense">Final Expense</option></Select></Field>
-      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}>{practiceOnly ? <><option value="beginner">Beginner · practice only</option><option value="intermediate">Intermediate · practice only</option><option value="advanced">Advanced · practice only</option></> : <option value={requiredDifficulty}>{difficultyLabel} · {isRelease ? "release call" : "official homework"}</option>}</Select></Field>
+      <Field label="Difficulty"><Select aria-label="Practice difficulty" disabled={active || preparing || saving} value={setup.difficulty} onChange={e => setSetup(s => ({ ...s, difficulty: e.target.value === "beginner" ? "beginner" : e.target.value === "advanced" ? "advanced" : "intermediate" }))}>{practiceOnly ? <><option value="beginner">Beginner · practice only</option><option value="intermediate">Intermediate · practice only</option><option value="advanced">Advanced · practice only</option></> : allowedDifficulties.map(d => <option key={d} value={d}>{d === "beginner" ? "Beginner" : d === "advanced" ? "Advanced" : "Intermediate"} · {isRelease ? "release call" : "official homework"}</option>)}</Select></Field>
       <Field label="Coverage scenario"><Select aria-label="Practice coverage" disabled={active || preparing || saving} value={setup.coverage} onChange={e => setSetup(s => ({ ...s, coverage: e.target.value === "with" ? "with" : e.target.value === "without" ? "without" : "random" }))}><option value="random">Randomized</option><option value="with">If Yes · Has coverage</option><option value="without">If No · No coverage</option></Select></Field>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4">
