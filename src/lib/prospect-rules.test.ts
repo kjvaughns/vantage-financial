@@ -26,3 +26,16 @@ describe("Explicit spoken roleplay ending", () => {
     expect(detect("Role play.", 9000)).toBe(false);
   });
 });
+import { getProspectBehaviorInstructions } from "./prospect-rules.server";
+
+describe("Advanced prospect stays closable", () => {
+  const advanced = getProspectBehaviorInstructions("advanced");
+  it("no longer allows refusing SSN or banking forever", () => {
+    expect(advanced).not.toMatch(/may refuse indefinitely|never obliged to agree|may continue refusing/i);
+    expect(advanced).toMatch(/MUST budge/);
+  });
+  it("eases up only after Needs Analysis, not during", () => {
+    expect(advanced).toMatch(/do NOT warm up during it/);
+    expect(advanced).toMatch(/Only AFTER Needs Analysis is complete/);
+  });
+});
