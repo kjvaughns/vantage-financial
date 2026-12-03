@@ -147,8 +147,8 @@ function ApplyPage() {
     if (!form.state) errs.push("your state");
     if (form.us_citizen === null) errs.push("your citizenship status");
     if (form.licensed === null) errs.push("whether you have your life insurance license");
-    if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a group interview session" : "a time for your 1:1 call");
-    if (!recruiter) errs.push("who referred you");
+    if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a time for your interview" : "a time for your 1:1 call");
+    if (!recruiter) errs.push("who you talked to");
 
     if (!form.why_text.trim() || form.why_text.trim().length < 10)
       errs.push("a short reason (min 10 chars)");
@@ -415,7 +415,7 @@ function ApplyPage() {
           </Field>
 
           {form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
-            <Field label={isGroup ? "Reserve your seat in a group interview *" : "Book your 1:1 interview call *"}>
+            <Field label={isGroup ? "Book your interview call *" : "Book your 1:1 interview call *"}>
               <InterviewSlotPicker key={`${recruiterId ?? "primary"}-${String(form.licensed)}`} format={slotsQuery.data?.format}
                 slots={slots}
                 value={form.overview_slot}
@@ -423,7 +423,7 @@ function ApplyPage() {
               />
               <p className="mt-2 text-[12.5px] leading-relaxed text-vantage-muted">
                 {isGroup
-                  ? "This is a live group interview with other candidates. Pick a session in your time zone — your seat is reserved automatically when you submit and the invite lands in your email."
+                  ? "Live availability, shown in your time zone. Your interview is booked automatically when you submit — the calendar invite lands in your email."
                   : "Live availability, shown in your time zone. Your call is booked automatically when you submit — the calendar invite lands in your email."}
               </p>
             </Field>
@@ -432,20 +432,20 @@ function ApplyPage() {
 
 
 
-          <Field label="Who referred you? *">
+          <Field label="Who did you talk to? *">
             <RecruiterCombobox
               value={recruiter}
               onChange={setRecruiter}
-              invalid={errors.includes("who referred you")}
+              invalid={errors.includes("who you talked to")}
             />
             <p className="mt-2 text-[12.5px] text-vantage-muted">
-              Only pick an agent if they personally referred you. If you messaged us or found
+              Only pick someone if you personally talked with them. If you messaged us or found
               Vantage on your own, choose <span className="text-vantage-gold">"I found Vantage on my
               own"</span> — our team will reach out.
             </p>
             {invalidSlug && !recruiter && (
               <p className="mt-2 text-[12.5px] text-vantage-muted">
-                We couldn't match that referral link — search below, or type your recruiter's name
+                We couldn't match that referral link — search below, or type their name
                 and choose "Add" if they aren't listed yet.
               </p>
             )}

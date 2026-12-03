@@ -79,7 +79,7 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
             Join the unlicensed Discord
           </div>
           <p className="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-vantage-dim">
-            Meet the team, get announcements, and ask questions while you study. Group sessions run
+            Meet the team, get announcements, and ask questions while you study. Interviews run
             Mondays and Thursdays at 6:00 PM Central.
           </p>
           <div className="mt-5">
@@ -117,7 +117,7 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
               ))}
             </div>
             <p className="mt-4 text-[12.5px] leading-relaxed text-vantage-faint">
-              You don't need to finish licensing before the group session — it's your main next
+              You don't need to finish licensing before your interview — it's your main next
               appointment. Getting a head start just means you move faster once you're in.
             </p>
           </div>
@@ -187,8 +187,8 @@ export function LicensedNextSteps() {
 const NEXT_STEPS = [
   {
     n: "1",
-    t: "Reserve your seat",
-    d: "Book a seat in the next group session — Mondays and Thursdays at 6:00 PM Central. Already booked? You're set.",
+    t: "Book your interview",
+    d: "Book your interview — Mondays and Thursdays at 6:00 PM Central. Already booked? You're set.",
   },
   {
     n: "2",
@@ -203,7 +203,7 @@ const NEXT_STEPS = [
 ];
 
 const LICENSING_CHECKLIST = [
-  "Attend the group session",
+  "Attend your interview",
   "Join the Vantage Discord",
   "Life Insurance Pre Licensing — start the course",
   "Complete the required education",

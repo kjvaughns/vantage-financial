@@ -26,8 +26,7 @@ function PublicSteps() {
           <div className="vantage-eyebrow-pill mb-4 inline-flex">Unlicensed track</div>
           <h1 className="font-display text-[clamp(36px,6vw,58px)] leading-[0.96]">Your next steps to get licensed</h1>
           <p className="mx-auto mt-4 max-w-[600px] text-[16px] leading-relaxed text-vantage-muted">
-            No 1:1 interview for you — unlicensed candidates join a live group session on Mondays or
-            Thursdays at 6:00 PM Central, where the team walks through the opportunity and answers
+            Your interview runs on Mondays or Thursdays at 6:00 PM Central, where the team walks through the opportunity and answers
             every question. Here's exactly what to do before and after the call.
           </p>
         </div>

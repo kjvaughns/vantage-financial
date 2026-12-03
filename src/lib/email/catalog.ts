@@ -139,8 +139,8 @@ const applicantTemplates: EmailTemplateDef[] = [
       title: "Application received",
       intro: GREET,
       lines: [
-        "Thanks for applying to {{agency_name}}. Your first step is to purchase your pre-licensing course — you don't need to wait for the group session to get started.",
-        "Unlicensed applicants join a live group session on Mondays or Thursdays at 6:00 PM Central. If you selected a time on your application, your seat is already reserved. To review or change your booking: {{reschedule_link}}.",
+        "Thanks for applying to {{agency_name}}. Your first step is to purchase your pre-licensing course — you don't need to wait for your interview to get started.",
+        "Interviews run on Mondays or Thursdays at 6:00 PM Central. If you selected a time on your application, your interview is already booked. To review or change your booking: {{reschedule_link}}.",
       ],
       details: [{ label: "Booked date", value: "{{interview_date}}" }, { label: "Booked time", value: "{{interview_time}}" }],
       ctaLabel: "Purchase your licensing course",
@@ -221,7 +221,7 @@ const applicantTemplates: EmailTemplateDef[] = [
     body: {
       title: "Your interview is confirmed",
       intro: GREET,
-      lines: ["Your session is confirmed. Purchase your licensing course first, then bring your questions to the group session."],
+      lines: ["Your session is confirmed. Purchase your licensing course first, then bring your questions to your interview."],
       details: [
         { label: "Date", value: "{{overview_date}}" },
         { label: "Time", value: "{{overview_time}}" },
@@ -1170,7 +1170,7 @@ const stageTemplates: EmailTemplateDef[] = [
       intro: GREET,
       lines: [
         "Your course is the only thing standing between you and getting paid, so treat it like a job.",
-        "Keep working through Agent Cloud: Licensing and check the state requirements before scheduling your exam. If you missed your group session, choose a new time: {{reschedule_link}}.",
+        "Keep working through Agent Cloud: Licensing and check the state requirements before scheduling your exam. If you missed your interview, choose a new time: {{reschedule_link}}.",
         "Most agents finish in two to three weeks studying an hour or two a day. When you're ready to test, tell your recruiter and we'll get your exam on the calendar.",
       ],
       bullets: [

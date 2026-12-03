@@ -124,7 +124,7 @@ export function RecruiterCombobox({
               </span>
             </span>
           ) : (
-            <span className="text-vantage-faint">Search for your recruiter…</span>
+            <span className="text-vantage-faint">Pick a name…</span>
           )}
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-vantage-muted" />
         </button>
