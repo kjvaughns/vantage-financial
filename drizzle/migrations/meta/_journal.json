@@ -393,6 +393,13 @@
       "when": 1796304076176,
       "tag": "0055_allow_harder_homework_difficulties",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796597171786,
+      "tag": "0056_contracting_department",
+      "breakpoints": true
     }
   ]
 }

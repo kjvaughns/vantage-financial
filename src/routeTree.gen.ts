@@ -40,6 +40,7 @@ import { Route as AuthenticatedPortalAcademyRouteRouteImport } from './routes/_a
 import { Route as AuthenticatedPortalAdminRouteRouteImport } from './routes/_authenticated/portal/admin/route'
 import { Route as AuthenticatedPortalApplicantsRouteRouteImport } from './routes/_authenticated/portal/applicants/route'
 import { Route as AuthenticatedPortalCalendarRouteImport } from './routes/_authenticated/portal/calendar'
+import { Route as AuthenticatedPortalContractsRouteImport } from './routes/_authenticated/portal/contracts'
 import { Route as AuthenticatedPortalCrmRouteRouteImport } from './routes/_authenticated/portal/crm/route'
 import { Route as AuthenticatedPortalDialerRouteImport } from './routes/_authenticated/portal/dialer'
 import { Route as AuthenticatedPortalLeaderboardRouteImport } from './routes/_authenticated/portal/leaderboard'
@@ -73,6 +74,7 @@ import { Route as AuthenticatedPortalCoachIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedPortalCoachTeamRouteImport } from './routes/_authenticated/portal/coach.team'
 import { Route as AuthenticatedPortalCrmIndexRouteImport } from './routes/_authenticated/portal/crm/index'
 import { Route as AuthenticatedPortalCrmApplicantIdRouteImport } from './routes/_authenticated/portal/crm/$applicantId'
+import { Route as AuthenticatedPortalManagementContractingRouteImport } from './routes/_authenticated/portal/management/contracting'
 import { Route as AuthenticatedPortalResourcesIndexRouteImport } from './routes/_authenticated/portal/resources/index'
 import { Route as AuthenticatedPortalResourcesAdminRouteImport } from './routes/_authenticated/portal/resources/admin'
 import { Route as AuthenticatedPortalResourcesLibraryRouteImport } from './routes/_authenticated/portal/resources/library'
@@ -88,6 +90,7 @@ import { Route as AuthenticatedPortalAcademyCoursesSlugRouteImport } from './rou
 import { Route as AuthenticatedPortalAcademyLibrarySlugRouteImport } from './routes/_authenticated/portal/academy/library.$slug'
 import { Route as AuthenticatedPortalAcademyPresentationsSlugRouteImport } from './routes/_authenticated/portal/academy/presentations.$slug'
 import { Route as AuthenticatedPortalAdminUsersUserIdRouteImport } from './routes/_authenticated/portal/admin/users.$userId'
+import { Route as AuthenticatedPortalManagementCarriersCarrierIdRouteImport } from './routes/_authenticated/portal/management/carriers.$carrierId'
 import { Route as ApiPublicMediaDriveIdRouteImport } from './routes/api/public/media/drive.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -250,6 +253,12 @@ const AuthenticatedPortalCalendarRoute =
   AuthenticatedPortalCalendarRouteImport.update({
     id: '/calendar',
     path: '/calendar',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
+const AuthenticatedPortalContractsRoute =
+  AuthenticatedPortalContractsRouteImport.update({
+    id: '/contracts',
+    path: '/contracts',
     getParentRoute: () => AuthenticatedPortalRouteRoute,
   } as any)
 const AuthenticatedPortalCrmRouteRoute =
@@ -450,6 +459,12 @@ const AuthenticatedPortalCrmApplicantIdRoute =
     path: '/$applicantId',
     getParentRoute: () => AuthenticatedPortalCrmRouteRoute,
   } as any)
+const AuthenticatedPortalManagementContractingRoute =
+  AuthenticatedPortalManagementContractingRouteImport.update({
+    id: '/management/contracting',
+    path: '/management/contracting',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
 const AuthenticatedPortalResourcesIndexRoute =
   AuthenticatedPortalResourcesIndexRouteImport.update({
     id: '/',
@@ -537,6 +552,12 @@ const AuthenticatedPortalAdminUsersUserIdRoute =
     path: '/$userId',
     getParentRoute: () => AuthenticatedPortalAdminUsersRoute,
   } as any)
+const AuthenticatedPortalManagementCarriersCarrierIdRoute =
+  AuthenticatedPortalManagementCarriersCarrierIdRouteImport.update({
+    id: '/management/carriers/$carrierId',
+    path: '/management/carriers/$carrierId',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
 const ApiPublicMediaDriveIdRoute = ApiPublicMediaDriveIdRouteImport.update({
   id: '/api/public/media/drive/$id',
   path: '/api/public/media/drive/$id',
@@ -575,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/portal/resources': typeof AuthenticatedPortalResourcesRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/portal/calendar': typeof AuthenticatedPortalCalendarRoute
+  '/portal/contracts': typeof AuthenticatedPortalContractsRoute
   '/portal/dialer': typeof AuthenticatedPortalDialerRoute
   '/portal/leaderboard': typeof AuthenticatedPortalLeaderboardRoute
   '/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
@@ -602,6 +624,7 @@ export interface FileRoutesByFullPath {
   '/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
@@ -622,6 +645,7 @@ export interface FileRoutesByFullPath {
   '/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/portal/management/carriers/$carrierId': typeof AuthenticatedPortalManagementCarriersCarrierIdRoute
   '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRoutesByTo {
@@ -648,6 +672,7 @@ export interface FileRoutesByTo {
   '/application-complete': typeof ApplicationCompleteIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/portal/calendar': typeof AuthenticatedPortalCalendarRoute
+  '/portal/contracts': typeof AuthenticatedPortalContractsRoute
   '/portal/dialer': typeof AuthenticatedPortalDialerRoute
   '/portal/leaderboard': typeof AuthenticatedPortalLeaderboardRoute
   '/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
@@ -675,6 +700,7 @@ export interface FileRoutesByTo {
   '/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
@@ -695,6 +721,7 @@ export interface FileRoutesByTo {
   '/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/portal/management/carriers/$carrierId': typeof AuthenticatedPortalManagementCarriersCarrierIdRoute
   '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRoutesById {
@@ -731,6 +758,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/resources': typeof AuthenticatedPortalResourcesRouteRouteWithChildren
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_authenticated/portal/calendar': typeof AuthenticatedPortalCalendarRoute
+  '/_authenticated/portal/contracts': typeof AuthenticatedPortalContractsRoute
   '/_authenticated/portal/dialer': typeof AuthenticatedPortalDialerRoute
   '/_authenticated/portal/leaderboard': typeof AuthenticatedPortalLeaderboardRoute
   '/_authenticated/portal/onboarding': typeof AuthenticatedPortalOnboardingRoute
@@ -758,6 +786,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/_authenticated/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/_authenticated/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/_authenticated/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/_authenticated/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/_authenticated/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
   '/_authenticated/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
@@ -778,6 +807,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/academy/library/$slug': typeof AuthenticatedPortalAcademyLibrarySlugRoute
   '/_authenticated/portal/academy/presentations/$slug': typeof AuthenticatedPortalAcademyPresentationsSlugRoute
   '/_authenticated/portal/admin/users/$userId': typeof AuthenticatedPortalAdminUsersUserIdRoute
+  '/_authenticated/portal/management/carriers/$carrierId': typeof AuthenticatedPortalManagementCarriersCarrierIdRoute
   '/api/public/media/drive/$id': typeof ApiPublicMediaDriveIdRoute
 }
 export interface FileRouteTypes {
@@ -814,6 +844,7 @@ export interface FileRouteTypes {
     | '/portal/resources'
     | '/.lovable/oauth/consent'
     | '/portal/calendar'
+    | '/portal/contracts'
     | '/portal/dialer'
     | '/portal/leaderboard'
     | '/portal/onboarding'
@@ -841,6 +872,7 @@ export interface FileRouteTypes {
     | '/portal/coach/$id'
     | '/portal/coach/team'
     | '/portal/crm/$applicantId'
+    | '/portal/management/contracting'
     | '/portal/resources/admin'
     | '/portal/resources/library'
     | '/portal/resources/presentations'
@@ -861,6 +893,7 @@ export interface FileRouteTypes {
     | '/portal/academy/library/$slug'
     | '/portal/academy/presentations/$slug'
     | '/portal/admin/users/$userId'
+    | '/portal/management/carriers/$carrierId'
     | '/api/public/media/drive/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -887,6 +920,7 @@ export interface FileRouteTypes {
     | '/application-complete'
     | '/.lovable/oauth/consent'
     | '/portal/calendar'
+    | '/portal/contracts'
     | '/portal/dialer'
     | '/portal/leaderboard'
     | '/portal/onboarding'
@@ -914,6 +948,7 @@ export interface FileRouteTypes {
     | '/portal/coach/$id'
     | '/portal/coach/team'
     | '/portal/crm/$applicantId'
+    | '/portal/management/contracting'
     | '/portal/resources/admin'
     | '/portal/resources/library'
     | '/portal/resources/presentations'
@@ -934,6 +969,7 @@ export interface FileRouteTypes {
     | '/portal/academy/library/$slug'
     | '/portal/academy/presentations/$slug'
     | '/portal/admin/users/$userId'
+    | '/portal/management/carriers/$carrierId'
     | '/api/public/media/drive/$id'
   id:
     | '__root__'
@@ -969,6 +1005,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/resources'
     | '/.lovable/oauth/consent'
     | '/_authenticated/portal/calendar'
+    | '/_authenticated/portal/contracts'
     | '/_authenticated/portal/dialer'
     | '/_authenticated/portal/leaderboard'
     | '/_authenticated/portal/onboarding'
@@ -996,6 +1033,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/coach/$id'
     | '/_authenticated/portal/coach/team'
     | '/_authenticated/portal/crm/$applicantId'
+    | '/_authenticated/portal/management/contracting'
     | '/_authenticated/portal/resources/admin'
     | '/_authenticated/portal/resources/library'
     | '/_authenticated/portal/resources/presentations'
@@ -1016,6 +1054,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/academy/library/$slug'
     | '/_authenticated/portal/academy/presentations/$slug'
     | '/_authenticated/portal/admin/users/$userId'
+    | '/_authenticated/portal/management/carriers/$carrierId'
     | '/api/public/media/drive/$id'
   fileRoutesById: FileRoutesById
 }
@@ -1269,6 +1308,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalCalendarRouteImport
       parentRoute: typeof AuthenticatedPortalRouteRoute
     }
+    '/_authenticated/portal/contracts': {
+      id: '/_authenticated/portal/contracts'
+      path: '/contracts'
+      fullPath: '/portal/contracts'
+      preLoaderRoute: typeof AuthenticatedPortalContractsRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
     '/_authenticated/portal/crm': {
       id: '/_authenticated/portal/crm'
       path: '/crm'
@@ -1500,6 +1546,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalCrmApplicantIdRouteImport
       parentRoute: typeof AuthenticatedPortalCrmRouteRoute
     }
+    '/_authenticated/portal/management/contracting': {
+      id: '/_authenticated/portal/management/contracting'
+      path: '/management/contracting'
+      fullPath: '/portal/management/contracting'
+      preLoaderRoute: typeof AuthenticatedPortalManagementContractingRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
     '/_authenticated/portal/resources/': {
       id: '/_authenticated/portal/resources/'
       path: '/'
@@ -1604,6 +1657,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/portal/admin/users/$userId'
       preLoaderRoute: typeof AuthenticatedPortalAdminUsersUserIdRouteImport
       parentRoute: typeof AuthenticatedPortalAdminUsersRoute
+    }
+    '/_authenticated/portal/management/carriers/$carrierId': {
+      id: '/_authenticated/portal/management/carriers/$carrierId'
+      path: '/management/carriers/$carrierId'
+      fullPath: '/portal/management/carriers/$carrierId'
+      preLoaderRoute: typeof AuthenticatedPortalManagementCarriersCarrierIdRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
     }
     '/api/public/media/drive/$id': {
       id: '/api/public/media/drive/$id'
@@ -1758,6 +1818,7 @@ interface AuthenticatedPortalRouteRouteChildren {
   AuthenticatedPortalCrmRouteRoute: typeof AuthenticatedPortalCrmRouteRouteWithChildren
   AuthenticatedPortalResourcesRouteRoute: typeof AuthenticatedPortalResourcesRouteRouteWithChildren
   AuthenticatedPortalCalendarRoute: typeof AuthenticatedPortalCalendarRoute
+  AuthenticatedPortalContractsRoute: typeof AuthenticatedPortalContractsRoute
   AuthenticatedPortalDialerRoute: typeof AuthenticatedPortalDialerRoute
   AuthenticatedPortalLeaderboardRoute: typeof AuthenticatedPortalLeaderboardRoute
   AuthenticatedPortalOnboardingRoute: typeof AuthenticatedPortalOnboardingRoute
@@ -1771,8 +1832,10 @@ interface AuthenticatedPortalRouteRouteChildren {
   AuthenticatedPortalIndexRoute: typeof AuthenticatedPortalIndexRoute
   AuthenticatedPortalCoachIdRoute: typeof AuthenticatedPortalCoachIdRoute
   AuthenticatedPortalCoachTeamRoute: typeof AuthenticatedPortalCoachTeamRoute
+  AuthenticatedPortalManagementContractingRoute: typeof AuthenticatedPortalManagementContractingRoute
   AuthenticatedPortalTeamIdRoute: typeof AuthenticatedPortalTeamIdRoute
   AuthenticatedPortalCoachIndexRoute: typeof AuthenticatedPortalCoachIndexRoute
+  AuthenticatedPortalManagementCarriersCarrierIdRoute: typeof AuthenticatedPortalManagementCarriersCarrierIdRoute
 }
 
 const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildren =
@@ -1788,6 +1851,7 @@ const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildr
     AuthenticatedPortalResourcesRouteRoute:
       AuthenticatedPortalResourcesRouteRouteWithChildren,
     AuthenticatedPortalCalendarRoute: AuthenticatedPortalCalendarRoute,
+    AuthenticatedPortalContractsRoute: AuthenticatedPortalContractsRoute,
     AuthenticatedPortalDialerRoute: AuthenticatedPortalDialerRoute,
     AuthenticatedPortalLeaderboardRoute: AuthenticatedPortalLeaderboardRoute,
     AuthenticatedPortalOnboardingRoute: AuthenticatedPortalOnboardingRoute,
@@ -1801,8 +1865,12 @@ const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildr
     AuthenticatedPortalIndexRoute: AuthenticatedPortalIndexRoute,
     AuthenticatedPortalCoachIdRoute: AuthenticatedPortalCoachIdRoute,
     AuthenticatedPortalCoachTeamRoute: AuthenticatedPortalCoachTeamRoute,
+    AuthenticatedPortalManagementContractingRoute:
+      AuthenticatedPortalManagementContractingRoute,
     AuthenticatedPortalTeamIdRoute: AuthenticatedPortalTeamIdRoute,
     AuthenticatedPortalCoachIndexRoute: AuthenticatedPortalCoachIndexRoute,
+    AuthenticatedPortalManagementCarriersCarrierIdRoute:
+      AuthenticatedPortalManagementCarriersCarrierIdRoute,
   }
 
 const AuthenticatedPortalRouteRouteWithChildren =

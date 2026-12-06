@@ -110,6 +110,111 @@ export type Database = {
         }
         Relationships: []
       }
+      agency_levels: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      agent_contracts: {
+        Row: {
+          appointed_at: string | null
+          carrier_id: string
+          comp_pct: number | null
+          id: string
+          profile_id: string
+          status: string
+          updated_at: string
+          writing_number: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          appointed_at?: string | null
+          carrier_id: string
+          comp_pct?: number | null
+          id?: string
+          profile_id: string
+          status?: string
+          updated_at?: string
+          writing_number?: string | null
+        }
+        Update: {
+          appointed_at?: string | null
+          carrier_id?: string
+          comp_pct?: number | null
+          id?: string
+          profile_id?: string
+          status?: string
+          updated_at?: string
+          writing_number?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_contracts_carrier_id_fkey"
+            columns: ["carrier_id"]
+            isOneToOne: false
+            referencedRelation: "carriers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_contracts_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_levels: {
+        Row: {
+          agency_level_id: string | null
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agency_level_id?: string | null
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          agency_level_id?: string | null
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_levels_agency_level_id_fkey"
+            columns: ["agency_level_id"]
+            isOneToOne: false
+            referencedRelation: "agency_levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_levels_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agentlink_links: {
         Row: {
           created_at: string
@@ -953,6 +1058,80 @@ export type Database = {
         }
         Relationships: []
       }
+      carrier_level_comp: {
+        Row: {
+          agency_level_id: string
+          carrier_id: string
+          comp_pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          agency_level_id: string
+          carrier_id: string
+          comp_pct: number
+        }
+        Update: {
+          agency_level_id?: string
+          carrier_id?: string
+          comp_pct?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carrier_level_comp_agency_level_id_fkey"
+            columns: ["agency_level_id"]
+            isOneToOne: false
+            referencedRelation: "agency_levels"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carrier_level_comp_carrier_id_fkey"
+            columns: ["carrier_id"]
+            isOneToOne: false
+            referencedRelation: "carriers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carriers: {
+        Row: {
+          advance_structure: string | null
+          carrier_debt: number
+          contacts: NonNullable<Json>
+          contract_level_pct: number | null
+          created_at: string
+          id: string
+          name: string
+          notes: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          advance_structure?: string | null
+          carrier_debt?: number
+          contacts?: NonNullable<Json>
+          contract_level_pct?: number | null
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          advance_structure?: string | null
+          carrier_debt?: number
+          contacts?: NonNullable<Json>
+          contract_level_pct?: number | null
+          created_at?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       coach_reference_calls: {
         Row: {
           created_at: string
@@ -1063,6 +1242,113 @@ export type Database = {
           weights?: NonNullable<Json>
         }
         Relationships: []
+      }
+      contracting_request_events: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          from_stage: Database["public"]["Enums"]["contracting_stage"] | null
+          id: string
+          note: string | null
+          request_id: string
+          to_stage: Database["public"]["Enums"]["contracting_stage"] | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["contracting_stage"] | null
+          id?: string
+          note?: string | null
+          request_id: string
+          to_stage?: Database["public"]["Enums"]["contracting_stage"] | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          from_stage?: Database["public"]["Enums"]["contracting_stage"] | null
+          id?: string
+          note?: string | null
+          request_id?: string
+          to_stage?: Database["public"]["Enums"]["contracting_stage"] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracting_request_events_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "contracting_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contracting_requests: {
+        Row: {
+          assignee_id: string | null
+          carrier_id: string | null
+          created_at: string
+          created_by: string | null
+          due_at: string | null
+          id: string
+          note: string | null
+          payload: NonNullable<Json>
+          profile_id: string
+          stage: Database["public"]["Enums"]["contracting_stage"]
+          type: Database["public"]["Enums"]["contracting_request_type"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignee_id?: string | null
+          carrier_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_at?: string | null
+          id?: string
+          note?: string | null
+          payload?: NonNullable<Json>
+          profile_id: string
+          stage?: Database["public"]["Enums"]["contracting_stage"]
+          type: Database["public"]["Enums"]["contracting_request_type"]
+          updated_at?: string
+        }
+        Update: {
+          assignee_id?: string | null
+          carrier_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          due_at?: string | null
+          id?: string
+          note?: string | null
+          payload?: NonNullable<Json>
+          profile_id?: string
+          stage?: Database["public"]["Enums"]["contracting_stage"]
+          type?: Database["public"]["Enums"]["contracting_request_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contracting_requests_assignee_id_fkey"
+            columns: ["assignee_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracting_requests_carrier_id_fkey"
+            columns: ["carrier_id"]
+            isOneToOne: false
+            referencedRelation: "carriers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contracting_requests_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       course_lessons: {
         Row: {
@@ -3207,12 +3493,24 @@ export type Database = {
         Args: { _applicant_id: string; _completed: boolean; _step: string }
         Returns: Json
       }
+      advance_contracting_request: {
+        Args: {
+          _id: string
+          _note: string
+          _stage: Database["public"]["Enums"]["contracting_stage"]
+        }
+        Returns: undefined
+      }
       can_access_user: {
         Args: { _target: string; _viewer: string }
         Returns: boolean
       }
       can_invite_role: {
         Args: { _inviter: string; _role: string }
+        Returns: boolean
+      }
+      can_manage_contracting: {
+        Args: { _profile: string; _uid: string }
         Returns: boolean
       }
       cancel_invitation: { Args: { _id: string }; Returns: Json }
@@ -3249,6 +3547,16 @@ export type Database = {
       course_release_ok: {
         Args: { _access: string; _uid: string }
         Returns: boolean
+      }
+      create_contracting_request: {
+        Args: {
+          _carrier: string
+          _note: string
+          _payload: Json
+          _profile: string
+          _type: Database["public"]["Enums"]["contracting_request_type"]
+        }
+        Returns: string
       }
       create_invitation: { Args: { payload: Json }; Returns: Json }
       default_onboarding_steps: {
@@ -3391,6 +3699,10 @@ export type Database = {
           team_name: string
         }[]
       }
+      set_agent_level: {
+        Args: { _level: string; _profile: string }
+        Returns: number
+      }
       set_requested_overview: {
         Args: { _at: string; _token: string }
         Returns: Json
@@ -3427,6 +3739,18 @@ export type Database = {
     }
     Enums: {
       app_role: "agent" | "manager" | "admin" | "super_admin" | "leader"
+      contracting_request_type:
+        | "new_appointment"
+        | "comp_change"
+        | "release"
+        | "transfer"
+        | "other"
+      contracting_stage:
+        | "action_required"
+        | "submitted"
+        | "processing"
+        | "approved"
+        | "completed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3555,6 +3879,20 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["agent", "manager", "admin", "super_admin", "leader"],
+      contracting_request_type: [
+        "new_appointment",
+        "comp_change",
+        "release",
+        "transfer",
+        "other",
+      ],
+      contracting_stage: [
+        "action_required",
+        "submitted",
+        "processing",
+        "approved",
+        "completed",
+      ],
     },
   },
 } as const

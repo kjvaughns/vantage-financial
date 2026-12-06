@@ -38,6 +38,8 @@ import {
   Phone,
   ListTodo,
   Search,
+  FileSignature,
+  Briefcase,
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
@@ -76,6 +78,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Account",
     items: [
       { to: "/portal/profile", label: "My Progress", icon: GraduationCap },
+      { to: "/portal/contracts", label: "My Contracts", icon: FileSignature },
       { to: "/portal/dialer", label: "Dialer Support", icon: Phone },
       { to: "/portal/settings", label: "Settings", icon: Settings },
     ],
@@ -248,6 +251,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const isAdmin = roles.some((r) => r === "admin" || r === "super_admin");
   // Every portal user can invite agents.
   const canInvite = true;
+  const canManageContracting = isAdmin || roles.some((r) => r === "leader" || r === "manager");
   const displayName =
     [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") ||
     profile?.email ||
@@ -347,6 +351,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
             {canInvite && (
               <>
                 <GroupLabel hidden={navCollapsed}>Management</GroupLabel>
+                {canManageContracting && (
+                  <NavRow
+                    to="/portal/management/contracting"
+                    icon={Briefcase}
+                    label="Contracting"
+                    active={path.startsWith("/portal/management")}
+                    collapsed={navCollapsed}
+                    onClick={() => setMobileOpen(false)}
+                  />
+                )}
                 <button
                   onClick={() => {
                     setMobileOpen(false);
