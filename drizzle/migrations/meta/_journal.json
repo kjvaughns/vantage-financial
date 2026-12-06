@@ -400,6 +400,20 @@
       "when": 1796597171786,
       "tag": "0056_contracting_department",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1796597833467,
+      "tag": "0057_restrict_carrier_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796597850199,
+      "tag": "0058_carrier_reads_leaders_only",
+      "breakpoints": true
     }
   ]
 }
