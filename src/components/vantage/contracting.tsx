@@ -20,6 +20,7 @@ import {
   type ContractingStage,
   type RequestType,
 } from "@/lib/contracting";
+import { STALE_DAYS, daysOpen } from "@/lib/contracting-coverage";
 import { Badge, Button, EmptyState, Field, FormGrid, Input, Modal, Select, Textarea, notify, type BadgeTone } from "@/components/portal/ui";
 
 export type ContractingData = Awaited<ReturnType<typeof getContractingData>>;
@@ -70,35 +71,53 @@ function useInvalidate() {
 }
 
 /** Ticket list used by the Requests tab, Overview priorities and My Contracts. */
-export function RequestList({ data, requests, empty }: { data: ContractingData; requests: ContractingRequest[]; empty: string }) {
+export function RequestList({ data, requests, empty, quickAdvance }: { data: ContractingData; requests: ContractingRequest[]; empty: string; quickAdvance?: boolean }) {
   const L = lookups(data);
+  const invalidate = useInvalidate();
+  const advanceFn = useServerFn(advanceContractingRequest);
+  const [confirm, setConfirm] = useState<ContractingRequest | null>(null);
+  const nextStage = (st: ContractingStage) => CONTRACTING_STAGES[CONTRACTING_STAGES.indexOf(st) + 1];
+  const adv = useMutation({
+    mutationFn: (r: ContractingRequest) => { const n = nextStage(r.stage); if (!n) throw new Error("Already completed."); return advanceFn({ data: { id: r.id, stage: n, note: "" } }); },
+    onSuccess: () => { invalidate(); notify.success("Request moved forward"); setConfirm(null); },
+    onError: (e) => notify.error("Could not move this request", e.message),
+  });
+  const canMove = (r: ContractingRequest) => data.isAdmin || (data.canManage && r.profile_id !== data.me);
   const [open, setOpen] = useState<ContractingRequest | null>(null);
   if (!requests.length) return <EmptyState title={empty} />;
   return (
     <>
       <ul className="divide-y" style={{ borderColor: "var(--p-border)" }}>
         {requests.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2" style={r.stage !== "completed" && daysOpen(r.created_at) >= STALE_DAYS ? { boxShadow: "inset 3px 0 0 var(--p-gold)" } : undefined}>
             <button
               type="button"
               onClick={() => setOpen(r)}
-              className="p-focus grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-1 py-3 text-left hover:bg-[var(--p-hover)]"
+              className="p-focus grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-2 py-3 text-left hover:bg-[var(--p-hover)]"
             >
               <span className="min-w-0">
                 <span className="block truncate font-medium" style={{ color: "var(--p-text)" }}>
                   {TYPE_LABEL[r.type as RequestType]} · {L.carrierName(r.carrier_id)}
                 </span>
                 <span className="block truncate text-[13px]" style={{ color: "var(--p-text-3)" }}>
-                  {L.agentName(r.profile_id)} · opened {new Date(r.created_at).toLocaleDateString()}
+                  {L.agentName(r.profile_id)} · {r.stage === "completed" ? `opened ${new Date(r.created_at).toLocaleDateString()}` : `${daysOpen(r.created_at)} day${daysOpen(r.created_at) === 1 ? "" : "s"} open`}
                   {isPriority(r) && r.stage !== "action_required" ? " · needs attention" : ""}
                 </span>
               </span>
               <span className="shrink-0"><StageBadge stage={r.stage} /></span>
             </button>
+            {quickAdvance && canMove(r) && r.stage !== "completed" ? (
+              <Button size="sm" onClick={() => setConfirm(r)}>Move to next stage</Button>
+            ) : <span />}
           </li>
         ))}
       </ul>
       {open && <RequestDetail data={data} request={open} onClose={() => setOpen(null)} />}
+      {confirm && (() => { const n = nextStage(confirm.stage); return n ? (
+        <Modal title="Move to next stage?" description={`${L.agentName(confirm.profile_id)} · ${L.carrierName(confirm.carrier_id)}`} onClose={() => setConfirm(null)}
+          footer={<Button variant="primary" loading={adv.isPending} onClick={() => adv.mutate(confirm)}>Move to {STAGE_LABEL[n]}</Button>}>
+          <p style={{ color: "var(--p-text-2)" }}>{STAGE_LABEL[confirm.stage]} → {STAGE_LABEL[n]}{n === "completed" ? ". Completing this request updates the agent's contract record." : ""}</p>
+        </Modal>) : null; })()}
     </>
   );
 }
@@ -228,12 +247,18 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
   const [advance, setAdvance] = useState(carrier?.advance_structure ?? "");
   const [debt, setDebt] = useState(String(carrier?.carrier_debt ?? 0));
   const [notes, setNotes] = useState(carrier?.notes ?? "");
+  const [portalUrl, setPortalUrl] = useState(carrier?.portal_url ?? "");
+  const [turnaround, setTurnaround] = useState(carrier?.turnaround ?? "");
+  const [payFreq, setPayFreq] = useState(carrier?.pay_frequency ?? "");
+  const [supportPhone, setSupportPhone] = useState(carrier?.support_phone ?? "");
   const [contacts, setContacts] = useState<ContactRow[]>(((carrier?.contacts ?? []) as ContactRow[]) || []);
   const m = useMutation({
     mutationFn: () => fn({ data: {
       ...(carrier ? { id: carrier.id } : {}),
       name, status, contract_level_pct: level ? Number(level) : null, advance_structure: advance || null,
       carrier_debt: Number(debt) || 0, notes: notes || null, contacts: contacts.filter((c) => c.name || c.email || c.phone),
+      portal_url: portalUrl.trim() || null, turnaround: turnaround.trim() || null,
+      pay_frequency: payFreq.trim() || null, support_phone: supportPhone.trim() || null,
     } }),
     onSuccess: () => { invalidate(); notify.success("Carrier saved"); onClose(); },
     onError: (e) => notify.error("Could not save the carrier", e.message),
@@ -249,6 +274,12 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
           </Select>
         </Field>
         <Field label="Carrier debt ($)"><Input inputMode="decimal" value={debt} onChange={(e) => setDebt(e.target.value)} /></Field>
+      </FormGrid>
+      <FormGrid className="mt-3">
+        <Field label="Carrier portal link"><Input type="url" value={portalUrl} onChange={(e) => setPortalUrl(e.target.value)} placeholder="https://" /></Field>
+        <Field label="Support phone"><Input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} /></Field>
+        <Field label="Turnaround"><Input value={turnaround} onChange={(e) => setTurnaround(e.target.value)} placeholder="e.g. 3–5 days" /></Field>
+        <Field label="Pay frequency"><Input value={payFreq} onChange={(e) => setPayFreq(e.target.value)} placeholder="e.g. Weekly" /></Field>
       </FormGrid>
       <Field label="Advance structure" className="mt-3"><Input value={advance} onChange={(e) => setAdvance(e.target.value)} placeholder="e.g. 75% advance, 9 months" /></Field>
       <div className="mt-3 space-y-2">
@@ -340,5 +371,43 @@ export function LevelChangeModal({ data, profileId, onClose }: { data: Contracti
         Comp doesn't change right away. This opens {active} comp-change request{active === 1 ? "" : "s"}, one per active carrier, and each new comp applies when its request is Verified & Completed.
       </p>
     </Modal>
+  );
+}
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
+
+export function CarrierMark({ name }: { name: string }) {
+  return (
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[10px] text-[14px] font-semibold" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}>
+      {initials(name) || "?"}
+    </span>
+  );
+}
+
+export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : s === "released" ? "neutral" : "amber");
+
+/** Agent-facing carrier card: comp, status, writing number and portal link. */
+export function ContractCard({ carrier, contract }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number] }) {
+  const name = carrier?.name ?? "Unknown carrier";
+  const missing = contract.status === "appointed" && !contract.writing_number?.trim();
+  return (
+    <div className="flex flex-col gap-3 rounded-[12px] border p-4" style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+        <CarrierMark name={name} />
+        <div className="min-w-0">
+          <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
+          <p className="text-[13px]" style={{ color: "var(--p-text-3)" }}>Comp {pct(contract.comp_pct)}</p>
+        </div>
+        <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>
+      </div>
+      {missing ? (
+        <p className="rounded-[8px] px-3 py-2 text-[13px] font-medium" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}>Missing writing #</p>
+      ) : (
+        <p className="text-[13px]" style={{ color: "var(--p-text-2)" }}>Writing # <span style={{ color: "var(--p-text)" }}>{contract.writing_number || "—"}</span></p>
+      )}
+      {carrier?.portal_url && (
+        <a href={carrier.portal_url} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
+      )}
+    </div>
   );
 }

@@ -1102,7 +1102,11 @@ export type Database = {
           id: string
           name: string
           notes: string | null
+          pay_frequency: string | null
+          portal_url: string | null
           status: string
+          support_phone: string | null
+          turnaround: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -1115,7 +1119,11 @@ export type Database = {
           id?: string
           name: string
           notes?: string | null
+          pay_frequency?: string | null
+          portal_url?: string | null
           status?: string
+          support_phone?: string | null
+          turnaround?: string | null
           updated_at?: string
         }
         Update: {
@@ -1127,7 +1135,11 @@ export type Database = {
           id?: string
           name?: string
           notes?: string | null
+          pay_frequency?: string | null
+          portal_url?: string | null
           status?: string
+          support_phone?: string | null
+          turnaround?: string | null
           updated_at?: string
         }
         Relationships: []

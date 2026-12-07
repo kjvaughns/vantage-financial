@@ -1,20 +1,23 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, PageBody, PageHeader, Panel, Select, Tabs } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, Modal, PageBody, PageHeader, Panel, Select, Tabs } from "@/components/portal/ui";
+import { computeCoverage, matchesCoverage, requestBucket, type CoverageFilter, type RequestBucket } from "@/lib/contracting-coverage";
 import { CONTRACTING_STAGES, STAGE_LABEL, isPriority, summarize, type ContractingStage } from "@/lib/contracting";
 import {
-  CarrierModal, LevelChangeModal, LevelsModal, NewRequestModal, RequestList, StageBadge, lookups, pct, useContracting,
+  CarrierMark, CarrierModal, ContractCard, LevelChangeModal, LevelsModal, NewRequestModal, RequestList, StageBadge, lookups, pct, useContracting,
   type Carrier, type ContractingData,
 } from "@/components/vantage/contracting";
 
-const TABS = ["overview", "hierarchy", "carriers", "requests"] as const;
+const TABS = ["overview", "coverage", "hierarchy", "carriers", "requests"] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_authenticated/portal/management/contracting")({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab; stage?: string; carrier?: string } => {
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab; stage?: string; carrier?: string; filter?: string; bucket?: string } => {
     const tab = search["tab"];
-    const out: { tab?: Tab; stage?: string; carrier?: string } = {};
+    const out: { tab?: Tab; stage?: string; carrier?: string; filter?: string; bucket?: string } = {};
+    if (typeof search["filter"] === "string") out.filter = search["filter"];
+    if (typeof search["bucket"] === "string") out.bucket = search["bucket"];
     if (typeof tab === "string" && (TABS as readonly string[]).includes(tab)) out.tab = tab as Tab;
     if (typeof search["stage"] === "string") out.stage = search["stage"];
     if (typeof search["carrier"] === "string") out.carrier = search["carrier"];
@@ -52,6 +55,7 @@ function ContractingPage() {
         <Tabs
           tabs={[
             { value: "overview", label: "Overview" },
+            { value: "coverage", label: "Team Coverage" },
             { value: "hierarchy", label: "Hierarchy" },
             { value: "carriers", label: "Carriers", ...(d ? { count: d.carriers.length } : {}) },
             { value: "requests", label: "Requests", ...(d ? { count: summarize(d.requests).open } : {}) },
@@ -65,9 +69,10 @@ function ContractingPage() {
         ) : (
           <>
             {tab === "overview" && <Overview d={d} />}
+            {tab === "coverage" && <Coverage d={d} filter={search.filter} />}
             {tab === "hierarchy" && <Hierarchy d={d} />}
             {tab === "carriers" && <Carriers d={d} />}
-            {tab === "requests" && <Requests d={d} stage={search.stage} carrier={search.carrier} />}
+            {tab === "requests" && <Requests d={d} stage={search.stage} carrier={search.carrier} bucket={search.bucket} />}
           </>
         )}
         {newReq && d && <NewRequestModal data={d} onClose={() => setNewReq(false)} />}
@@ -170,19 +175,32 @@ function Carriers({ d }: { d: ContractingData }) {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {d.carriers.map((c) => {
             const appointed = d.contracts.filter((x) => x.carrier_id === c.id && x.status === "appointed").length;
+            const main = ((c.contacts ?? []) as { name?: string; phone?: string; email?: string }[])[0];
+            const row = (label: string, v: React.ReactNode) => (<><dt style={{ color: "var(--p-text-3)" }}>{label}</dt><dd className="min-w-0 truncate" style={{ color: "var(--p-text)" }}>{v || "—"}</dd></>);
             return (
-              <Panel key={c.id} title={c.name} actions={<Badge tone={c.status === "active" ? "green" : "amber"}>{c.status.replace("_", " ")}</Badge>}>
-                <dl className="grid grid-cols-2 gap-y-1 text-[14px]">
-                  <dt style={{ color: "var(--p-text-3)" }}>Contract level</dt><dd>{pct(c.contract_level_pct)}</dd>
-                  <dt style={{ color: "var(--p-text-3)" }}>Appointed agents</dt><dd>{appointed}</dd>
-                  <dt style={{ color: "var(--p-text-3)" }}>Carrier debt</dt><dd>${Number(c.carrier_debt).toLocaleString()}</dd>
-                  <dt style={{ color: "var(--p-text-3)" }}>Advance</dt><dd className="truncate">{c.advance_structure || "—"}</dd>
+              <div key={c.id} className="flex flex-col gap-3 rounded-[12px] border p-4" style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+                  <CarrierMark name={c.name} />
+                  <div className="min-w-0">
+                    <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{c.name}</p>
+                    <p className="text-[13px]" style={{ color: "var(--p-text-3)" }}>{appointed} contracted agent{appointed === 1 ? "" : "s"}</p>
+                  </div>
+                  <Badge tone={c.status === "active" ? "green" : "amber"}>{c.status.replace("_", " ")}</Badge>
+                </div>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[14px]">
+                  {row("Turnaround", c.turnaround)}
+                  {row("Pay frequency", c.pay_frequency)}
+                  {row("Support", c.support_phone)}
+                  {row("Contact", main ? [main.name, main.phone || main.email].filter(Boolean).join(" · ") : null)}
+                  {row("Contract level", pct(c.contract_level_pct))}
+                  {row("Carrier debt", `$${Number(c.carrier_debt).toLocaleString()}`)}
                 </dl>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-auto flex flex-wrap gap-3">
+                  {c.portal_url && <a href={c.portal_url} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
                   <Link to="/portal/management/carriers/$carrierId" params={{ carrierId: c.id }} className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>View agents</Link>
                   {d.isAdmin && <button type="button" className="text-[14px]" style={{ color: "var(--p-text-2)" }} onClick={() => setEdit(c)}>Edit</button>}
                 </div>
-              </Panel>
+              </div>
             );
           })}
         </div>
@@ -192,12 +210,42 @@ function Carriers({ d }: { d: ContractingData }) {
   );
 }
 
-function Requests({ d, stage, carrier }: { d: ContractingData; stage: string | undefined; carrier: string | undefined }) {
+const BUCKETS: { value: RequestBucket; label: string }[] = [
+  { value: "attention", label: "Needs attention" },
+  { value: "progress", label: "In progress" },
+  { value: "completed", label: "Completed" },
+];
+
+function Pills<T extends string>({ items, value, onChange }: { items: { value: T; label: string; count: number }[]; value: T | undefined; onChange: (v: T | undefined) => void }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="group">
+      {items.map((it) => {
+        const on = value === it.value;
+        return (
+          <button key={it.value} type="button" aria-pressed={on} onClick={() => onChange(on ? undefined : it.value)}
+            className="p-focus rounded-full border px-3 py-1.5 text-[13px] font-medium"
+            style={{ borderColor: on ? "var(--p-gold)" : "var(--p-border)", background: on ? "var(--p-gold-soft)" : "transparent", color: on ? "var(--p-gold)" : "var(--p-text-2)" }}>
+            {it.label} <span style={{ color: "var(--p-text-3)" }}>{it.count}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Requests({ d, stage, carrier, bucket }: { d: ContractingData; stage: string | undefined; carrier: string | undefined; bucket: string | undefined }) {
   const navigate = Route.useNavigate();
-  const [view, setView] = useState<"board" | "list">("board");
-  const filtered = d.requests.filter((r) => (!stage || r.stage === stage) && (!carrier || r.carrier_id === carrier));
+  const [view, setView] = useState<"board" | "list">("list");
+  const b = BUCKETS.some((x) => x.value === bucket) ? (bucket as RequestBucket) : undefined;
+  const base = d.requests.filter((r) => (!stage || r.stage === stage) && (!carrier || r.carrier_id === carrier));
+  const bucketOf = (r: (typeof base)[number]) => requestBucket(r, isPriority(r));
+  const filtered = b ? base.filter((r) => bucketOf(r) === b) : base;
   return (
     <>
+      <div className="mb-3">
+        <Pills items={BUCKETS.map((x) => ({ ...x, count: base.filter((r) => bucketOf(r) === x.value).length }))} value={b}
+          onChange={(v) => navigate({ to: ".", search: (p) => ({ ...p, bucket: v }) })} />
+      </div>
       <div className="mb-4 flex flex-wrap gap-2">
         <Select aria-label="Filter by stage" value={stage ?? ""} onChange={(e) => navigate({ to: ".", search: (p) => ({ ...p, stage: e.target.value || undefined }) })}>
           <option value="">All stages</option>
@@ -210,7 +258,7 @@ function Requests({ d, stage, carrier }: { d: ContractingData; stage: string | u
         <Button size="sm" onClick={() => setView(view === "board" ? "list" : "board")}>{view === "board" ? "List view" : "Board view"}</Button>
       </div>
       {view === "list" ? (
-        <Panel><RequestList data={d} requests={filtered} empty="No requests match" /></Panel>
+        <Panel><RequestList data={d} requests={filtered} empty="No requests match" quickAdvance /></Panel>
       ) : (
         <div className="grid gap-4 overflow-x-auto lg:grid-cols-5">
           {CONTRACTING_STAGES.map((s: ContractingStage) => (
@@ -221,5 +269,77 @@ function Requests({ d, stage, carrier }: { d: ContractingData; stage: string | u
         </div>
       )}
     </>
+  );
+}
+
+const COVERAGE_FILTERS: { value: CoverageFilter; label: string }[] = [
+  { value: "full", label: "Fully contracted" },
+  { value: "missing", label: "Missing carriers" },
+  { value: "pending", label: "Pending requests" },
+  { value: "writing", label: "Missing writing #" },
+];
+
+function Coverage({ d, filter }: { d: ContractingData; filter: string | undefined }) {
+  const navigate = Route.useNavigate();
+  const L = lookups(d);
+  const [openAgent, setOpenAgent] = useState<string | null>(null);
+  const activeCarriers = d.carriers.filter((c) => c.status === "active");
+  const agents = d.isAdmin ? d.agents : d.agents.filter((a) => a.id !== d.me);
+  const rows = useMemo(
+    () => computeCoverage(agents.map((a) => a.id), activeCarriers.map((c) => c.id), d.contracts, d.requests),
+    [d], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const f = COVERAGE_FILTERS.some((x) => x.value === filter) ? (filter as CoverageFilter) : undefined;
+  const shown = rows.filter((r) => matchesCoverage(r, f ?? "all"));
+  const agent = new Map(agents.map((a) => [a.id, a]));
+  const carriers = new Map(d.carriers.map((c) => [c.id, c]));
+  return (
+    <div className="space-y-4">
+      <Pills items={COVERAGE_FILTERS.map((x) => ({ ...x, count: rows.filter((r) => matchesCoverage(r, x.value)).length }))} value={f}
+        onChange={(v) => navigate({ to: ".", search: (p) => ({ ...p, filter: v }) })} />
+      {!shown.length ? <EmptyState title={rows.length ? "No agents match this filter" : "No agents in your view yet"} /> : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map((r) => {
+            const a = agent.get(r.profileId);
+            const full = r.total > 0 && r.contracted >= r.total;
+            return (
+              <button key={r.profileId} type="button" onClick={() => setOpenAgent(r.profileId)}
+                className="p-focus flex flex-col gap-3 rounded-[12px] border p-4 text-left hover:bg-[var(--p-hover)]"
+                style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{a?.name ?? "Agent"}</p>
+                    <p className="truncate text-[13px]" style={{ color: "var(--p-text-3)" }}>Upline {a?.upline_id ? L.agentName(a.upline_id) : "—"} · Level {L.levelName(r.profileId)}</p>
+                  </div>
+                  <Badge tone={full ? "green" : r.contracted ? "amber" : "red"}>{r.contracted} of {r.total} carriers</Badge>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {r.carrierIds.length ? r.carrierIds.map((cid) => <Badge key={cid} tone="neutral">{carriers.get(cid)?.name ?? "Carrier"}</Badge>)
+                    : <span className="text-[13px]" style={{ color: "var(--p-text-3)" }}>No active carriers</span>}
+                </div>
+                {(r.pending > 0 || r.missingWriting > 0) && (
+                  <p className="text-[13px]" style={{ color: "var(--p-gold)" }}>
+                    {[r.pending ? `${r.pending} open request${r.pending === 1 ? "" : "s"}` : "", r.missingWriting ? `${r.missingWriting} missing writing #` : ""].filter(Boolean).join(" · ")}
+                  </p>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {openAgent && (
+        <Modal title={agent.get(openAgent)?.name ?? "Agent"} description={`Level ${L.levelName(openAgent)}`} onClose={() => setOpenAgent(null)} width={760}>
+          <div className="space-y-4">
+            {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
+              <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}</div>
+            ) : <EmptyState title="No carrier contracts yet" />; })()}
+            <div>
+              <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>Open requests</p>
+              <RequestList data={d} requests={d.requests.filter((x) => x.profile_id === openAgent && x.stage !== "completed")} empty="No open requests" />
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }

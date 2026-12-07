@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageBody, PageHeader, Panel } from "@/components/portal/ui";
-import { NewRequestModal, RequestList, lookups, pct, useContracting } from "@/components/vantage/contracting";
+import { Button, EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, PageBody, PageHeader, Panel } from "@/components/portal/ui";
+import { ContractCard, NewRequestModal, RequestList, lookups, useContracting } from "@/components/vantage/contracting";
 
 export const Route = createFileRoute("/_authenticated/portal/contracts")({
   head: () => ({
@@ -30,20 +30,22 @@ function MyContracts() {
         {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState title="Couldn't load your contracts" description={q.error.message} onRetry={() => q.refetch()} /> : !d ? null : (() => {
           const L = lookups(d);
           const mine = d.contracts.filter((c) => c.profile_id === d.me);
+          const carriers = new Map(d.carriers.map((c) => [c.id, c]));
+          const myOpen = d.requests.filter((r) => r.profile_id === d.me && r.stage !== "completed");
+          const active = mine.filter((c) => c.status === "appointed");
           return (
             <div className="space-y-5">
-              <Panel title={`Level: ${L.levelName(d.me)}`}>
-                {mine.length ? (
-                  <ul className="space-y-2">
-                    {mine.map((c) => (
-                      <li key={c.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-                        <span className="min-w-0 truncate" style={{ color: "var(--p-text)" }}>{L.carrierName(c.carrier_id)} · {pct(c.comp_pct)}{c.writing_number ? ` · #${c.writing_number}` : ""}</span>
-                        <Badge tone={c.status === "appointed" ? "green" : c.status === "released" ? "neutral" : "amber"}>{c.status}</Badge>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <EmptyState title="No carrier contracts yet" description="Request an appointment and your upline will take it from there." />}
-              </Panel>
+              <MetricRow>
+                <MetricCard label="Active contracts" value={active.length} accent />
+                <MetricCard label="In progress" value={myOpen.length} />
+                <MetricCard label="Missing writing #" value={active.filter((c) => !c.writing_number?.trim()).length} />
+                <MetricCard label="Level" value={L.levelName(d.me)} />
+              </MetricRow>
+              {mine.length ? (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}
+                </div>
+              ) : <Panel><EmptyState title="No carrier contracts yet" description="Request an appointment and your upline will take it from there." /></Panel>}
               <Panel title="My requests">
                 <RequestList data={d} requests={d.requests.filter((r) => r.profile_id === d.me)} empty="No requests yet" />
               </Panel>

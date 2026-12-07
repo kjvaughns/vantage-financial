@@ -64,6 +64,10 @@ const carrierSchema = z.object({
   carrier_debt: z.number().min(0),
   contacts: z.array(z.object({ name: z.string().max(120), role: z.string().max(120), email: z.string().max(200), phone: z.string().max(60) })).max(20),
   notes: z.string().max(4000).nullable(),
+  portal_url: z.string().trim().url().max(500).nullable().or(z.literal("").transform(() => null)),
+  turnaround: z.string().trim().max(80).nullable(),
+  pay_frequency: z.string().trim().max(80).nullable(),
+  support_phone: z.string().trim().max(60).nullable(),
 });
 
 export const saveCarrier = createServerFn({ method: "POST" })

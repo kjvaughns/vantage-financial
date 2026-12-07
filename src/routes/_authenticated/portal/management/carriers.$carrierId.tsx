@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, EmptyState, ErrorState, ListSkeleton, PageBody, PageHeader, Panel } from "@/components/portal/ui";
-import { RequestList, lookups, pct, useContracting } from "@/components/vantage/contracting";
+import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageBody, PageHeader, Panel } from "@/components/portal/ui";
+import { CarrierModal, RequestList, lookups, pct, useContracting } from "@/components/vantage/contracting";
 
 export const Route = createFileRoute("/_authenticated/portal/management/carriers/$carrierId")({
   head: () => ({
@@ -25,13 +26,22 @@ function CarrierPage() {
   const q = useContracting();
   const d = q.data;
   const c = d?.carriers.find((x) => x.id === carrierId);
+  const [editing, setEditing] = useState(false);
   return (
     <PortalShell>
       <PageBody>
         <Link to="/portal/management/contracting" search={{ tab: "carriers" }} className="mb-3 inline-block text-[14px]" style={{ color: "var(--p-gold)" }}>← Carriers</Link>
         {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState title="Couldn't load carrier" description={q.error.message} onRetry={() => q.refetch()} /> : !d || !c ? <EmptyState title="Carrier not found" /> : (
           <>
-            <PageHeader title={c.name} description={`Contract level ${pct(c.contract_level_pct)} · ${c.advance_structure || "No advance structure recorded"}`} />
+            <PageHeader title={c.name} description={`Contract level ${pct(c.contract_level_pct)} · ${c.advance_structure || "No advance structure recorded"}`}
+              actions={d.isAdmin ? <Button onClick={() => setEditing(true)}>Edit carrier</Button> : undefined} />
+            <div className="mb-5 flex flex-wrap gap-x-6 gap-y-1 text-[14px]" style={{ color: "var(--p-text-2)" }}>
+              <span>Turnaround: <span style={{ color: "var(--p-text)" }}>{c.turnaround || "—"}</span></span>
+              <span>Pay frequency: <span style={{ color: "var(--p-text)" }}>{c.pay_frequency || "—"}</span></span>
+              <span>Support: <span style={{ color: "var(--p-text)" }}>{c.support_phone || "—"}</span></span>
+              {c.portal_url && <a href={c.portal_url} target="_blank" rel="noreferrer" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
+            </div>
+            {editing && <CarrierModal carrier={c} onClose={() => setEditing(false)} />}
             <div className="grid gap-5 lg:grid-cols-2">
               <Panel title="Appointed agents">
                 {(() => {
