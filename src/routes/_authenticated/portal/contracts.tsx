@@ -8,9 +8,9 @@ export const Route = createFileRoute("/_authenticated/portal/contracts")({
   head: () => ({
     meta: [
       { title: "My Contracts — Vantage Portal" },
-      { name: "description", content: "Your carrier appointments, comp levels and contracting requests." },
+      { name: "description", content: "Your carrier appointments, writing numbers and contracting requests." },
       { property: "og:title", content: "My Contracts — Vantage Portal" },
-      { property: "og:description", content: "Your carrier appointments, comp levels and contracting requests." },
+      { property: "og:description", content: "Your carrier appointments, writing numbers and contracting requests." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -26,7 +26,7 @@ function MyContracts() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="My Contracts" description="Your carriers, appointment status and comp." actions={d ? <Button variant="primary" onClick={() => setOpen(true)}>Request appointment</Button> : undefined} />
+        <PageHeader title="My Contracts" description="Your carriers, appointment status and writing numbers." actions={d ? <Button variant="primary" onClick={() => setOpen(true)}>Request appointment</Button> : undefined} />
         {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState title="Couldn't load your contracts" description={q.error.message} onRetry={() => q.refetch()} /> : !d ? null : (() => {
           const L = lookups(d);
           const mine = d.contracts.filter((c) => c.profile_id === d.me);
@@ -39,7 +39,7 @@ function MyContracts() {
                 <MetricCard label="Active contracts" value={active.length} accent />
                 <MetricCard label="In progress" value={myOpen.length} />
                 <MetricCard label="Missing writing #" value={active.filter((c) => !c.writing_number?.trim()).length} />
-                <MetricCard label="Level" value={L.levelName(d.me)} />
+                <MetricCard label="Position" value={L.positionName(d.me)} />
               </MetricRow>
               {mine.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

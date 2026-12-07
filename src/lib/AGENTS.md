@@ -8,5 +8,6 @@
 - Call Coach quote/solidification integrity is enforced deterministically in coach-scoring.ts (applyQuoteCheck) from AI-extracted amounts, so the deduction never depends on the model remembering to apply it.
 - Call Coach expected sections come from the linked roleplay attempt's training day (expectedPillarsForReview); practice-only attempts get no homework expectations, so titles stay display-only.
 - Training Hub difficulty choices come from getHomeworkDifficulties (stored day), the same derivation preparation and submission use.
-- Contracting writes go through security-definer RPCs gated by can_manage_contracting; level changes only open comp-change requests (comp applies on Verified & Completed), keeping an auditable trail.
+- Contracting writes go through security-definer RPCs gated by can_manage_contracting; contracting tracks carriers + writing numbers only (comp/levels live in InsuraCloud; comp_change stays readable but is not offered).
+- Positions (positions table, profiles.position_key) change only via the admin-only set_position RPC, which logs position_changes and syncs the internal leader role from grants_team_access, so existing leader-based access/upline logic keeps working.
 - Contracting coverage/request bucketing lives in browser-safe contracting-coverage.ts (tested); coverage counts only appointed contracts on active carriers, so Team Coverage and filters agree.

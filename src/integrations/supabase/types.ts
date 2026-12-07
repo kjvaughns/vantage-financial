@@ -2513,6 +2513,79 @@ export type Database = {
         }
         Relationships: []
       }
+      position_changes: {
+        Row: {
+          changed_by: string | null
+          checked: NonNullable<Json>
+          created_at: string
+          from_key: string | null
+          id: string
+          note: string | null
+          profile_id: string
+          to_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          checked?: NonNullable<Json>
+          created_at?: string
+          from_key?: string | null
+          id?: string
+          note?: string | null
+          profile_id: string
+          to_key: string
+        }
+        Update: {
+          changed_by?: string | null
+          checked?: NonNullable<Json>
+          created_at?: string
+          from_key?: string | null
+          id?: string
+          note?: string | null
+          profile_id?: string
+          to_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "position_changes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      positions: {
+        Row: {
+          checklist: string[]
+          grants_team_access: boolean
+          key: string
+          label: string
+          percent_label: string | null
+          rank: number
+          short_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          checklist?: string[]
+          grants_team_access?: boolean
+          key: string
+          label: string
+          percent_label?: string | null
+          rank: number
+          short_code: string
+        }
+        Update: {
+          checklist?: string[]
+          grants_team_access?: boolean
+          key?: string
+          label?: string
+          percent_label?: string | null
+          rank?: number
+          short_code?: string
+        }
+        Relationships: []
+      }
       presenters: {
         Row: {
           created_at: string
@@ -2596,6 +2669,7 @@ export type Database = {
           organization_path: string | null
           parent_user_id: string | null
           phone: string | null
+          position_key: string
           recruiting_slug: string | null
           resident_state: string | null
           state: string | null
@@ -2633,6 +2707,7 @@ export type Database = {
           organization_path?: string | null
           parent_user_id?: string | null
           phone?: string | null
+          position_key?: string
           recruiting_slug?: string | null
           resident_state?: string | null
           state?: string | null
@@ -2669,6 +2744,7 @@ export type Database = {
           organization_path?: string | null
           parent_user_id?: string | null
           phone?: string | null
+          position_key?: string
           recruiting_slug?: string | null
           resident_state?: string | null
           state?: string | null
@@ -2698,6 +2774,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profiles_position_key_fkey"
+            columns: ["position_key"]
+            isOneToOne: false
+            referencedRelation: "positions"
+            referencedColumns: ["key"]
           },
           {
             foreignKeyName: "profiles_team_id_fkey"
@@ -3714,6 +3797,15 @@ export type Database = {
       set_agent_level: {
         Args: { _level: string; _profile: string }
         Returns: number
+      }
+      set_position: {
+        Args: {
+          _checked: Json
+          _note: string
+          _position: string
+          _profile: string
+        }
+        Returns: undefined
       }
       set_requested_overview: {
         Args: { _at: string; _token: string }

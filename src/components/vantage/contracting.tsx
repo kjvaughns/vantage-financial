@@ -1,18 +1,15 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   advanceContractingRequest,
   createContractingRequest,
   getContractingData,
-  saveAgencyLevel,
   saveCarrier,
-  saveLevelComp,
-  setAgentLevel,
 } from "@/lib/contracting.functions";
 import {
   CONTRACTING_STAGES,
-  REQUEST_TYPES,
+  NEW_REQUEST_TYPES,
   STAGE_LABEL,
   TYPE_LABEL,
   isPriority,
@@ -49,16 +46,15 @@ export function StageBadge({ stage }: { stage: ContractingStage }) {
 export function lookups(d: ContractingData) {
   const agent = new Map(d.agents.map((a) => [a.id, a]));
   const carrier = new Map(d.carriers.map((c) => [c.id, c]));
-  const level = new Map(d.levels.map((l) => [l.id, l]));
-  const agentLevel = new Map(d.agentLevels.map((l) => [l.profile_id, l.agency_level_id]));
+  const position = new Map(d.positions.map((p) => [p.key, p]));
   return {
     agentName: (id: string | null) => (id ? agent.get(id)?.name ?? "Agent outside your view" : "—"),
     carrierName: (id: string | null) => (id ? carrier.get(id)?.name ?? "Unknown carrier" : "—"),
-    levelName: (profileId: string) => {
-      const l = agentLevel.get(profileId);
-      return l ? level.get(l)?.name ?? "—" : "Not set";
+    positionName: (profileId: string) => {
+      const k = agent.get(profileId)?.position_key;
+      const p = k ? position.get(k) : undefined;
+      return p ? p.short_code : "Agent";
     },
-    agentLevelId: (profileId: string) => agentLevel.get(profileId) ?? null,
   };
 }
 
@@ -147,12 +143,8 @@ function RequestDetail({ data, request, onClose }: { data: ContractingData; requ
     >
       <div className="space-y-4">
         {request.note && <p style={{ color: "var(--p-text-2)" }}>{request.note}</p>}
-        {(payload["comp_pct"] != null || payload["writing_number"] != null) && (
-          <p className="text-[14px]" style={{ color: "var(--p-text-2)" }}>
-            {payload["previous_comp_pct"] != null && <>From {pct(payload["previous_comp_pct"] as number)} </>}
-            {payload["comp_pct"] != null && <>Target comp {pct(payload["comp_pct"] as number)} </>}
-            {payload["writing_number"] != null && <>· Writing # {String(payload["writing_number"])}</>}
-          </p>
+        {payload["writing_number"] != null && (
+          <p className="text-[14px]" style={{ color: "var(--p-text-2)" }}>Writing # {String(payload["writing_number"])}</p>
         )}
         {canMove && request.stage !== "completed" && (
           <FormGrid>
@@ -191,19 +183,18 @@ export function NewRequestModal({ data, onClose, forProfile }: { data: Contracti
   const [type, setType] = useState<RequestType>("new_appointment");
   const [profile, setProfile] = useState(forProfile ?? (data.canManage ? "" : data.me));
   const [carrier, setCarrier] = useState("");
-  const [comp, setComp] = useState("");
   const [writing, setWriting] = useState("");
   const [note, setNote] = useState("");
   const m = useMutation({
     mutationFn: () => {
       if (!profile) throw new Error("Choose an agent.");
       if (requiresCarrier(type) && !carrier) throw new Error("Choose a carrier.");
-      return fn({ data: { type, profile_id: profile, carrier_id: carrier || null, note, comp_pct: comp ? Number(comp) : null, writing_number: writing || null } });
+      return fn({ data: { type, profile_id: profile, carrier_id: carrier || null, note, writing_number: writing || null } });
     },
     onSuccess: () => { invalidate(); notify.success("Request opened"); onClose(); },
     onError: (e) => notify.error("Could not open the request", e.message),
   });
-  const types = data.canManage ? REQUEST_TYPES : (["new_appointment", "release", "other"] as const);
+  const types = data.canManage ? NEW_REQUEST_TYPES : (["new_appointment", "release", "other"] as const);
   return (
     <Modal title="New contracting request" onClose={onClose} footer={<Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Open request</Button>}>
       <FormGrid>
@@ -224,9 +215,6 @@ export function NewRequestModal({ data, onClose, forProfile }: { data: Contracti
             {data.carriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
         </Field>
-        {(type === "new_appointment" || type === "comp_change") && data.canManage && (
-          <Field label="Comp % when completed"><Input inputMode="decimal" value={comp} onChange={(e) => setComp(e.target.value)} /></Field>
-        )}
         {type === "new_appointment" && data.canManage && (
           <Field label="Writing number"><Input value={writing} onChange={(e) => setWriting(e.target.value)} /></Field>
         )}
@@ -242,7 +230,6 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
   const invalidate = useInvalidate();
   const fn = useServerFn(saveCarrier);
   const [name, setName] = useState(carrier?.name ?? "");
-  const [level, setLevel] = useState(carrier?.contract_level_pct != null ? String(carrier.contract_level_pct) : "");
   const [status, setStatus] = useState(carrier?.status ?? "active");
   const [advance, setAdvance] = useState(carrier?.advance_structure ?? "");
   const [debt, setDebt] = useState(String(carrier?.carrier_debt ?? 0));
@@ -255,7 +242,7 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
   const m = useMutation({
     mutationFn: () => fn({ data: {
       ...(carrier ? { id: carrier.id } : {}),
-      name, status, contract_level_pct: level ? Number(level) : null, advance_structure: advance || null,
+      name, status, advance_structure: advance || null,
       carrier_debt: Number(debt) || 0, notes: notes || null, contacts: contacts.filter((c) => c.name || c.email || c.phone),
       portal_url: portalUrl.trim() || null, turnaround: turnaround.trim() || null,
       pay_frequency: payFreq.trim() || null, support_phone: supportPhone.trim() || null,
@@ -267,7 +254,6 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
     <Modal title={carrier ? `Edit ${carrier.name}` : "Add carrier"} onClose={onClose} width={640} footer={<Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Save carrier</Button>}>
       <FormGrid>
         <Field label="Carrier name" required><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Contract level %"><Input inputMode="decimal" value={level} onChange={(e) => setLevel(e.target.value)} /></Field>
         <Field label="Contract status">
           <Select value={status} onChange={(e) => setStatus(e.target.value)}>
             {["active", "pending", "on_hold", "terminated"].map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
@@ -298,81 +284,6 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
   );
 }
 
-export function LevelsModal({ data, onClose }: { data: ContractingData; onClose: () => void }) {
-  const invalidate = useInvalidate();
-  const addFn = useServerFn(saveAgencyLevel);
-  const compFn = useServerFn(saveLevelComp);
-  const [name, setName] = useState("");
-  const add = useMutation({
-    mutationFn: () => addFn({ data: { name, sort_order: data.levels.length } }),
-    onSuccess: () => { invalidate(); setName(""); },
-    onError: (e) => notify.error("Could not add the level", e.message),
-  });
-  const comp = useMutation({
-    mutationFn: (v: { carrier_id: string; agency_level_id: string; comp_pct: number }) => compFn({ data: v }),
-    onSuccess: () => invalidate(),
-    onError: (e) => notify.error("Could not save comp", e.message),
-  });
-  const compOf = (c: string, l: string) => data.levelComp.find((x) => x.carrier_id === c && x.agency_level_id === l)?.comp_pct;
-  return (
-    <Modal title="Agency levels & comp by carrier" description="Comp used when a level change opens comp-change requests." onClose={onClose} width={760}>
-      <div className="mb-4 flex gap-2">
-        <Input placeholder="New level name" value={name} onChange={(e) => setName(e.target.value)} />
-        <Button variant="primary" disabled={!name.trim()} loading={add.isPending} onClick={() => add.mutate()}>Add level</Button>
-      </div>
-      {data.levels.length && data.carriers.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[14px]">
-            <thead><tr><th className="p-2 text-left">Carrier</th>{data.levels.map((l) => <th key={l.id} className="p-2 text-left">{l.name}</th>)}</tr></thead>
-            <tbody>
-              {data.carriers.map((c) => (
-                <tr key={c.id}>
-                  <td className="p-2">{c.name}</td>
-                  {data.levels.map((l) => (
-                    <td key={l.id} className="p-1">
-                      <Input
-                        aria-label={`${c.name} ${l.name} comp`}
-                        className="w-20"
-                        defaultValue={compOf(c.id, l.id) ?? ""}
-                        onBlur={(e) => { const v = e.target.value; if (v !== "" && Number(v) !== Number(compOf(c.id, l.id))) comp.mutate({ carrier_id: c.id, agency_level_id: l.id, comp_pct: Number(v) }); }}
-                      />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : <EmptyState title="Add carriers and levels to set comp" />}
-    </Modal>
-  );
-}
-
-export function LevelChangeModal({ data, profileId, onClose }: { data: ContractingData; profileId: string; onClose: () => void }) {
-  const L = lookups(data);
-  const invalidate = useInvalidate();
-  const fn = useServerFn(setAgentLevel);
-  const [level, setLevel] = useState(L.agentLevelId(profileId) ?? "");
-  const active = useMemo(() => data.contracts.filter((c) => c.profile_id === profileId && c.status === "appointed").length, [data, profileId]);
-  const m = useMutation({
-    mutationFn: () => fn({ data: { profile_id: profileId, level_id: level } }),
-    onSuccess: (r) => { invalidate(); notify.success("Level updated", `${r.requestsOpened} comp-change request${r.requestsOpened === 1 ? "" : "s"} opened`); onClose(); },
-    onError: (e) => notify.error("Could not change the level", e.message),
-  });
-  return (
-    <Modal title={`Change level · ${L.agentName(profileId)}`} onClose={onClose} footer={<Button variant="primary" disabled={!level} loading={m.isPending} onClick={() => m.mutate()}>Change level</Button>}>
-      <Field label="Agency level">
-        <Select value={level} onChange={(e) => setLevel(e.target.value)}>
-          <option value="">Pick a level…</option>
-          {data.levels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </Select>
-      </Field>
-      <p className="mt-3 text-[14px]" style={{ color: "var(--p-text-2)" }}>
-        Comp doesn't change right away. This opens {active} comp-change request{active === 1 ? "" : "s"}, one per active carrier, and each new comp applies when its request is Verified & Completed.
-      </p>
-    </Modal>
-  );
-}
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
@@ -386,7 +297,7 @@ export function CarrierMark({ name }: { name: string }) {
 
 export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : s === "released" ? "neutral" : "amber");
 
-/** Agent-facing carrier card: comp, status, writing number and portal link. */
+/** Agent-facing carrier card: status, writing number and portal link. */
 export function ContractCard({ carrier, contract }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number] }) {
   const name = carrier?.name ?? "Unknown carrier";
   const missing = contract.status === "appointed" && !contract.writing_number?.trim();
@@ -396,7 +307,6 @@ export function ContractCard({ carrier, contract }: { carrier: Carrier | undefin
         <CarrierMark name={name} />
         <div className="min-w-0">
           <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
-          <p className="text-[13px]" style={{ color: "var(--p-text-3)" }}>Comp {pct(contract.comp_pct)}</p>
         </div>
         <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>
       </div>

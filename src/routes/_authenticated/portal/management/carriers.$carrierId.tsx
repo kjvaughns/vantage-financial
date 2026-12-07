@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageBody, PageHeader, Panel } from "@/components/portal/ui";
-import { CarrierModal, RequestList, lookups, pct, useContracting } from "@/components/vantage/contracting";
+import { CarrierModal, RequestList, lookups, useContracting } from "@/components/vantage/contracting";
 
 export const Route = createFileRoute("/_authenticated/portal/management/carriers/$carrierId")({
   head: () => ({
@@ -33,7 +33,7 @@ function CarrierPage() {
         <Link to="/portal/management/contracting" search={{ tab: "carriers" }} className="mb-3 inline-block text-[14px]" style={{ color: "var(--p-gold)" }}>← Carriers</Link>
         {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState title="Couldn't load carrier" description={q.error.message} onRetry={() => q.refetch()} /> : !d || !c ? <EmptyState title="Carrier not found" /> : (
           <>
-            <PageHeader title={c.name} description={`Contract level ${pct(c.contract_level_pct)} · ${c.advance_structure || "No advance structure recorded"}`}
+            <PageHeader title={c.name} description={c.advance_structure || "No advance structure recorded"}
               actions={d.isAdmin ? <Button onClick={() => setEditing(true)}>Edit carrier</Button> : undefined} />
             <div className="mb-5 flex flex-wrap gap-x-6 gap-y-1 text-[14px]" style={{ color: "var(--p-text-2)" }}>
               <span>Turnaround: <span style={{ color: "var(--p-text)" }}>{c.turnaround || "—"}</span></span>
@@ -51,7 +51,7 @@ function CarrierPage() {
                     <ul className="space-y-2">
                       {rows.map((r) => (
                         <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-                          <span className="truncate">{L.agentName(r.profile_id)} · {pct(r.comp_pct)}{r.writing_number ? ` · #${r.writing_number}` : ""}</span>
+                          <span className="truncate">{L.agentName(r.profile_id)}{r.writing_number ? ` · #${r.writing_number}` : ""}</span>
                           <Badge tone={r.status === "appointed" ? "green" : r.status === "released" ? "neutral" : "amber"}>{r.status}</Badge>
                         </li>
                       ))}

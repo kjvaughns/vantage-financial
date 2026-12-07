@@ -2,6 +2,8 @@ import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-rout
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PortalShell } from "@/components/vantage/portal-shell";
+import { listPositions, setPosition } from "@/lib/positions.functions";
+import { positionLabel, checklistComplete, type Position } from "@/lib/positions";
 import { adminListUsers, adminSetUserRole, adminUpdateProfile, saveAgentLink, deleteAgentLink } from "@/lib/portal.functions";
 import { useEffect, useState } from "react";
 import {
@@ -21,7 +23,8 @@ export const Route = createFileRoute("/_authenticated/portal/admin/users")({
 });
 
 // super_admin is a protected internal owner level and is never selectable here.
-const ROLES = ["agent", "leader", "manager", "admin"] as const;
+// Positions replace agent/leader/manager titles; admin access stays a separate switch.
+const ROLES = ["admin"] as const;
 type RoleName = (typeof ROLES)[number];
 
 function UsersPage() {
@@ -32,6 +35,15 @@ function UsersPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
 
+  const listPos = useServerFn(listPositions);
+  const positionsQ = useQuery({ queryKey: ["positions"], queryFn: () => listPos() });
+  const positions = (positionsQ.data ?? []) as Position[];
+  const [promoteFor, setPromoteFor] = useState<any | null>(null);
+  const posCell = (u: any) => (
+    <button className="p-focus mb-1.5 rounded-full border px-3 py-1 text-[12px] font-medium" style={{ borderColor: "var(--p-gold-line)", color: "var(--p-gold)" }} onClick={() => setPromoteFor(u)}>
+      {positions.find((p) => p.key === u.position_key)?.short_code ?? "AG"} · Change position
+    </button>
+  );
   const usersQ = useQuery({ queryKey: ["admin", "users"], queryFn: () => list() });
   const { data, isLoading } = usersQ;
   const invalidate = () => qc.invalidateQueries({ queryKey: ["admin", "users"] });
@@ -83,7 +95,8 @@ function UsersPage() {
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="Users & roles" description="Give people the right access, assign teams, and turn accounts on or off." />
+        {promoteFor && <PositionModal user={promoteFor} positions={positions} onClose={() => setPromoteFor(null)} />}
+        <PageHeader title="Users & positions" description="Give people the right access, assign teams, and turn accounts on or off." />
         <Toolbar className="mb-4">
           <SearchField value={q} onChange={setQ} placeholder="Search name or email…" />
           <div className="ml-auto p-muted">{users.length} user(s)</div>
@@ -121,6 +134,7 @@ function UsersPage() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-1.5">
+                  {posCell(u)}
                   {ROLES.map((r) => {
                     const on = u.roles.includes(r);
                     return (
@@ -214,7 +228,7 @@ function UsersPage() {
             <Table className="min-w-[900px]">
               <THead>
                 <TH>Name</TH>
-                <TH>Role</TH>
+                <TH>Position & access</TH>
                 <TH>Reports to</TH>
                 <TH>Permissions</TH>
                 <TH>Recruiting link</TH>
@@ -238,6 +252,7 @@ function UsersPage() {
                     </TD>
                     <TD>
                       <div className="flex flex-wrap gap-1.5">
+                        {posCell(u)}
                         {ROLES.map((r) => {
                           const on = u.roles.includes(r);
                           return (
@@ -580,5 +595,49 @@ function SlugCell({
         </button>
       )}
     </div>
+  );
+}
+
+function PositionModal({ user, positions, onClose }: { user: any; positions: Position[]; onClose: () => void }) {
+  const fn = useServerFn(setPosition);
+  const qc = useQueryClient();
+  const [key, setKey] = useState<string>(user.position_key ?? "agent");
+  const [checked, setChecked] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const target = positions.find((p) => p.key === key);
+  const name = [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email;
+  const save = useMutation({
+    mutationFn: () => fn({ data: { profile_id: user.id, position: key, note, checked } }),
+    onSuccess: () => { qc.invalidateQueries(); notify.success("Position updated", `${name} is now ${target?.label ?? key}.`); onClose(); },
+    onError: (e) => notify.error("Could not change the position", e.message),
+  });
+  const same = key === (user.position_key ?? "agent");
+  return (
+    <Modal
+      title={`Change position · ${name}`}
+      description="Production lives in InsuraCloud. Confirm each requirement before saving."
+      onClose={onClose}
+      footer={<Button variant="primary" disabled={same || !checklistComplete(target, checked)} loading={save.isPending} onClick={() => save.mutate()}>Save position</Button>}
+    >
+      <Field label="Position">
+        <Select value={key} onChange={(e) => { setKey(e.target.value); setChecked([]); }}>
+          {positions.map((p) => <option key={p.key} value={p.key}>{positionLabel(p)}</option>)}
+        </Select>
+      </Field>
+      {target && target.checklist.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="p-label">Requirements</div>
+          {target.checklist.map((item) => (
+            <label key={item} className="flex items-center gap-2 text-[13px]">
+              <input type="checkbox" checked={checked.includes(item)} onChange={(e) => setChecked((c) => e.target.checked ? [...c, item] : c.filter((x) => x !== item))} />
+              {item}
+            </label>
+          ))}
+        </div>
+      )}
+      <Field label="Note (optional)">
+        <Input value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </Modal>
   );
 }

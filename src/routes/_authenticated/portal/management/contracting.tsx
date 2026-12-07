@@ -5,7 +5,7 @@ import { Badge, Button, EmptyState, ErrorState, ListSkeleton, MetricCard, Metric
 import { computeCoverage, matchesCoverage, requestBucket, type CoverageFilter, type RequestBucket } from "@/lib/contracting-coverage";
 import { CONTRACTING_STAGES, STAGE_LABEL, isPriority, summarize, type ContractingStage } from "@/lib/contracting";
 import {
-  CarrierMark, CarrierModal, ContractCard, LevelChangeModal, LevelsModal, NewRequestModal, RequestList, StageBadge, lookups, pct, useContracting,
+  CarrierMark, CarrierModal, ContractCard, NewRequestModal, RequestList, StageBadge, lookups, useContracting,
   type Carrier, type ContractingData,
 } from "@/components/vantage/contracting";
 
@@ -122,8 +122,6 @@ function Overview({ d }: { d: ContractingData }) {
 
 function Hierarchy({ d }: { d: ContractingData }) {
   const L = lookups(d);
-  const [levelFor, setLevelFor] = useState<string | null>(null);
-  const [levelsOpen, setLevelsOpen] = useState(false);
   const ids = new Set(d.agents.map((a) => a.id));
   const children = useMemo(() => {
     const m: Record<string, ContractingData["agents"]> = {};
@@ -144,13 +142,13 @@ function Hierarchy({ d }: { d: ContractingData }) {
           <div className="min-w-0">
             <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{a.name}</p>
             <p className="text-[13px]" style={{ color: "var(--p-text-3)" }}>
-              NPN {a.npn || "—"} · Level {L.levelName(a.id)} · Upline {a.upline_id ? L.agentName(a.upline_id) : "—"} · {countDown(a.id)} downline
+              NPN {a.npn || "—"} · {L.positionName(a.id)} · Upline {a.upline_id ? L.agentName(a.upline_id) : "—"} · {countDown(a.id)} downline
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {contracts.length ? contracts.map((c) => <Badge key={c.id} tone="neutral">{L.carrierName(c.carrier_id)} {pct(c.comp_pct)}</Badge>) : <span className="text-[13px]" style={{ color: "var(--p-text-3)" }}>No active carriers</span>}
+              {contracts.length ? contracts.map((c) => <Badge key={c.id} tone="neutral">{L.carrierName(c.carrier_id)}{c.writing_number ? ` · #${c.writing_number}` : ""}</Badge>) : <span className="text-[13px]" style={{ color: "var(--p-text-3)" }}>No active carriers</span>}
             </div>
           </div>
-          {a.id !== d.me || d.isAdmin ? <Button size="sm" onClick={() => setLevelFor(a.id)}>Change level</Button> : <span />}
+          <span />
         </div>
         {(children[a.id] ?? []).length > 0 && <ul className="mt-2 space-y-2">{(children[a.id] ?? []).map((c) => renderNode(c, depth + 1, seen))}</ul>}
       </li>
@@ -158,10 +156,8 @@ function Hierarchy({ d }: { d: ContractingData }) {
   };
   const seen = new Set<string>();
   return (
-    <Panel title="Hierarchy" actions={d.isAdmin ? <Button size="sm" onClick={() => setLevelsOpen(true)}>Levels & comp</Button> : undefined}>
+    <Panel title="Hierarchy">
       <ul className="space-y-2">{(children["__root"] ?? []).map((a) => renderNode(a, 0, seen))}</ul>
-      {levelFor && <LevelChangeModal data={d} profileId={levelFor} onClose={() => setLevelFor(null)} />}
-      {levelsOpen && <LevelsModal data={d} onClose={() => setLevelsOpen(false)} />}
     </Panel>
   );
 }
@@ -192,7 +188,6 @@ function Carriers({ d }: { d: ContractingData }) {
                   {row("Pay frequency", c.pay_frequency)}
                   {row("Support", c.support_phone)}
                   {row("Contact", main ? [main.name, main.phone || main.email].filter(Boolean).join(" · ") : null)}
-                  {row("Contract level", pct(c.contract_level_pct))}
                   {row("Carrier debt", `$${Number(c.carrier_debt).toLocaleString()}`)}
                 </dl>
                 <div className="mt-auto flex flex-wrap gap-3">
@@ -309,7 +304,7 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{a?.name ?? "Agent"}</p>
-                    <p className="truncate text-[13px]" style={{ color: "var(--p-text-3)" }}>Upline {a?.upline_id ? L.agentName(a.upline_id) : "—"} · Level {L.levelName(r.profileId)}</p>
+                    <p className="truncate text-[13px]" style={{ color: "var(--p-text-3)" }}>Upline {a?.upline_id ? L.agentName(a.upline_id) : "—"} · {L.positionName(r.profileId)}</p>
                   </div>
                   <Badge tone={full ? "green" : r.contracted ? "amber" : "red"}>{r.contracted} of {r.total} carriers</Badge>
                 </div>
@@ -328,7 +323,7 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
         </div>
       )}
       {openAgent && (
-        <Modal title={agent.get(openAgent)?.name ?? "Agent"} description={`Level ${L.levelName(openAgent)}`} onClose={() => setOpenAgent(null)} width={760}>
+        <Modal title={agent.get(openAgent)?.name ?? "Agent"} description={L.positionName(openAgent)} onClose={() => setOpenAgent(null)} width={760}>
           <div className="space-y-4">
             {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
               <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}</div>

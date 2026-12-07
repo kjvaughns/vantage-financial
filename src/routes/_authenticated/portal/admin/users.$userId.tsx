@@ -7,6 +7,7 @@ import { PortalShell } from "@/components/vantage/portal-shell";
 import { PageBody, Panel, Badge, Avatar, Button, CardSkeleton, ErrorState } from "@/components/portal/ui";
 import { InterviewCalendarSettings } from "@/components/vantage/interview-calendar-settings";
 import { getMe, adminGetAgentProfile } from "@/lib/portal.functions";
+import { listPositions, getPositionHistory } from "@/lib/positions.functions";
 import { onboardingProgress, ONBOARDING_STEP_ORDER, ONBOARDING_STEP_LABELS } from "@/lib/onboarding";
 import { recruitingStatusLabel, recruitingStatusTone } from "@/lib/recruiting";
 
@@ -21,6 +22,11 @@ function AgentProfilePage() {
   const me = useQuery({ queryKey: ["me"], queryFn: () => meFn() });
   const fn = useServerFn(adminGetAgentProfile);
   const q = useQuery({ queryKey: ["admin", "agent", userId], queryFn: () => fn({ data: { user_id: userId } }) });
+  const posFn = useServerFn(listPositions);
+  const histFn = useServerFn(getPositionHistory);
+  const positions = useQuery({ queryKey: ["positions"], queryFn: () => posFn() });
+  const history = useQuery({ queryKey: ["position-history", userId], queryFn: () => histFn({ data: { profile_id: userId } }) });
+  const posName = (k: string | null | undefined) => positions.data?.find((x) => x.key === k)?.label ?? k ?? "—";
 
   if (q.isLoading) {
     return (
@@ -71,11 +77,24 @@ function AgentProfilePage() {
             <div className="min-w-0">
               <h1 className="p-title truncate">{name}</h1>
               <div className="p-muted truncate">{p?.email}</div>
+              <Badge tone="gold" className="mt-1">{posName(p?.position_key ?? "agent")}</Badge>
             </div>
           </div>
 
           <div className="space-y-4">
             {me.data?.roles.includes("super_admin") && roles.some((r: string) => ["leader", "manager", "admin", "super_admin"].includes(r)) && p?.is_active !== false && <InterviewCalendarSettings ownerId={userId} />}
+            <Panel title="Position history">
+              {history.data?.length ? (
+                <ul className="space-y-2 text-[13px]">
+                  {history.data.map((h) => (
+                    <li key={h.id} style={{ color: "var(--p-text-2)" }}>
+                      <span style={{ color: "var(--p-text)" }}>{posName(h.from_key)} → {posName(h.to_key)}</span>
+                      {" · "}{new Date(h.created_at).toLocaleDateString()}{h.changed_by_name ? ` · by ${h.changed_by_name}` : ""}{h.note ? ` · ${h.note}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="p-muted">No position changes yet.</p>}
+            </Panel>
             <Panel title="Details">
               <dl className="grid gap-3 text-[13px] sm:grid-cols-2">
                 <DField label="Roles" value={roles.length ? roles.join(", ") : "—"} />

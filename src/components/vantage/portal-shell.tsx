@@ -9,6 +9,7 @@ import { getMe, addAgent, getMyOnboarding, getMyRecruitingLink } from "@/lib/por
 import { AddAgentModal } from "@/components/vantage/add-agent-modal";
 import { NewContentBadge } from "@/components/vantage/new-content-badge";
 import { getNewContentDates } from "@/lib/new-content.functions";
+import { listPositions } from "@/lib/positions.functions";
 import { useTheme } from "@/components/vantage/theme";
 import { Avatar, Badge, btnClass } from "@/components/portal/ui";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -179,6 +180,8 @@ export function PortalShell({ children }: { children: ReactNode }) {
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => fetchMe() });
   const onboardingQ = useQuery({ queryKey: ["my-onboarding"], queryFn: () => fetchOnboarding() });
   const fetchMyLink = useServerFn(getMyRecruitingLink);
+  const fetchPositions = useServerFn(listPositions);
+  const positionsQ = useQuery({ queryKey: ["positions"], queryFn: () => fetchPositions(), staleTime: 600_000 });
   const myLinkQ = useQuery({ queryKey: ["my-recruiting-link"], queryFn: () => fetchMyLink() });
   const agentInviteLink =
     myLinkQ.data?.recruiting_slug && typeof window !== "undefined"
@@ -262,6 +265,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
     roles.find((r) => r === "manager") ??
     roles.find((r) => r === "leader") ??
     roles[0];
+  // Admins show their admin label; everyone else shows their Vantage position.
+  const positionKey = (profile as { position_key?: string } | null | undefined)?.position_key ?? "agent";
+  const roleBadge = primaryRole === "super_admin" || primaryRole === "admin"
+    ? ROLE_LABEL[primaryRole]
+    : positionsQ.data?.find((p) => p.key === positionKey)?.short_code ?? "Agent";
 
   function openDestination(to: string) {
     setSearchOpen(false);
@@ -425,7 +433,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     {/* The header badge is desktop-only, so the role lives here on phones. */}
                     {primaryRole && (
                       <Badge tone="neutral" className="shrink-0 sm:hidden">
-                        {ROLE_LABEL[primaryRole] ?? primaryRole}
+                        {roleBadge}
                       </Badge>
                     )}
                   </div>
@@ -498,7 +506,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
             </button>
             {primaryRole && (
               <Badge tone="neutral" className="hidden sm:inline-flex">
-                {ROLE_LABEL[primaryRole] ?? primaryRole}
+                {roleBadge}
               </Badge>
             )}
             {canInvite && (

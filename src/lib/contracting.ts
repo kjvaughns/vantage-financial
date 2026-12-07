@@ -11,6 +11,8 @@ export const STAGE_LABEL: Record<ContractingStage, string> = {
 };
 
 export const REQUEST_TYPES = ["new_appointment", "comp_change", "release", "transfer", "other"] as const;
+/** Comp/levels live in InsuraCloud: comp_change stays readable for history but is never offered for new requests. */
+export const NEW_REQUEST_TYPES = ["new_appointment", "release", "transfer", "other"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 export const TYPE_LABEL: Record<RequestType, string> = {
   new_appointment: "New appointment",
