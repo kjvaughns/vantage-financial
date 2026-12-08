@@ -325,6 +325,8 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
     onError: (e: Error) => notify.error("Could not update status", e.message),
   });
   const missing = contract.status === "appointed" && !contract.writing_number?.trim();
+  const carrierOff = !!carrier && carrier.status !== "active";
+  const [info, setInfo] = useState(false);
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border p-4" style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
@@ -332,8 +334,11 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
         <div className="min-w-0">
           <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
           {carrier?.status === "on_hold" && <p className="text-[12px]" style={{ color: "var(--p-gold)" }}>Carrier on hold — don't write business here for now</p>}
+          {carrier && carrier.status !== "active" && carrier.status !== "on_hold" && <p className="text-[12px]" style={{ color: "var(--p-text-3)" }}>Carrier {carrier.status.replace("_", " ")}</p>}
         </div>
-        {editable ? (
+        {carrierOff && contract.status === "appointed" && !editable ? (
+          <Badge tone={carrier?.status === "on_hold" ? "amber" : "neutral"}>{carrier!.status.replace("_", " ")}</Badge>
+        ) : editable ? (
           <Select aria-label={`Status for ${name}`} value={contract.status} disabled={saveStatus.isPending} onChange={(e) => saveStatus.mutate(e.target.value as "pending" | "appointed" | "released" | "terminated")} className="w-auto">
             {!["pending", "appointed", "released", "terminated"].includes(contract.status) && <option value={contract.status}>{contract.status}</option>}
             <option value="pending">pending</option>
@@ -361,10 +366,41 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
           {contract.writing_number?.trim() ? "Edit writing #" : "Add writing #"}
         </button>
       )}
-      {carrierPortalHref(carrier?.portal_url) && (
-        <a href={carrierPortalHref(carrier?.portal_url)!} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
-      )}
+      <div className="flex flex-wrap gap-4">
+        {carrierPortalHref(carrier?.portal_url) && (
+          <a href={carrierPortalHref(carrier?.portal_url)!} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
+        )}
+        {carrier && <button type="button" onClick={() => setInfo(true)} className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Carrier info</button>}
+      </div>
+      {info && carrier && <CarrierInfoModal carrier={carrier} onClose={() => setInfo(false)} />}
     </div>
+  );
+}
+
+export function CarrierInfoModal({ carrier: c, onClose }: { carrier: Carrier; onClose: () => void }) {
+  const contacts = ((c.contacts ?? []) as { name?: string; role?: string; email?: string; phone?: string }[]);
+  const row = (label: string, v: React.ReactNode) => (<><dt style={{ color: "var(--p-text-3)" }}>{label}</dt><dd className="min-w-0 break-words" style={{ color: "var(--p-text)" }}>{v || "—"}</dd></>);
+  const href = carrierPortalHref(c.portal_url);
+  return (
+    <Modal title={c.name} description={`Status: ${c.status.replace("_", " ")}`} onClose={onClose}>
+      <div className="space-y-4 text-[14px]">
+        {c.status === "on_hold" && <p className="rounded-[8px] px-3 py-2 font-medium" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}>On hold — don't write business here for now.</p>}
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          {row("Turnaround", c.turnaround)}
+          {row("Pay frequency", c.pay_frequency)}
+          {row("Advance", c.advance_structure)}
+          {row("Support", c.support_phone ? <a href={`tel:${c.support_phone}`} style={{ color: "var(--p-gold)" }}>{c.support_phone}</a> : null)}
+          {row("Portal", href ? <a href={href} target="_blank" rel="noreferrer" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a> : null)}
+        </dl>
+        {contacts.length > 0 && (
+          <div>
+            <p className="mb-1 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>Contacts</p>
+            <ul className="space-y-1">{contacts.map((x, i) => <li key={i} style={{ color: "var(--p-text)" }}>{[x.name, x.role, x.email, x.phone].filter(Boolean).join(" · ")}</li>)}</ul>
+          </div>
+        )}
+        {c.notes && <p className="whitespace-pre-wrap" style={{ color: "var(--p-text-2)" }}>{c.notes}</p>}
+      </div>
+    </Modal>
   );
 }
 
