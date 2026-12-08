@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Button, EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, PageBody, PageHeader, Panel } from "@/components/portal/ui";
-import { ContractCard, NewRequestModal, RequestList, lookups, useContracting } from "@/components/vantage/contracting";
+import { EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, PageBody, PageHeader, Panel } from "@/components/portal/ui";
+import { ContractCard, RequestList, lookups, useContracting } from "@/components/vantage/contracting";
 
 export const Route = createFileRoute("/_authenticated/portal/contracts")({
   head: () => ({
@@ -22,11 +21,10 @@ export const Route = createFileRoute("/_authenticated/portal/contracts")({
 function MyContracts() {
   const q = useContracting();
   const d = q.data;
-  const [open, setOpen] = useState(false);
   return (
     <PortalShell>
       <PageBody>
-        <PageHeader title="My Contracts" description="Your carriers, appointment status and writing numbers." actions={d ? <Button variant="primary" onClick={() => setOpen(true)}>Request appointment</Button> : undefined} />
+        <PageHeader title="My Contracts" description="Synced from InsuraCloud — your carriers, appointment status and writing numbers." />
         {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState title="Couldn't load your contracts" description={q.error.message} onRetry={() => q.refetch()} /> : !d ? null : (() => {
           const L = lookups(d);
           const mine = d.contracts.filter((c) => c.profile_id === d.me);
@@ -45,14 +43,13 @@ function MyContracts() {
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                   {mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}
                 </div>
-              ) : <Panel><EmptyState title="No carrier contracts yet" description="Request an appointment and your upline will take it from there." /></Panel>}
+              ) : <Panel><EmptyState title="No carrier contracts yet" description="Your carrier appointments sync from InsuraCloud." /></Panel>}
               <Panel title="My requests">
                 <RequestList data={d} requests={d.requests.filter((r) => r.profile_id === d.me)} empty="No requests yet" />
               </Panel>
             </div>
           );
         })()}
-        {open && d && <NewRequestModal data={d} forProfile={d.me} onClose={() => setOpen(false)} />}
       </PageBody>
     </PortalShell>
   );
