@@ -6,6 +6,7 @@ import {
   createContractingRequest,
   getContractingData,
   saveCarrier,
+  setWritingNumber,
 } from "@/lib/contracting.functions";
 import {
   CONTRACTING_STAGES,
@@ -298,8 +299,17 @@ export function CarrierMark({ name }: { name: string }) {
 export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : s === "released" ? "neutral" : "amber");
 
 /** Agent-facing carrier card: status, writing number and portal link. */
-export function ContractCard({ carrier, contract }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number] }) {
+export function ContractCard({ carrier, contract, editable = false }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number]; editable?: boolean }) {
   const name = carrier?.name ?? "Unknown carrier";
+  const qc = useQueryClient();
+  const fn = useServerFn(setWritingNumber);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(contract.writing_number ?? "");
+  const save = useMutation({
+    mutationFn: () => fn({ data: { id: contract.id, writing_number: value } }),
+    onSuccess: async () => { notify.success("Writing number saved"); setEditing(false); await qc.invalidateQueries(); },
+    onError: (e: Error) => notify.error("Could not save writing number", e.message),
+  });
   const missing = contract.status === "appointed" && !contract.writing_number?.trim();
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border p-4" style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
@@ -310,10 +320,21 @@ export function ContractCard({ carrier, contract }: { carrier: Carrier | undefin
         </div>
         <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>
       </div>
-      {missing ? (
+      {editing ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">
+          <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Writing #" aria-label={`Writing number for ${name}`} />
+          <Button variant="primary" onClick={() => save.mutate()} disabled={save.isPending}>Save</Button>
+          <Button onClick={() => { setEditing(false); setValue(contract.writing_number ?? ""); }}>Cancel</Button>
+        </div>
+      ) : missing ? (
         <p className="rounded-[8px] px-3 py-2 text-[13px] font-medium" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold)" }}>Missing writing #</p>
       ) : (
         <p className="text-[13px]" style={{ color: "var(--p-text-2)" }}>Writing # <span style={{ color: "var(--p-text)" }}>{contract.writing_number || "—"}</span></p>
+      )}
+      {editable && !editing && (
+        <button type="button" onClick={() => setEditing(true)} className="self-start text-[13px] font-medium" style={{ color: "var(--p-gold)" }}>
+          {contract.writing_number?.trim() ? "Edit writing #" : "Add writing #"}
+        </button>
       )}
       {carrier?.portal_url && (
         <a href={carrier.portal_url} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>

@@ -326,7 +326,7 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
         <Modal title={agent.get(openAgent)?.name ?? "Agent"} description={L.positionName(openAgent)} onClose={() => setOpenAgent(null)} width={760}>
           <div className="space-y-4">
             {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
-              <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}</div>
+              <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} editable />)}</div>
             ) : <EmptyState title="No carrier contracts yet" />; })()}
             <div>
               <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>Open requests</p>
