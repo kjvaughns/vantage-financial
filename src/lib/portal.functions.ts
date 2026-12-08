@@ -2501,6 +2501,7 @@ export type OrgNode = {
   id: string;
   name: string;
   role: string | null;
+  position_key: string;
   parent_user_id: string | null;
   team_name: string | null;
 };
@@ -2519,7 +2520,7 @@ export const getOrganizationTree = createServerFn({ method: "GET" })
 
     let q = supabase
       .from("profiles")
-      .select("id, first_name, last_name, email, parent_user_id, team_id, teams(name)")
+      .select("id, first_name, last_name, email, parent_user_id, team_id, position_key, teams(name)")
       .eq("is_active", true);
     if (!isAdmin) {
       const { data: desc } = await (supabase as any).rpc("descendant_ids", { _root: userId });
@@ -2546,6 +2547,7 @@ export const getOrganizationTree = createServerFn({ method: "GET" })
       id: p.id,
       name: [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email || "Unnamed",
       role: roleByUser[p.id] === "super_admin" ? "admin" : (roleByUser[p.id] ?? null),
+      position_key: p.position_key ?? "agent",
       parent_user_id: p.parent_user_id,
       team_name: (p.teams as { name: string } | null)?.name ?? null,
     }));

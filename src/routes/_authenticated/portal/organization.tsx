@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronDown, ChevronRight, Users } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { getOrganizationTree, type OrgNode } from "@/lib/portal.functions";
+import { positionTitle } from "@/lib/positions";
 import {
   PageHeader,
   PageBody,
@@ -27,11 +28,9 @@ export const Route = createFileRoute("/_authenticated/portal/organization")({
   component: OrganizationPage,
 });
 
-const ROLE_TONE: Record<string, BadgeTone> = {
-  admin: "gold",
-  manager: "green",
-  leader: "blue",
-  agent: "neutral",
+const positionTone = (key: string): BadgeTone => {
+  const rank = positionTitle(key).rank;
+  return rank >= 6 ? "gold" : rank >= 3 ? "green" : rank >= 1 ? "blue" : "neutral";
 };
 
 function OrganizationPage() {
@@ -130,7 +129,7 @@ function TreeNode({
 }) {
   const kids = childrenOf[node.id] ?? [];
   const [open, setOpen] = useState(depth < 2);
-  const isLeaderRole = node.role === "manager" || node.role === "leader" || node.role === "admin";
+  const isLeaderRole = positionTitle(node.position_key).rank > 0 || node.role === "admin";
   const active = (node as any).active !== false;
   return (
     <div>
@@ -155,8 +154,9 @@ function TreeNode({
           )}
           <Avatar name={node.name} size={26} />
           <Link to="/portal/team/$id" params={{ id: node.id }} search={{ tab: "courses" }} className={`truncate text-[13.5px] hover:text-primary hover:underline ${isLeaderRole ? "font-semibold" : ""}`}>{node.name}</Link>
-          <Badge tone={ROLE_TONE[node.role ?? ""] ?? "neutral"} className="capitalize shrink-0">
-            {node.role ?? "—"}
+          <Badge tone={positionTone(node.position_key)} className="shrink-0">
+            <span className="sm:hidden">{positionTitle(node.position_key).short}</span>
+            <span className="hidden sm:inline">{positionTitle(node.position_key).label}</span>
           </Badge>
           {!active && (
             <Badge tone="neutral" className="shrink-0">Inactive</Badge>
