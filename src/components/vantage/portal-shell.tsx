@@ -265,10 +265,12 @@ export function PortalShell({ children }: { children: ReactNode }) {
     roles.find((r) => r === "manager") ??
     roles.find((r) => r === "leader") ??
     roles[0];
-  // Admins show their admin label; everyone else shows their Vantage position.
+  // Admins show their assigned position once they have one, otherwise their admin label; everyone else shows their position.
   const positionKey = (profile as { position_key?: string } | null | undefined)?.position_key ?? "agent";
+  const assignedPosition =
+    positionKey === "agent" ? null : positionsQ.data?.find((p) => p.key === positionKey)?.label ?? null;
   const roleBadge = primaryRole === "super_admin" || primaryRole === "admin"
-    ? ROLE_LABEL[primaryRole]
+    ? assignedPosition ?? ROLE_LABEL[primaryRole]
     : positionsQ.data?.find((p) => p.key === positionKey)?.short_code ?? "Agent";
 
   function openDestination(to: string) {
