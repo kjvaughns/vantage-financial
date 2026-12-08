@@ -41,7 +41,7 @@ function MyContracts() {
               </MetricRow>
               {mine.length ? (
                 <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} />)}
+                  {mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} writingEditable />)}
                 </div>
               ) : <Panel><EmptyState title="No carrier contracts yet" description="Your carrier appointments sync from InsuraCloud." /></Panel>}
               <Panel title="My requests">

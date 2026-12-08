@@ -477,6 +477,13 @@
       "when": 1796748147187,
       "tag": "0067_add_agent_contract",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796750215764,
+      "tag": "0068_agents_set_own_writing_number",
+      "breakpoints": true
     }
   ]
 }

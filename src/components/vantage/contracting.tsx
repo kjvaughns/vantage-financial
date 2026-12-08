@@ -307,7 +307,7 @@ export function CarrierMark({ name }: { name: string }) {
 export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : ["released", "terminated"].includes(s) ? "neutral" : "amber");
 
 /** Agent-facing carrier card: status, writing number and portal link. */
-export function ContractCard({ carrier, contract, editable = false }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number]; editable?: boolean }) {
+export function ContractCard({ carrier, contract, editable = false, writingEditable = editable }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number]; editable?: boolean; writingEditable?: boolean }) {
   const name = carrier?.name ?? "Unknown carrier";
   const qc = useQueryClient();
   const fn = useServerFn(setWritingNumber);
@@ -361,7 +361,7 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
       ) : (
         <p className="text-[13px]" style={{ color: "var(--p-text-2)" }}>Writing # <span style={{ color: "var(--p-text)" }}>{contract.writing_number || "—"}</span></p>
       )}
-      {editable && !editing && (
+      {writingEditable && !editing && (
         <button type="button" onClick={() => setEditing(true)} className="self-start text-[13px] font-medium" style={{ color: "var(--p-gold)" }}>
           {contract.writing_number?.trim() ? "Edit writing #" : "Add writing #"}
         </button>
