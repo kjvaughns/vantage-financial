@@ -330,6 +330,17 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
       {openAgent && (
         <Modal title={agent.get(openAgent)?.name ?? "Agent"} description={L.positionName(openAgent)} onClose={() => setOpenAgent(null)} width={760}>
           <div className="space-y-4">
+            {(() => { const a = agent.get(openAgent); const pos = d.positions.find((p) => p.key === a?.position_key); const item = (label: string, v: React.ReactNode) => (
+              <div className="min-w-0"><dt className="text-[12px] uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>{label}</dt><dd className="truncate text-[14px]" style={{ color: "var(--p-text)" }}>{v || "—"}</dd></div>);
+              return (
+                <dl className="grid gap-3 rounded-[10px] border p-3 sm:grid-cols-3" style={{ borderColor: "var(--p-border)" }}>
+                  {item("NPN", a?.npn)}
+                  {item("Phone", a?.phone ? <a href={`tel:${a.phone}`} style={{ color: "var(--p-gold)" }}>{a.phone}</a> : null)}
+                  {item("Email", a?.email ? <a href={`mailto:${a.email}`} style={{ color: "var(--p-gold)" }}>{a.email}</a> : null)}
+                  {item("Position", pos?.label ?? "Agent")}
+                  {item("Upline", a?.upline_id ? L.agentName(a.upline_id) : null)}
+                </dl>
+              ); })()}
             {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
               <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} editable />)}</div>
             ) : <EmptyState title="No carrier contracts yet" />; })()}

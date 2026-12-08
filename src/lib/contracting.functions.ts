@@ -20,7 +20,7 @@ export const getContractingData = createServerFn({ method: "POST" })
     const roleList = (roles.data ?? []).map((r) => r.role as string);
     const isAdmin = roleList.includes("admin") || roleList.includes("super_admin");
     const canManage = isAdmin || roleList.includes("leader") || roleList.includes("manager");
-    let profilesQ = sb.from("profiles").select("id, full_name, first_name, last_name, npn, parent_user_id, manager_id, is_active, position_key").eq("is_active", true);
+    let profilesQ = sb.from("profiles").select("id, full_name, first_name, last_name, npn, email, phone, parent_user_id, manager_id, is_active, position_key").eq("is_active", true);
     if (!isAdmin) {
       const ids = [context.userId, ...((descendants.data ?? []) as { id: string }[]).map((d) => d.id)];
       profilesQ = profilesQ.in("id", ids);
@@ -31,6 +31,8 @@ export const getContractingData = createServerFn({ method: "POST" })
       id: p.id,
       name: p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || "Unnamed agent",
       npn: p.npn,
+      email: p.email,
+      phone: p.phone,
       upline_id: p.parent_user_id ?? p.manager_id,
       position_key: p.position_key,
     }));
