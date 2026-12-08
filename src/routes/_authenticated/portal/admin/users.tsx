@@ -13,7 +13,7 @@ import {
 } from "@/components/portal/ui";
 
 const DEACTIVATE_MSG =
-  "Deactivate this account? They will be signed out of the portal, removed from the recruiter list, and stop receiving emails. Any dialer login will be terminated and Justin notified.";
+  "Deactivate this account? They will be signed out of the portal, removed from the recruiter list, and stop receiving emails.";
 
 type LinkRow = { id: string; owner_id: string; label: string; url: string; is_active: boolean };
 

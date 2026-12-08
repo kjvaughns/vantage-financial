@@ -1578,14 +1578,6 @@ export const adminUpdateProfile = createServerFn({ method: "POST" })
         ban_duration: data.is_active ? "none" : "876000h",
       });
       if (banError) throw new Error(banError.message);
-      if (data.is_active === false) {
-        // Deactivation also terminates any dialer account (Sheet set to Delete, Justin notified).
-        const { data: dr } = await supabaseAdmin.from("dialer_requests").select("status").eq("user_id", id).maybeSingle();
-        if (dr && dr.status !== "terminated") {
-          const { applyAccountAction } = await import("@/lib/dialer/account.server");
-          try { await applyAccountAction(supabaseAdmin, id, "terminate"); } catch (e) { console.warn("[deactivate] dialer terminate failed", e); throw new Error("Account deactivated, but closing their dialer login failed. Terminate it from Dialer Support."); }
-        }
-      }
     }
     return { ok: true };
   });

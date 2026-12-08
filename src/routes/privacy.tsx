@@ -34,7 +34,7 @@ function PrivacyPage() {
         <ul>
           <li>Review applications, schedule interviews and orientations, and send confirmations and reminders.</li>
           <li>Guide you through licensing, contracting, onboarding and training.</li>
-          <li>Run the agent portal, including training reviews, AI-powered practice and call coaching, and dialer support.</li>
+          <li>Run the agent portal, including training reviews, AI-powered practice and call coaching.</li>
           <li>Measure and improve our site and recruiting ads.</li>
         </ul>
         <p>We do not sell your personal information.</p>
@@ -52,7 +52,7 @@ function PrivacyPage() {
           <li>Cal.com for interview and orientation scheduling.</li>
           <li>Email and SMS providers (including Twilio) to deliver messages.</li>
           <li>AI and transcription providers (such as OpenAI, AssemblyAI and ElevenLabs) to transcribe and grade training recordings and run practice roleplays.</li>
-          <li>Google (Drive and Sheets) for training media and dialer account management.</li>
+          <li>Google (Drive and Sheets) for training media.</li>
           <li>Insurance carriers, contracting platforms and your upline when needed to contract you as an agent.</li>
           <li>Meta, as described below.</li>
         </ul>
