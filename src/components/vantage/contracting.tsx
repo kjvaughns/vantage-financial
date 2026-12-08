@@ -6,6 +6,7 @@ import {
   createContractingRequest,
   getContractingData,
   saveCarrier,
+  setContractStatus,
   setWritingNumber,
 } from "@/lib/contracting.functions";
 import {
@@ -310,6 +311,12 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
     onSuccess: async () => { notify.success("Writing number saved"); setEditing(false); await qc.invalidateQueries(); },
     onError: (e: Error) => notify.error("Could not save writing number", e.message),
   });
+  const statusFn = useServerFn(setContractStatus);
+  const saveStatus = useMutation({
+    mutationFn: (status: "pending" | "appointed" | "released") => statusFn({ data: { id: contract.id, status } }),
+    onSuccess: async () => { notify.success("Status updated"); await qc.invalidateQueries(); },
+    onError: (e: Error) => notify.error("Could not update status", e.message),
+  });
   const missing = contract.status === "appointed" && !contract.writing_number?.trim();
   return (
     <div className="flex flex-col gap-3 rounded-[12px] border p-4" style={{ borderColor: "var(--p-border)", background: "var(--p-panel)" }}>
@@ -318,7 +325,16 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
         <div className="min-w-0">
           <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
         </div>
-        <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>
+        {editable ? (
+          <Select aria-label={`Status for ${name}`} value={contract.status} disabled={saveStatus.isPending} onChange={(e) => saveStatus.mutate(e.target.value as "pending" | "appointed" | "released")} className="w-auto">
+            {!["pending", "appointed", "released"].includes(contract.status) && <option value={contract.status}>{contract.status}</option>}
+            <option value="pending">pending</option>
+            <option value="appointed">appointed</option>
+            <option value="released">released</option>
+          </Select>
+        ) : (
+          <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>
+        )}
       </div>
       {editing ? (
         <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2">

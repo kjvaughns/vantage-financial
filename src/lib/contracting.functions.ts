@@ -117,3 +117,12 @@ export const setWritingNumber = createServerFn({ method: "POST" })
     if (error) throw new Error(error.code === "42501" ? "You can only edit writing numbers for your own team." : error.message);
     return { ok: true };
   });
+
+export const setContractStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), status: z.enum(["pending", "appointed", "released"]) }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("set_contract_status", { _contract: data.id, _status: data.status });
+    if (error) throw new Error(error.code === "42501" ? "You can only change statuses for your own team." : error.message);
+    return { ok: true };
+  });

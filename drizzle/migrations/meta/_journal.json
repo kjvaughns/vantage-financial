@@ -449,6 +449,13 @@
       "when": 1796688308393,
       "tag": "0063_set_writing_number",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796701298437,
+      "tag": "0064_set_contract_status",
+      "breakpoints": true
     }
   ]
 }

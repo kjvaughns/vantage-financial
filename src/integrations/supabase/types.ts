@@ -3798,6 +3798,10 @@ export type Database = {
         Args: { _level: string; _profile: string }
         Returns: number
       }
+      set_contract_status: {
+        Args: { _contract: string; _status: string }
+        Returns: undefined
+      }
       set_contract_writing_number: {
         Args: { _contract: string; _writing: string }
         Returns: undefined
