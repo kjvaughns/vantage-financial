@@ -3648,6 +3648,7 @@ export type Database = {
           total: number
         }[]
       }
+      company_leaderboard_positions: { Args: { payload: Json }; Returns: Json }
       course_release_ok: {
         Args: { _access: string; _uid: string }
         Returns: boolean

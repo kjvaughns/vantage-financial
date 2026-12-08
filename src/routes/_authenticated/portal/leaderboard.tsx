@@ -5,13 +5,22 @@ import { useServerFn } from "@tanstack/react-start";
 import { Trophy } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { getCompanyLeaderboard, type CompanyLeaderboardRow } from "@/lib/portal.functions";
+import { POSITION_TITLES, positionTitle } from "@/lib/positions";
 import {
   PageHeader, PageBody, Toolbar, Select, SegmentedControl, TableWrap, Table, THead, TH, TR, TD,
   Avatar, Badge, EmptyState, ErrorState, TableSkeleton, Modal, Panel,
 } from "@/components/portal/ui";
 
 export const Route = createFileRoute("/_authenticated/portal/leaderboard")({
-  head: () => ({ meta: [{ title: "Leaderboard — Vantage Portal" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Leaderboard — Vantage Portal" },
+    { name: "description", content: "Vantage Financial recruiting rankings and current team positions." },
+    { property: "og:title", content: "Leaderboard — Vantage Portal" },
+    { property: "og:description", content: "Vantage Financial recruiting rankings and current team positions." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: LeaderboardPage,
 });
 
@@ -40,18 +49,18 @@ function LeaderboardPage() {
   const [board, setBoard] = useState<Board>("recruiting");
   const [metric, setMetric] = useState<Metric>("new_applicants");
   const [period, setPeriod] = useState<Period>("month");
-  const [role, setRole] = useState<"" | "agent" | "leader" | "manager" | "admin">("");
+  const [position, setPosition] = useState("");
   const [teamId, setTeamId] = useState("");
   const [selected, setSelected] = useState<Ranked | null>(null);
 
   const fn = useServerFn(getCompanyLeaderboard);
   const q = useQuery({
-    queryKey: ["leaderboard", metric, period, role, teamId],
-    queryFn: () => fn({ data: { metric, period, role, team_id: teamId } }),
+    queryKey: ["leaderboard", metric, period, teamId],
+    queryFn: () => fn({ data: { metric, period, role: "", team_id: teamId } }),
     enabled: board === "recruiting",
   });
 
-  const rows = q.data?.rows ?? [];
+  const rows = useMemo(() => (q.data?.rows ?? []).filter((row) => !position || row.position_key === position), [q.data?.rows, position]);
   const meId = q.data?.meId;
   const teams = q.data?.teams ?? [];
 
@@ -98,12 +107,9 @@ function LeaderboardPage() {
                 <Select value={period} onChange={(e) => setPeriod(e.target.value as Period)} className="h-9 w-full text-[12.5px] sm:w-auto" aria-label="Period">
                   {PERIODS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
                 </Select>
-                <Select value={role} onChange={(e) => setRole(e.target.value as any)} className="h-9 w-full text-[12.5px] sm:w-auto" aria-label="Role">
-                  <option value="">All roles</option>
-                  <option value="agent">Agent</option>
-                  <option value="leader">Leader</option>
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
+                <Select value={position} onChange={(e) => setPosition(e.target.value)} className="h-9 w-full text-[12.5px] sm:w-auto" aria-label="Position">
+                  <option value="">All positions</option>
+                  {Object.entries(POSITION_TITLES).map(([key, title]) => <option key={key} value={key}>{title.label}</option>)}
                 </Select>
                 <Select value={teamId} onChange={(e) => setTeamId(e.target.value)} className="h-9 w-full text-[12.5px] sm:w-auto" aria-label="Team">
                   <option value="">All teams</option>
@@ -121,7 +127,7 @@ function LeaderboardPage() {
                 <EmptyState
                   icon={<Trophy size={16} />}
                   title="No results for these filters"
-                  description="Try widening the period or clearing the role/team filters to see ranked performance."
+                  description="Try widening the period or clearing the position/team filters to see ranked performance."
                 />
               </Panel>
             ) : (
@@ -136,7 +142,7 @@ function LeaderboardPage() {
                         <Avatar name={r.full_name} src={r.avatar_url} size={40} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[14px] font-semibold">{r.full_name || "Unnamed"}</span>
-                          <span className="p-muted block truncate text-[12px] capitalize">{r.role ?? "—"}{r.team_name ? ` · ${r.team_name}` : ""}</span>
+                          <span className="p-muted block truncate text-[12px]">{positionTitle(r.position_key).label}{r.team_name ? ` · ${r.team_name}` : ""}</span>
                         </span>
                         <span className="p-metric shrink-0 text-[18px] tabular-nums">{metricValue}</span>
                       </button>
@@ -183,7 +189,7 @@ function LeaderboardPage() {
                                     {isMe && <Badge tone="gold">You</Badge>}
                                   </div>
                                   <div className="p-muted truncate text-[12px] capitalize">
-                                    {r.role ?? "—"}{r.team_name ? ` · ${r.team_name}` : ""}
+                                    {positionTitle(r.position_key).label}{r.team_name ? ` · ${r.team_name}` : ""}
                                   </div>
                                 </div>
                               </div>
@@ -224,7 +230,7 @@ function ProfileModal({ row, isMe, onClose }: { row: Ranked; isMe: boolean; onCl
   return (
     <Modal
       title={row.full_name || "Unnamed"}
-      description={<span className="capitalize">{row.role ?? "—"}{row.team_name ? ` · ${row.team_name}` : ""}{row.manager_name ? ` · Reports to ${row.manager_name}` : ""}</span>}
+      description={<span>{positionTitle(row.position_key).label}{row.team_name ? ` · ${row.team_name}` : ""}{row.manager_name ? ` · Reports to ${row.manager_name}` : ""}</span>}
       onClose={onClose}
       width={440}
       footer={

@@ -2469,7 +2469,7 @@ export const getCompanyLeaderboard = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
-    const { data: rows, error } = await (supabase as any).rpc("company_leaderboard", {
+    const { data: rows, error } = await (supabase as any).rpc("company_leaderboard_positions", {
       payload: data,
     });
     if (error) throw new Error(error.message);
@@ -2480,6 +2480,7 @@ export const getCompanyLeaderboard = createServerFn({ method: "POST" })
 
 export type CompanyLeaderboardRow = {
   profile_id: string;
+  position_key: string;
   full_name: string | null;
   avatar_url: string | null;
   role: string | null;
