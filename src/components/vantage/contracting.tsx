@@ -398,3 +398,21 @@ export function AddCarrierForm({ profileId, carriers, existing }: { profileId: s
     </div>
   );
 }
+
+export function AgentContractsPanel({ profileId }: { profileId: string }) {
+  const q = useContracting();
+  const d = q.data;
+  if (q.isLoading) return <p className="py-4 text-[14px]" style={{ color: "var(--p-text-3)" }}>Loading contracts…</p>;
+  if (q.error || !d) return <p className="py-4 text-[14px]" style={{ color: "var(--p-text-3)" }}>Couldn't load contracts.</p>;
+  const carriers = new Map(d.carriers.map((c) => [c.id, c]));
+  const mine = d.contracts.filter((c) => c.profile_id === profileId);
+  const editable = d.canManage && (d.isAdmin || profileId !== d.me);
+  return (
+    <div className="space-y-4 py-4">
+      {mine.length ? (
+        <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} editable={editable} />)}</div>
+      ) : <p className="text-[14px]" style={{ color: "var(--p-text-3)" }}>No carrier contracts yet.</p>}
+      {editable && <AddCarrierForm profileId={profileId} carriers={d.carriers.filter((c) => c.status !== "terminated")} existing={mine.map((c) => c.carrier_id)} />}
+    </div>
+  );
+}

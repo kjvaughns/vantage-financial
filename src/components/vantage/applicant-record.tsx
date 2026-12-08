@@ -1,3 +1,4 @@
+import { AgentContractsPanel } from "@/components/vantage/contracting";
 import { ApplicantTrainingPanel } from "@/components/vantage/training-panel";
 import { changeUpline, getHierarchyOptions } from "@/lib/hierarchy.functions";
 import { agencyDetailLines } from "@/lib/agency-questions";
@@ -211,7 +212,7 @@ export function ApplicantRecord({
   }
 
   const Wrapper = variant === "drawer" ? DrawerShell : PageShell;
-  const [tab, setTab] = useState<"overview" | "activity" | "emails" | "evaluation" | "training">("overview");
+  const [tab, setTab] = useState<"overview" | "activity" | "emails" | "evaluation" | "training" | "contracts">("overview");
 
   if (recordQ.isError) {
     return (
@@ -330,6 +331,7 @@ export function ApplicantRecord({
             { value: "activity", label: "Activity", count: (data?.activities ?? []).length },
             { value: "emails", label: "Emails" },
             { value: "training", label: "Training" },
+            ...(a.portal_profile_id ? [{ value: "contracts" as const, label: "Contracts" }] : []),
             { value: "evaluation", label: "Evaluation", count: (data?.evaluations ?? []).length },
           ]}
         />
@@ -558,6 +560,7 @@ export function ApplicantRecord({
         {/* Evaluation results (View Evaluation) */}
         {tab === "emails" && <ApplicantEmailHistory applicantId={applicantId} />}
         {tab === "training" && <ApplicantTrainingPanel applicantId={applicantId} />}
+        {tab === "contracts" && a.portal_profile_id && <AgentContractsPanel profileId={a.portal_profile_id} />}
 
         {tab === "evaluation" && (
         <div className="space-y-4">

@@ -27,6 +27,12 @@ export const getContractingData = createServerFn({ method: "POST" })
     }
     const profiles = await profilesQ.limit(2000);
     if (profiles.error) throw new Error(profiles.error.message);
+    const profileIds = (profiles.data ?? []).map((p) => p.id);
+    const apps = profileIds.length
+      ? await sb.from("applicants").select("id, portal_profile_id, created_at").in("portal_profile_id", profileIds).order("created_at", { ascending: false })
+      : { data: [], error: null };
+    const applicantFor = new Map<string, string>();
+    for (const a of apps.data ?? []) if (a.portal_profile_id && !applicantFor.has(a.portal_profile_id)) applicantFor.set(a.portal_profile_id, a.id);
     const agents = (profiles.data ?? []).map((p) => ({
       id: p.id,
       name: p.full_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || "Unnamed agent",
@@ -35,6 +41,7 @@ export const getContractingData = createServerFn({ method: "POST" })
       phone: p.phone,
       upline_id: p.parent_user_id ?? p.manager_id,
       position_key: p.position_key,
+      applicant_id: applicantFor.get(p.id) ?? null,
     }));
     const requestIds = (requests.data ?? []).map((r) => r.id);
     const events = requestIds.length
