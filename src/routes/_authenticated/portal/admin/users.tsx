@@ -34,6 +34,9 @@ function UsersPage() {
   const updateProfile = useServerFn(adminUpdateProfile);
   const qc = useQueryClient();
   const [q, setQ] = useState("");
+  const [posFilter, setPosFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [accessFilter, setAccessFilter] = useState("");
 
   const listPos = useServerFn(listPositions);
   const positionsQ = useQuery({ queryKey: ["positions"], queryFn: () => listPos() });
@@ -65,6 +68,13 @@ function UsersPage() {
     candidate.is_active !== false && candidate.roles.some((role: string) => ["leader", "manager", "admin", "super_admin"].includes(role)),
   );
   const users = allUsers.filter((u: any) => {
+    if (posFilter && (u.position_key ?? "agent") !== posFilter) return false;
+    if (statusFilter === "active" && u.is_active === false) return false;
+    if (statusFilter === "inactive" && u.is_active !== false) return false;
+    const admin = u.roles.some((r: string) => r === "admin" || r === "super_admin");
+    if (accessFilter === "admin" && !admin) return false;
+    if (accessFilter === "team" && !isUpline(u)) return false;
+    if (accessFilter === "none" && isUpline(u)) return false;
     if (!q.trim()) return true;
     const n = `${u.first_name ?? ""} ${u.last_name ?? ""} ${u.email ?? ""}`.toLowerCase();
     return n.includes(q.toLowerCase());
@@ -76,8 +86,8 @@ function UsersPage() {
     if (!p) return "this upline";
     return [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email || "this upline";
   };
-  const isUpline = (u: any) =>
-    u.roles.some((role: string) => ["leader", "manager", "admin", "super_admin"].includes(role));
+  function isUpline(u: any) { return (
+    u.roles.some((role: string) => ["leader", "manager", "admin", "super_admin"].includes(role))); }
 
   const linkCell = (u: any) => (
     <AgentLinkCell
@@ -99,6 +109,24 @@ function UsersPage() {
         <PageHeader title="Users & positions" description="Give people the right access, assign teams, and turn accounts on or off." />
         <Toolbar className="mb-4">
           <SearchField value={q} onChange={setQ} placeholder="Search name or email…" />
+          <Select aria-label="Filter by position" value={posFilter} onChange={(e) => setPosFilter(e.target.value)} className="w-auto">
+            <option value="">All positions</option>
+            {positions.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+          </Select>
+          <Select aria-label="Filter by access" value={accessFilter} onChange={(e) => setAccessFilter(e.target.value)} className="w-auto">
+            <option value="">All access</option>
+            <option value="admin">Admins</option>
+            <option value="team">Sees a team</option>
+            <option value="none">Own work only</option>
+          </Select>
+          <Select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-auto">
+            <option value="">Active & inactive</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </Select>
+          {(posFilter || accessFilter || statusFilter) && (
+            <Button variant="ghost" onClick={() => { setPosFilter(""); setAccessFilter(""); setStatusFilter(""); }}>Clear filters</Button>
+          )}
           <div className="ml-auto p-muted">{users.length} user(s)</div>
         </Toolbar>
 
