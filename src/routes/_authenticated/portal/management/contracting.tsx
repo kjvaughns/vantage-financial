@@ -342,14 +342,16 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
                   {item("Email", a?.email ? <a href={`mailto:${a.email}`} style={{ color: "var(--p-gold)" }}>{a.email}</a> : null)}
                   {item("Position", pos?.label ?? "Agent")}
                   {item("Upline", a?.upline_id ? L.agentName(a.upline_id) : null)}
+                  <div className="flex items-end">
+                    {a?.applicant_id
+                      ? <Link to="/portal/applicants/$applicantId" params={{ applicantId: a.applicant_id }} className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open full profile →</Link>
+                      : <Link to="/portal/team/$id" params={{ id: openAgent }} search={{ tab: "courses" }} className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open full profile →</Link>}
+                  </div>
                 </dl>
               ); })()}
             {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
               <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} editable />)}</div>
             ) : <EmptyState title="No carrier contracts yet" />; })()}
-            {(() => { const a = agent.get(openAgent); return a?.applicant_id
-              ? <Link to="/portal/applicants/$applicantId" params={{ applicantId: a.applicant_id }} className="inline-block text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open full profile →</Link>
-              : <Link to="/portal/team/$id" params={{ id: openAgent }} search={{ tab: "courses" }} className="inline-block text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open full profile →</Link>; })()}
             <AddCarrierForm profileId={openAgent} carriers={d.carriers.filter((c) => c.status !== "terminated")} existing={d.contracts.filter((c) => c.profile_id === openAgent).map((c) => c.carrier_id)} />
             <div>
               <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>Open requests</p>
