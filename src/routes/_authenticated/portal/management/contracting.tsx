@@ -316,6 +316,9 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
                 <div className="flex flex-wrap gap-1.5">
                   {r.carrierIds.length ? r.carrierIds.map((cid) => <Badge key={cid} tone="neutral">{carriers.get(cid)?.name ?? "Carrier"}</Badge>)
                     : <span className="text-[13px]" style={{ color: "var(--p-text-3)" }}>No active carriers</span>}
+                  {d.contracts.filter((c) => c.profile_id === r.profileId && c.status === "appointed" && carriers.get(c.carrier_id)?.status === "on_hold").map((c) => (
+                    <Badge key={c.id} tone="amber">{carriers.get(c.carrier_id)?.name ?? "Carrier"} · on hold</Badge>
+                  ))}
                 </div>
                 {(r.pending > 0 || r.missingWriting > 0) && (
                   <p className="text-[13px]" style={{ color: "var(--p-gold)" }}>

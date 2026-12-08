@@ -331,6 +331,7 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
         <CarrierMark name={name} />
         <div className="min-w-0">
           <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
+          {carrier?.status === "on_hold" && <p className="text-[12px]" style={{ color: "var(--p-gold)" }}>Carrier on hold — don't write business here for now</p>}
         </div>
         {editable ? (
           <Select aria-label={`Status for ${name}`} value={contract.status} disabled={saveStatus.isPending} onChange={(e) => saveStatus.mutate(e.target.value as "pending" | "appointed" | "released" | "terminated")} className="w-auto">
