@@ -484,6 +484,13 @@
       "when": 1796750215764,
       "tag": "0068_agents_set_own_writing_number",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796750682537,
+      "tag": "0069_restrict_position_ladder",
+      "breakpoints": true
     }
   ]
 }

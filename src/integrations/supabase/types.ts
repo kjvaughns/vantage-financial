@@ -3735,6 +3735,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      my_position_key: { Args: Record<PropertyKey, never>; Returns: string }
       normalize_phone: { Args: { _txt: string }; Returns: string }
       onboarding_step_keys: {
         Args: { _required_only?: boolean }
