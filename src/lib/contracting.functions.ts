@@ -135,3 +135,17 @@ export const setContractStatus = createServerFn({ method: "POST" })
     if (error) throw new Error(error.code === "42501" ? "You can only change statuses for your own team." : error.message);
     return { ok: true };
   });
+
+export const addAgentContract = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    profile_id: z.string().uuid(),
+    carrier_id: z.string().uuid(),
+    status: z.enum(["pending", "appointed", "released", "terminated"]),
+    writing_number: z.string().max(80),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("add_agent_contract", { _profile: data.profile_id, _carrier: data.carrier_id, _status: data.status, _writing: data.writing_number });
+    if (error) throw new Error(error.code === "42501" ? "You can only add carriers for your own team." : error.message);
+    return { ok: true };
+  });

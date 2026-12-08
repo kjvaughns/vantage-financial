@@ -3584,6 +3584,15 @@ export type Database = {
     Functions: {
       academy_can_manage: { Args: { _uid: string }; Returns: boolean }
       academy_slugify: { Args: { _txt: string }; Returns: string }
+      add_agent_contract: {
+        Args: {
+          _carrier: string
+          _profile: string
+          _status: string
+          _writing: string
+        }
+        Returns: string
+      }
       admin_set_onboarding_step: {
         Args: { _applicant_id: string; _completed: boolean; _step: string }
         Returns: Json

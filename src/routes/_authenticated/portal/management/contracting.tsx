@@ -5,7 +5,7 @@ import { Badge, Button, EmptyState, ErrorState, ListSkeleton, MetricCard, Metric
 import { computeCoverage, matchesCoverage, requestBucket, type CoverageFilter, type RequestBucket } from "@/lib/contracting-coverage";
 import { CONTRACTING_STAGES, STAGE_LABEL, carrierPortalHref, isPriority, summarize, type ContractingStage } from "@/lib/contracting";
 import {
-  CarrierMark, CarrierModal, ContractCard, NewRequestModal, RequestList, StageBadge, lookups, useContracting,
+  AddCarrierForm, CarrierMark, CarrierModal, ContractCard, NewRequestModal, RequestList, StageBadge, lookups, useContracting,
   type Carrier, type ContractingData,
 } from "@/components/vantage/contracting";
 
@@ -347,6 +347,7 @@ function Coverage({ d, filter }: { d: ContractingData; filter: string | undefine
             {(() => { const mine = d.contracts.filter((c) => c.profile_id === openAgent); return mine.length ? (
               <div className="grid gap-3 sm:grid-cols-2">{mine.map((c) => <ContractCard key={c.id} carrier={carriers.get(c.carrier_id)} contract={c} editable />)}</div>
             ) : <EmptyState title="No carrier contracts yet" />; })()}
+            <AddCarrierForm profileId={openAgent} carriers={d.carriers.filter((c) => c.status !== "terminated")} existing={d.contracts.filter((c) => c.profile_id === openAgent).map((c) => c.carrier_id)} />
             <div>
               <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--p-text-3)" }}>Open requests</p>
               <RequestList data={d} requests={d.requests.filter((x) => x.profile_id === openAgent && x.stage !== "completed")} empty="No open requests" />

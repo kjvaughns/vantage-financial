@@ -6,7 +6,7 @@ import {
   createContractingRequest,
   getContractingData,
   saveCarrier,
-  setContractStatus,
+  setContractStatus, addAgentContract,
   setWritingNumber,
 } from "@/lib/contracting.functions";
 import {
@@ -364,6 +364,37 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
       {carrierPortalHref(carrier?.portal_url) && (
         <a href={carrierPortalHref(carrier?.portal_url)!} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
       )}
+    </div>
+  );
+}
+
+export function AddCarrierForm({ profileId, carriers, existing }: { profileId: string; carriers: Carrier[]; existing: string[] }) {
+  const qc = useQueryClient();
+  const fn = useServerFn(addAgentContract);
+  const options = carriers.filter((c) => !existing.includes(c.id));
+  const [open, setOpen] = useState(false);
+  const [carrier, setCarrier] = useState("");
+  const [status, setStatus] = useState<"pending" | "appointed">("appointed");
+  const [writing, setWriting] = useState("");
+  const save = useMutation({
+    mutationFn: () => fn({ data: { profile_id: profileId, carrier_id: carrier, status, writing_number: writing } }),
+    onSuccess: async () => { notify.success("Carrier added"); setOpen(false); setCarrier(""); setWriting(""); await qc.invalidateQueries({ queryKey: CONTRACTING_KEY }); },
+    onError: (e: Error) => notify.error("Could not add carrier", e.message),
+  });
+  if (!open) return <Button onClick={() => setOpen(true)} disabled={!options.length}>{options.length ? "Add carrier" : "All carriers added"}</Button>;
+  return (
+    <div className="grid gap-2 rounded-[12px] border p-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_auto] sm:items-center" style={{ borderColor: "var(--p-border)" }}>
+      <Select aria-label="Carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)}>
+        <option value="">Pick a carrier…</option>
+        {options.map((c) => <option key={c.id} value={c.id}>{c.name}{c.status === "on_hold" ? " (on hold)" : ""}</option>)}
+      </Select>
+      <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as "pending" | "appointed")} className="w-auto">
+        <option value="appointed">appointed</option>
+        <option value="pending">pending</option>
+      </Select>
+      <Input value={writing} onChange={(e) => setWriting(e.target.value)} placeholder="Writing # (optional)" aria-label="Writing number" />
+      <Button variant="primary" onClick={() => save.mutate()} disabled={!carrier || save.isPending}>Save</Button>
+      <Button onClick={() => setOpen(false)}>Cancel</Button>
     </div>
   );
 }
