@@ -30,3 +30,8 @@
 - [x] Show the difficulty mode (Beginner / Intermediate / Advanced) each submitted homework recording was made in on the trainer's review card, the reviewed-history cards, and the trainee's own waiting-for-review list.
 - [x] 9 focused tests passed; signed-in Training Admin verified Monday Intermediate and Wednesday Advanced labels with no browser errors.
 - Submissions made before mode tracking (Drive-link uploads, including every existing release call) have no stored mode and deliberately show none rather than a guessed one.
+
+# Contracting terminated status and refresh
+- [x] Authorized leaders and admins can mark an agent's carrier terminated, preserving team-only permissions and the contract record.
+- [x] Team Coverage now refreshes automatically every 30 seconds, on window focus, and through a Refresh button.
+- [x] Five focused tests passed; signed-in admin verification confirmed imported carrier data, terminated status persistence after refresh, retained writing number, and no browser errors without changing a real agent's contract.

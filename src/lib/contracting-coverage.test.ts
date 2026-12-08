@@ -28,4 +28,11 @@ describe("computeCoverage", () => {
     expect(matchesCoverage(b!, "pending")).toBe(true);
     expect(matchesCoverage(a!, "pending")).toBe(false);
   });
+  it("keeps a terminated carrier on record without counting it as active coverage", () => {
+    const terminated = contracts.map((c) => c.profile_id === "a" && c.carrier_id === "c2" ? { ...c, status: "terminated" } : c);
+    const [after] = computeCoverage(["a"], ["c1", "c2"], terminated, []);
+    expect(after?.contracted).toBe(1);
+    expect(after?.carrierIds).toEqual(["c1"]);
+    expect(terminated.find((c) => c.profile_id === "a" && c.carrier_id === "c2")?.writing_number).toBe("W2");
+  });
 });

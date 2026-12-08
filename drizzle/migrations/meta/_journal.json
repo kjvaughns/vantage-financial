@@ -456,6 +456,20 @@
       "when": 1796701298437,
       "tag": "0064_set_contract_status",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796702448564,
+      "tag": "0065_remove_agent_contract",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796702562773,
+      "tag": "0066_terminate_agent_contract",
+      "breakpoints": true
     }
   ]
 }

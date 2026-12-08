@@ -50,7 +50,12 @@ function ContractingPage() {
         <PageHeader
           title="Contracting"
           description="Carriers, agent contracts and every open contracting request."
-          actions={d?.canManage ? <Button variant="primary" onClick={() => setNewReq(true)}>New request</Button> : undefined}
+          actions={
+            <>
+              <Button onClick={() => q.refetch()} loading={q.isFetching}>Refresh</Button>
+              {d?.canManage && <Button variant="primary" onClick={() => setNewReq(true)}>New request</Button>}
+            </>
+          }
         />
         <Tabs
           tabs={[

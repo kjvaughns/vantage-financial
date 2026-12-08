@@ -30,7 +30,13 @@ export const CONTRACTING_KEY = ["contracting"] as const;
 
 export function useContracting() {
   const fn = useServerFn(getContractingData);
-  return useQuery({ queryKey: CONTRACTING_KEY, queryFn: () => fn() });
+  return useQuery({
+    queryKey: CONTRACTING_KEY,
+    queryFn: () => fn(),
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
+    refetchInterval: 30_000,
+  });
 }
 
 export const STAGE_TONE: Record<ContractingStage, BadgeTone> = {
@@ -297,7 +303,7 @@ export function CarrierMark({ name }: { name: string }) {
   );
 }
 
-export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : s === "released" ? "neutral" : "amber");
+export const contractTone = (s: string): BadgeTone => (s === "appointed" ? "green" : ["released", "terminated"].includes(s) ? "neutral" : "amber");
 
 /** Agent-facing carrier card: status, writing number and portal link. */
 export function ContractCard({ carrier, contract, editable = false }: { carrier: Carrier | undefined; contract: ContractingData["contracts"][number]; editable?: boolean }) {
@@ -313,8 +319,8 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
   });
   const statusFn = useServerFn(setContractStatus);
   const saveStatus = useMutation({
-    mutationFn: (status: "pending" | "appointed" | "released") => statusFn({ data: { id: contract.id, status } }),
-    onSuccess: async () => { notify.success("Status updated"); await qc.invalidateQueries(); },
+    mutationFn: (status: "pending" | "appointed" | "released" | "terminated") => statusFn({ data: { id: contract.id, status } }),
+    onSuccess: async () => { notify.success("Status updated"); await qc.invalidateQueries({ queryKey: CONTRACTING_KEY }); },
     onError: (e: Error) => notify.error("Could not update status", e.message),
   });
   const missing = contract.status === "appointed" && !contract.writing_number?.trim();
@@ -326,11 +332,12 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
           <p className="truncate font-medium" style={{ color: "var(--p-text)" }}>{name}</p>
         </div>
         {editable ? (
-          <Select aria-label={`Status for ${name}`} value={contract.status} disabled={saveStatus.isPending} onChange={(e) => saveStatus.mutate(e.target.value as "pending" | "appointed" | "released")} className="w-auto">
-            {!["pending", "appointed", "released"].includes(contract.status) && <option value={contract.status}>{contract.status}</option>}
+          <Select aria-label={`Status for ${name}`} value={contract.status} disabled={saveStatus.isPending} onChange={(e) => saveStatus.mutate(e.target.value as "pending" | "appointed" | "released" | "terminated")} className="w-auto">
+            {!["pending", "appointed", "released", "terminated"].includes(contract.status) && <option value={contract.status}>{contract.status}</option>}
             <option value="pending">pending</option>
             <option value="appointed">appointed</option>
             <option value="released">released</option>
+            <option value="terminated">terminated</option>
           </Select>
         ) : (
           <Badge tone={contractTone(contract.status)}>{contract.status}</Badge>

@@ -3758,6 +3758,7 @@ export type Database = {
         Args: { _profile_id: string }
         Returns: undefined
       }
+      remove_agent_contract: { Args: { _contract: string }; Returns: undefined }
       replace_interview_calendar: {
         Args: {
           _encrypted_key: string
