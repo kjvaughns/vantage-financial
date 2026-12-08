@@ -36,7 +36,6 @@ import {
   ShieldCheck,
   ScrollText,
   Mail,
-  Phone,
   ListTodo,
   Search,
   FileSignature,
@@ -80,7 +79,6 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/portal/profile", label: "My Progress", icon: GraduationCap },
       { to: "/portal/contracts", label: "My Contracts", icon: FileSignature },
-      { to: "/portal/dialer", label: "Dialer Support", icon: Phone },
       { to: "/portal/settings", label: "Settings", icon: Settings },
     ],
   },
