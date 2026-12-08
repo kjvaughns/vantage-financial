@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, MetricCard, MetricRow, Modal, PageBody, PageHeader, Panel, Select, Tabs } from "@/components/portal/ui";
 import { computeCoverage, matchesCoverage, requestBucket, type CoverageFilter, type RequestBucket } from "@/lib/contracting-coverage";
-import { CONTRACTING_STAGES, STAGE_LABEL, isPriority, summarize, type ContractingStage } from "@/lib/contracting";
+import { CONTRACTING_STAGES, STAGE_LABEL, carrierPortalHref, isPriority, summarize, type ContractingStage } from "@/lib/contracting";
 import {
   CarrierMark, CarrierModal, ContractCard, NewRequestModal, RequestList, StageBadge, lookups, useContracting,
   type Carrier, type ContractingData,
@@ -196,7 +196,7 @@ function Carriers({ d }: { d: ContractingData }) {
                   {row("Carrier debt", `$${Number(c.carrier_debt).toLocaleString()}`)}
                 </dl>
                 <div className="mt-auto flex flex-wrap gap-3">
-                  {c.portal_url && <a href={c.portal_url} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
+                  {carrierPortalHref(c.portal_url) && <a href={carrierPortalHref(c.portal_url)!} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
                   <Link to="/portal/management/carriers/$carrierId" params={{ carrierId: c.id }} className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>View agents</Link>
                   {d.isAdmin && <button type="button" className="text-[14px]" style={{ color: "var(--p-text-2)" }} onClick={() => setEdit(c)}>Edit</button>}
                 </div>

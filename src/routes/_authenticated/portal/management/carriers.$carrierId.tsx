@@ -3,6 +3,7 @@ import { useState } from "react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, ErrorState, ListSkeleton, PageBody, PageHeader, Panel } from "@/components/portal/ui";
 import { CarrierModal, RequestList, lookups, useContracting } from "@/components/vantage/contracting";
+import { carrierPortalHref } from "@/lib/contracting";
 
 export const Route = createFileRoute("/_authenticated/portal/management/carriers/$carrierId")({
   head: () => ({
@@ -39,7 +40,7 @@ function CarrierPage() {
               <span>Turnaround: <span style={{ color: "var(--p-text)" }}>{c.turnaround || "—"}</span></span>
               <span>Pay frequency: <span style={{ color: "var(--p-text)" }}>{c.pay_frequency || "—"}</span></span>
               <span>Support: <span style={{ color: "var(--p-text)" }}>{c.support_phone || "—"}</span></span>
-              {c.portal_url && <a href={c.portal_url} target="_blank" rel="noreferrer" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
+              {carrierPortalHref(c.portal_url) && <a href={carrierPortalHref(c.portal_url)!} target="_blank" rel="noreferrer" style={{ color: "var(--p-gold)" }}>Carrier portal ↗</a>}
             </div>
             {editing && <CarrierModal carrier={c} onClose={() => setEditing(false)} />}
             <div className="grid gap-5 lg:grid-cols-2">

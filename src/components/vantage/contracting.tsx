@@ -14,6 +14,7 @@ import {
   NEW_REQUEST_TYPES,
   STAGE_LABEL,
   TYPE_LABEL,
+  carrierPortalHref,
   isPriority,
   requiresCarrier,
   type ContractingStage,
@@ -270,7 +271,7 @@ export function CarrierModal({ carrier, onClose }: { carrier: Carrier | null; on
         <Field label="Carrier debt ($)"><Input inputMode="decimal" value={debt} onChange={(e) => setDebt(e.target.value)} /></Field>
       </FormGrid>
       <FormGrid className="mt-3">
-        <Field label="Carrier portal link"><Input type="url" value={portalUrl} onChange={(e) => setPortalUrl(e.target.value)} placeholder="https://" /></Field>
+        <Field label="Carrier portal link"><Input type="url" value={portalUrl} onChange={(e) => setPortalUrl(e.target.value)} placeholder="aflac.com or https://aflac.com" /></Field>
         <Field label="Support phone"><Input value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} /></Field>
         <Field label="Turnaround"><Input value={turnaround} onChange={(e) => setTurnaround(e.target.value)} placeholder="e.g. 3–5 days" /></Field>
         <Field label="Pay frequency"><Input value={payFreq} onChange={(e) => setPayFreq(e.target.value)} placeholder="e.g. Weekly" /></Field>
@@ -359,8 +360,8 @@ export function ContractCard({ carrier, contract, editable = false }: { carrier:
           {contract.writing_number?.trim() ? "Edit writing #" : "Add writing #"}
         </button>
       )}
-      {carrier?.portal_url && (
-        <a href={carrier.portal_url} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
+      {carrierPortalHref(carrier?.portal_url) && (
+        <a href={carrierPortalHref(carrier?.portal_url)!} target="_blank" rel="noreferrer" className="text-[14px] font-medium" style={{ color: "var(--p-gold)" }}>Open carrier portal ↗</a>
       )}
     </div>
   );

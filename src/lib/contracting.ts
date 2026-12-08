@@ -14,6 +14,28 @@ export const REQUEST_TYPES = ["new_appointment", "comp_change", "release", "tran
 /** Comp/levels live in InsuraCloud: comp_change stays readable for history but is never offered for new requests. */
 export const NEW_REQUEST_TYPES = ["new_appointment", "release", "transfer", "other"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
+
+/** Accept the way people normally paste a carrier website, while allowing only web links. */
+export function carrierPortalHref(value: string | null | undefined): string | null {
+  const input = value?.trim();
+  if (!input) return null;
+  const candidate = /^[a-z][a-z\d+.-]*:/i.test(input) ? input : `https://${input}`;
+  try {
+    const url = new URL(candidate);
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || !url.hostname) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeCarrierPortalUrl(value: string | null | undefined): string | null {
+  if (!value?.trim()) return null;
+  const normalized = carrierPortalHref(value);
+  if (!normalized) throw new Error("Enter a valid carrier website, such as aflac.com or https://aflac.com");
+  return normalized;
+}
+
 export const TYPE_LABEL: Record<RequestType, string> = {
   new_appointment: "New appointment",
   comp_change: "Comp change",

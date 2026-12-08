@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CONTRACTING_STAGES, REQUEST_TYPES } from "./contracting";
+import { CONTRACTING_STAGES, REQUEST_TYPES, normalizeCarrierPortalUrl } from "./contracting";
 
 /** All reads are caller-scoped: RLS limits agents to themselves, leaders to their downline, admins to everyone. */
 export const getContractingData = createServerFn({ method: "POST" })
@@ -60,7 +60,14 @@ const carrierSchema = z.object({
   carrier_debt: z.number().min(0),
   contacts: z.array(z.object({ name: z.string().max(120), role: z.string().max(120), email: z.string().max(200), phone: z.string().max(60) })).max(20),
   notes: z.string().max(4000).nullable(),
-  portal_url: z.string().trim().url().max(500).nullable().or(z.literal("").transform(() => null)),
+  portal_url: z.string().trim().max(500).nullable().transform((value, ctx) => {
+    try {
+      return normalizeCarrierPortalUrl(value);
+    } catch (error) {
+      ctx.addIssue({ code: "custom", message: error instanceof Error ? error.message : "Enter a valid carrier website." });
+      return z.NEVER;
+    }
+  }),
   turnaround: z.string().trim().max(80).nullable(),
   pay_frequency: z.string().trim().max(80).nullable(),
   support_phone: z.string().trim().max(60).nullable(),
