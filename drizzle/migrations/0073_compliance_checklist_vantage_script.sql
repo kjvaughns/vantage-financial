@@ -1,0 +1,11 @@
+UPDATE public.compliance_checklist_items SET active = false;
+INSERT INTO public.compliance_checklist_items (label, guidance, required, sort) VALUES
+('Health questions asked', 'Agent asks the script health questions: COPD, diabetes, cancer, kidney issues or CHF; heart attacks, strokes, seizures; Alzheimer''s or dementia; and current medications or other conditions. Wording does not need to be exact, but each group must be covered.', true, 1),
+('Client knows it is life insurance, the company, amount and price', 'The client clearly hears that this is life insurance coverage, which carrier/company it is with, the coverage amount and the monthly premium, and agrees to it.', true, 2),
+('Start date section read', 'Agent reads the start date section: coverage in force starting today, the beneficiary receives the payout amount, and asks if it makes sense.', true, 3),
+('Draft date explained', 'Client is told when the premium will be drafted: the initial draft date and the recurring draft date (e.g. matched to when benefits arrive), and agrees.', true, 4),
+('Signatures collected over the phone', 'Application signatures are completed during the call, e.g. the client reads back authorization/verification codes, a voice signature or e-sign link is completed while on the phone.', true, 5),
+('Full Social Security number collected', 'Client gives their full Social Security number (all 9 digits) on the call, not just the last four.', true, 6),
+('Bank account collected, not a card', 'Agent collects a bank routing number and account number and confirms both back with the client. Taking a debit/credit card (16 digits, expiration, CVV) instead counts as missed.', true, 7),
+('Good primary bank used', 'Payment is from the client''s main traditional bank. Prepaid cards or app/neo banks such as Cash App, Chime, Varo or Go2Bank count as missed.', false, 8),
+('Solidification read', 'After the application, agent reads solidification: client saves the agent''s number, confirms the premium is comfortable so the policy will not lapse, and agent says they will reach out to the beneficiaries.', true, 9);

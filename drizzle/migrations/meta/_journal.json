@@ -512,6 +512,13 @@
       "when": 1796839672206,
       "tag": "0072_sales_call_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796841289519,
+      "tag": "0073_compliance_checklist_vantage_script",
+      "breakpoints": true
     }
   ]
 }
