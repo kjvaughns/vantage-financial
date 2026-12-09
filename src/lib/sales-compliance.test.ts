@@ -26,6 +26,10 @@ describe("script meter", () => {
   it("all items met is green 100", () => expect(computeScriptScore(items, res([]))).toMatchObject({ score: 100, band: "green" }));
   it("missing one required item caps at amber", () => expect(computeScriptScore(items, res(["a"])).band).toBe("amber"));
   it("missing two required items is red", () => expect(computeScriptScore(items, res(["a", "b"])).band).toBe("red"));
+  it("partly done items earn half credit and don't count as missed", () => {
+    const r = res([]).map((x) => (x.item_id === "a" || x.item_id === "b" ? { ...x, met: false, partial: true } : x));
+    expect(computeScriptScore(items, r)).toMatchObject({ score: 88, band: "amber", missedRequired: 0 });
+  });
   it("missing only an optional item stays green", () => expect(computeScriptScore(items, res(["h"])).band).toBe("green"));
 });
 

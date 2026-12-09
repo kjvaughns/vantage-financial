@@ -2,7 +2,7 @@
 import { US_STATE_ABBRS } from "./us-states";
 
 export type ChecklistItem = { id: string; label: string; guidance: string; required: boolean; sort: number; active: boolean };
-export type ItemResult = { item_id: string; met: boolean; timestamp_ms: number | null; evidence: string };
+export type ItemResult = { item_id: string; met: boolean; /** Mostly done but not complete: half credit. */ partial?: boolean; timestamp_ms: number | null; evidence: string };
 export type ScoreBand = "green" | "amber" | "red";
 
 /** Held carriers remain selectable for recording an existing sale, with a warning. */
@@ -12,16 +12,18 @@ export function saleCarrierOptions(carriers: { id: string; name: string; status:
     .map((carrier) => ({ ...carrier, onHold: carrier.status === "on_hold" }));
 }
 
-/** Score = share of active items met. Missing one required item caps at Amber, two or more is Red. */
+/** Score = share of active items met (partial = half credit). A partially done required item keeps a call out of Green; missing one required item caps at Amber, two or more is Red. */
 export function computeScriptScore(items: Pick<ChecklistItem, "id" | "required">[], results: ItemResult[]): { score: number; band: ScoreBand; missedRequired: number } {
   if (!items.length) return { score: 0, band: "red", missedRequired: 0 };
   const byId = new Map(results.map((r) => [r.item_id, r]));
-  const met = items.filter((i) => byId.get(i.id)?.met).length;
-  const missedRequired = items.filter((i) => i.required && !byId.get(i.id)?.met).length;
+  const isPartial = (id: string) => { const r = byId.get(id); return !!r && !r.met && !!r.partial; };
+  const met = items.filter((i) => byId.get(i.id)?.met).length + 0.5 * items.filter((i) => isPartial(i.id)).length;
+  const missedRequired = items.filter((i) => i.required && !byId.get(i.id)?.met && !isPartial(i.id)).length;
+  const partialRequired = items.filter((i) => i.required && isPartial(i.id)).length;
   const score = Math.round((met / items.length) * 100);
   let band: ScoreBand = score >= 85 ? "green" : score >= 60 ? "amber" : "red";
   if (missedRequired >= 2) band = "red";
-  else if (missedRequired === 1 && band === "green") band = "amber";
+  else if ((missedRequired === 1 || partialRequired > 0) && band === "green") band = "amber";
   return { score, band, missedRequired };
 }
 

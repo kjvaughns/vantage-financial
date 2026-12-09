@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Download, ExternalLink, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, TriangleAlert, XCircle, CircleDot } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge, Button, EmptyState, Field, FormGrid, Input, Modal, Select, Spinner, Table, TableWrap, TD, TH, THead, TR, Textarea, btnClass, type BadgeTone } from "@/components/portal/ui";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
@@ -217,12 +217,12 @@ export function SaleDetailModal({ id, onClose, invalidate }: { id: string; onClo
               <ul className="mt-3 space-y-2">
                 {s.compliance_results.map((r) => (
                   <li key={r.item_id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 rounded-[8px] border p-2.5" style={{ borderColor: "var(--p-border)" }}>
-                    {r.met ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-500" /> : <XCircle className="mt-0.5 h-4 w-4 text-red-500" />}
+                    {r.met ? <CheckCircle2 className="mt-0.5 h-4 w-4 text-emerald-500" /> : r.partial ? <CircleDot aria-label="Partly done" className="mt-0.5 h-4 w-4 text-orange-500" /> : <XCircle className="mt-0.5 h-4 w-4 text-red-500" />}
                     <div className="min-w-0">
                       <div className="text-sm font-medium">{r.label}{r.required && <span className="ml-1.5 text-xs opacity-60">required</span>}</div>
                       {r.evidence && <div className="text-xs opacity-70">{r.evidence}</div>}
                     </div>
-                    {r.met && r.timestamp_ms != null && (
+                    {(r.met || r.partial) && r.timestamp_ms != null && (
                       <button className={btnClass("ghost", "sm")} onClick={() => player.current?.seek(r.timestamp_ms!)}>
                         {Math.floor(r.timestamp_ms / 60000)}:{String(Math.floor((r.timestamp_ms % 60000) / 1000)).padStart(2, "0")}
                       </button>
