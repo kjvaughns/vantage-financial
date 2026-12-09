@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeScriptScore, saleFileName } from "./sales-compliance";
+import { computeScriptScore, saleCarrierOptions, saleFileName } from "./sales-compliance";
 
 const items = [
   { id: "a", required: true }, { id: "b", required: true }, { id: "c", required: true },
@@ -7,6 +7,20 @@ const items = [
   { id: "g", required: true }, { id: "h", required: false },
 ];
 const res = (missed: string[]) => items.map((i) => ({ item_id: i.id, met: !missed.includes(i.id), timestamp_ms: null, evidence: "" }));
+
+describe("sale carrier selection", () => {
+  it("keeps on-hold carriers selectable and identifies them for a warning", () => {
+    expect(saleCarrierOptions([{ id: "held", name: "Held carrier", status: "on_hold" }]))
+      .toEqual([{ id: "held", name: "Held carrier", status: "on_hold", onHold: true }]);
+  });
+  it("keeps active carriers without a warning and excludes other statuses", () => {
+    expect(saleCarrierOptions([
+      { id: "active", name: "Active carrier", status: "active" },
+      { id: "pending", name: "Pending carrier", status: "pending" },
+      { id: "terminated", name: "Terminated carrier", status: "terminated" },
+    ])).toEqual([{ id: "active", name: "Active carrier", status: "active", onHold: false }]);
+  });
+});
 
 describe("script meter", () => {
   it("all items met is green 100", () => expect(computeScriptScore(items, res([]))).toMatchObject({ score: 100, band: "green" }));

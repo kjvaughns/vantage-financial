@@ -5,6 +5,13 @@ export type ChecklistItem = { id: string; label: string; guidance: string; requi
 export type ItemResult = { item_id: string; met: boolean; timestamp_ms: number | null; evidence: string };
 export type ScoreBand = "green" | "amber" | "red";
 
+/** Held carriers remain selectable for recording an existing sale, with a warning. */
+export function saleCarrierOptions(carriers: { id: string; name: string; status: string }[]) {
+  return carriers
+    .filter((carrier) => carrier.status === "active" || carrier.status === "on_hold")
+    .map((carrier) => ({ ...carrier, onHold: carrier.status === "on_hold" }));
+}
+
 /** Score = share of active items met. Missing one required item caps at Amber, two or more is Red. */
 export function computeScriptScore(items: Pick<ChecklistItem, "id" | "required">[], results: ItemResult[]): { score: number; band: ScoreBand; missedRequired: number } {
   if (!items.length) return { score: 0, band: "red", missedRequired: 0 };

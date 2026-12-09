@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { CheckCircle2, Download, ExternalLink, XCircle } from "lucide-react";
+import { CheckCircle2, Download, ExternalLink, TriangleAlert, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge, Button, EmptyState, Field, FormGrid, Input, Modal, Select, Spinner, Table, TableWrap, TD, TH, THead, TR, Textarea, btnClass, type BadgeTone } from "@/components/portal/ui";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
 import { createSale, getSale, refreshSale, rescoreSale, reviewSale, type SaleRow } from "@/lib/sales.functions";
 import { StateCombobox } from "@/components/vantage/state-combobox";
-import { BAND_LABEL, fileExt, type ScoreBand } from "@/lib/sales-compliance";
+import { BAND_LABEL, fileExt, saleCarrierOptions, type ScoreBand } from "@/lib/sales-compliance";
 
 const BAND_TONE: Record<string, BadgeTone> = { green: "green", amber: "amber", red: "red" };
 const REVIEW_TONE: Record<string, BadgeTone> = { new: "neutral", reviewed: "blue", flagged: "red" };
@@ -84,7 +84,8 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
-  const active = carriers.filter((c) => c.status === "active");
+  const carrierOptions = saleCarrierOptions(carriers);
+  const selectedCarrier = carrierOptions.find((c) => c.id === f.carrier_id);
 
   async function submit() {
     if (!f.client_name.trim() || !f.client_state || !f.sold_on) return toast.error("Add the client name, state and date sold.");
@@ -143,7 +144,13 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
         </Field>
         <Field label="Date sold" required><Input type="date" value={f.sold_on} onChange={set("sold_on")} /></Field>
         <Field label="Carrier">
-          <Select value={f.carrier_id} onChange={set("carrier_id")}><option value="">Pick a carrier…</option>{active.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+          <Select value={f.carrier_id} onChange={set("carrier_id")}><option value="">Pick a carrier…</option>{carrierOptions.map((c) => <option key={c.id} value={c.id}>{c.name}{c.onHold ? " (On hold)" : ""}</option>)}</Select>
+          {selectedCarrier?.onHold && (
+            <div role="alert" className="mt-2 flex items-start gap-2 rounded-lg border p-3 text-sm [background:var(--p-gold-soft)] [border-color:var(--p-gold-line)] [color:var(--p-gold)]">
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p><strong>{selectedCarrier.name} is on hold.</strong> Do not sell new business with this carrier. Please use a different, active carrier instead. You can still log an existing sale here.</p>
+            </div>
+          )}
         </Field>
         <Field label="Monthly premium"><Input type="number" min={0} step="0.01" value={f.monthly_premium} onChange={set("monthly_premium")} placeholder="0.00" /></Field>
       </FormGrid>

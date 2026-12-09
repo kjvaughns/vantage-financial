@@ -9,7 +9,7 @@ import { LogSaleModal, SaleDetailModal, SalesTable, useSalePolling } from "@/com
 import { listSales } from "@/lib/sales.functions";
 
 export const Route = createFileRoute("/_authenticated/portal/sales")({
-  head: () => ({ meta: [{ title: "My Sales — Vantage Portal" }, { name: "description", content: "Log your sales and call recordings." }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "My Sales — Vantage Portal" }, { name: "description", content: "Log your sales and call recordings." }, { property: "og:title", content: "My Sales — Vantage Portal" }, { property: "og:description", content: "Log your sales and call recordings." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: MySales,
 });
 
