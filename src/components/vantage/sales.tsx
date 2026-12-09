@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge, Button, EmptyState, Field, FormGrid, Input, Modal, Select, Spinner, Table, TableWrap, TD, TH, THead, TR, Textarea, btnClass, type BadgeTone } from "@/components/portal/ui";
 import { VantageMedia, type VantageMediaHandle } from "@/components/media/VantageMedia";
 import { createSale, getSale, refreshSale, rescoreSale, reviewSale, type SaleRow } from "@/lib/sales.functions";
-import { BAND_LABEL, US_STATES, fileExt, type ScoreBand } from "@/lib/sales-compliance";
+import { StateCombobox } from "@/components/vantage/state-combobox";
+import { BAND_LABEL, fileExt, type ScoreBand } from "@/lib/sales-compliance";
 
 const BAND_TONE: Record<string, BadgeTone> = { green: "green", amber: "amber", red: "red" };
 const REVIEW_TONE: Record<string, BadgeTone> = { new: "neutral", reviewed: "blue", flagged: "red" };
@@ -138,7 +139,7 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
         )}
         <Field label="Client name" required><Input value={f.client_name} onChange={set("client_name")} maxLength={120} /></Field>
         <Field label="Client state" required>
-          <Select value={f.client_state} onChange={set("client_state")}><option value="">Pick a state…</option>{US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}</Select>
+          <StateCombobox value={f.client_state} onChange={(abbr) => setF((p) => ({ ...p, client_state: abbr }))} placeholder="Pick a state…" />
         </Field>
         <Field label="Date sold" required><Input type="date" value={f.sold_on} onChange={set("sold_on")} /></Field>
         <Field label="Carrier">

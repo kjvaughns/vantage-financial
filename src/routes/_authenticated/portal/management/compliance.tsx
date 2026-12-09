@@ -9,7 +9,8 @@ import { PortalShell } from "@/components/vantage/portal-shell";
 import { Button, ErrorState, Input, ListSkeleton, MetricCard, MetricRow, PageBody, PageHeader, Panel, SearchField, Select, Tabs, Textarea, Toolbar } from "@/components/portal/ui";
 import { SaleDetailModal, SalesTable, useSalePolling } from "@/components/vantage/sales";
 import { listChecklist, listSales, saveChecklistItem, type SaleRow } from "@/lib/sales.functions";
-import { US_STATES, type ChecklistItem } from "@/lib/sales-compliance";
+import { type ChecklistItem } from "@/lib/sales-compliance";
+import { StateCombobox } from "@/components/vantage/state-combobox";
 
 const search = z.object({
   tab: z.string().optional(), q: z.string().optional(), agent: z.string().optional(), state: z.string().optional(), carrier: z.string().optional(),
@@ -58,7 +59,7 @@ function Vault() {
             <Toolbar className="flex-wrap">
               <SearchField value={s.q ?? ""} onChange={(v: string) => set({ q: v })} placeholder="Search client or agent" />
               <Select value={s.agent ?? ""} onChange={(e) => set({ agent: e.target.value })}><option value="">All agents</option>{agents.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</Select>
-              <Select value={s.state ?? ""} onChange={(e) => set({ state: e.target.value })}><option value="">All states</option>{US_STATES.map((x) => <option key={x}>{x}</option>)}</Select>
+              <StateCombobox value={s.state ?? ""} onChange={(v) => set({ state: v })} allLabel="All states" placeholder="All states" ariaLabel="State" size="sm" className="sm:w-[190px]" />
               <Select value={s.carrier ?? ""} onChange={(e) => set({ carrier: e.target.value })}><option value="">All carriers</option>{d.carriers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
               <Select value={s.band ?? ""} onChange={(e) => set({ band: e.target.value })}><option value="">Any score</option><option value="green">Green</option><option value="amber">Amber</option><option value="red">Red</option></Select>
               <Select value={s.review ?? ""} onChange={(e) => set({ review: e.target.value })}><option value="">Any review</option><option value="new">New</option><option value="reviewed">Reviewed</option><option value="flagged">Flagged</option></Select>

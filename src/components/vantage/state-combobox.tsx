@@ -10,72 +10,35 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { US_STATE_OPTIONS } from "@/lib/us-states";
 
-const US_STATES: { abbr: string; name: string }[] = [
-  { abbr: "AL", name: "Alabama" },
-  { abbr: "AK", name: "Alaska" },
-  { abbr: "AZ", name: "Arizona" },
-  { abbr: "AR", name: "Arkansas" },
-  { abbr: "CA", name: "California" },
-  { abbr: "CO", name: "Colorado" },
-  { abbr: "CT", name: "Connecticut" },
-  { abbr: "DE", name: "Delaware" },
-  { abbr: "DC", name: "District of Columbia" },
-  { abbr: "FL", name: "Florida" },
-  { abbr: "GA", name: "Georgia" },
-  { abbr: "HI", name: "Hawaii" },
-  { abbr: "ID", name: "Idaho" },
-  { abbr: "IL", name: "Illinois" },
-  { abbr: "IN", name: "Indiana" },
-  { abbr: "IA", name: "Iowa" },
-  { abbr: "KS", name: "Kansas" },
-  { abbr: "KY", name: "Kentucky" },
-  { abbr: "LA", name: "Louisiana" },
-  { abbr: "ME", name: "Maine" },
-  { abbr: "MD", name: "Maryland" },
-  { abbr: "MA", name: "Massachusetts" },
-  { abbr: "MI", name: "Michigan" },
-  { abbr: "MN", name: "Minnesota" },
-  { abbr: "MS", name: "Mississippi" },
-  { abbr: "MO", name: "Missouri" },
-  { abbr: "MT", name: "Montana" },
-  { abbr: "NE", name: "Nebraska" },
-  { abbr: "NV", name: "Nevada" },
-  { abbr: "NH", name: "New Hampshire" },
-  { abbr: "NJ", name: "New Jersey" },
-  { abbr: "NM", name: "New Mexico" },
-  { abbr: "NY", name: "New York" },
-  { abbr: "NC", name: "North Carolina" },
-  { abbr: "ND", name: "North Dakota" },
-  { abbr: "OH", name: "Ohio" },
-  { abbr: "OK", name: "Oklahoma" },
-  { abbr: "OR", name: "Oregon" },
-  { abbr: "PA", name: "Pennsylvania" },
-  { abbr: "RI", name: "Rhode Island" },
-  { abbr: "SC", name: "South Carolina" },
-  { abbr: "SD", name: "South Dakota" },
-  { abbr: "TN", name: "Tennessee" },
-  { abbr: "TX", name: "Texas" },
-  { abbr: "UT", name: "Utah" },
-  { abbr: "VT", name: "Vermont" },
-  { abbr: "VA", name: "Virginia" },
-  { abbr: "WA", name: "Washington" },
-  { abbr: "WV", name: "West Virginia" },
-  { abbr: "WI", name: "Wisconsin" },
-  { abbr: "WY", name: "Wyoming" },
-];
-
+/**
+ * Searchable state picker. Stores the two-letter abbreviation.
+ *
+ * `size="sm"` matches the compact portal toolbar controls; the default fits
+ * full-width form fields. Pass `allLabel` to offer a clearing option.
+ */
 export function StateCombobox({
   value,
   onChange,
+  placeholder = "Select your state",
+  allLabel,
   invalid,
+  size = "md",
+  className,
+  ariaLabel,
 }: {
   value: string;
   onChange: (abbr: string) => void;
+  placeholder?: string;
+  allLabel?: string;
   invalid?: boolean;
+  size?: "md" | "sm";
+  className?: string;
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const selected = US_STATES.find((s) => s.abbr === value);
+  const selected = US_STATE_OPTIONS.find((s) => s.abbr === value);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -85,20 +48,24 @@ export function StateCombobox({
           role="combobox"
           aria-expanded={open}
           aria-invalid={invalid || undefined}
+          aria-label={ariaLabel}
           className={cn(
-            "vantage-input flex items-center justify-between text-left",
+            size === "sm"
+              ? "p-focus flex h-9 w-full items-center justify-between rounded-[10px] border px-3 text-[14px] transition [background:var(--vantage-input-bg)] [border-color:var(--p-border)] [color:var(--p-text)]"
+              : "vantage-input flex items-center justify-between text-left",
             invalid && "border-red-500/60",
+            className,
           )}
         >
-          <span className={cn(!selected && "text-vantage-faint")}>
-            {selected ? selected.name : "Select your state"}
+          <span className={cn("truncate", !selected && "text-vantage-faint")}>
+            {selected ? selected.name : placeholder}
           </span>
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 text-vantage-muted" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[--radix-popover-trigger-width] p-0"
+        className={cn("z-[120] p-0", size === "sm" ? "w-[260px]" : "w-[--radix-popover-trigger-width]")}
         style={{
           background: "var(--p-panel, #141416)",
           borderColor: "var(--p-border, rgba(255,255,255,0.08))",
@@ -108,8 +75,27 @@ export function StateCombobox({
           <CommandInput placeholder="Type a state or abbreviation…" />
           <CommandList className="max-h-72 overflow-y-auto">
             <CommandEmpty className="text-vantage-muted">No state found.</CommandEmpty>
+            {allLabel && (
+              <CommandGroup>
+                <CommandItem
+                  value={allLabel}
+                  onSelect={() => {
+                    onChange("");
+                    setOpen(false);
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "h-4 w-4",
+                      value ? "opacity-0" : "opacity-100 text-vantage-gold",
+                    )}
+                  />
+                  <span>{allLabel}</span>
+                </CommandItem>
+              </CommandGroup>
+            )}
             <CommandGroup>
-              {US_STATES.map((s) => (
+              {US_STATE_OPTIONS.map((s) => (
                 <CommandItem
                   key={s.abbr}
                   value={`${s.name} ${s.abbr}`}

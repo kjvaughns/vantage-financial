@@ -1,4 +1,6 @@
 /** Browser-safe rules for the Sales & Compliance Vault script meter. */
+import { US_STATE_ABBRS } from "./us-states";
+
 export type ChecklistItem = { id: string; label: string; guidance: string; required: boolean; sort: number; active: boolean };
 export type ItemResult = { item_id: string; met: boolean; timestamp_ms: number | null; evidence: string };
 export type ScoreBand = "green" | "amber" | "red";
@@ -25,7 +27,7 @@ export function saleFileName(agent: string, client: string, state: string, date:
 
 export const BAND_LABEL: Record<ScoreBand, string> = { green: "Compliant", amber: "Review", red: "At risk" };
 
-export const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+export const US_STATES = US_STATE_ABBRS;
 
 export function fileExt(name: string, mime?: string | null) {
   const m = name.match(/\.([a-z0-9]{2,5})$/i)?.[1];
