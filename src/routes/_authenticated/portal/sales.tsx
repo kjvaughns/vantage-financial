@@ -22,6 +22,7 @@ function MySales() {
   const [logOpen, setLogOpen] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   useSalePolling(q.data?.sales, [KEY]);
+  const qcInvalidate = () => { qc.invalidateQueries({ queryKey: KEY }); qc.invalidateQueries({ queryKey: ["sales"] }); };
   const d = q.data;
   const scored = d?.sales.filter((s) => s.score != null) ?? [];
   return (
@@ -39,7 +40,7 @@ function MySales() {
             <Panel><SalesTable rows={d.sales} carriers={new Map(d.carriers.map((c) => [c.id, c.name]))} onOpen={setOpen} /></Panel>
           </div>
         )}
-        {logOpen && d && <LogSaleModal carriers={d.carriers} onClose={() => setLogOpen(false)} onSaved={() => qc.invalidateQueries({ queryKey: KEY })} />}
+        {logOpen && d && <LogSaleModal carriers={d.carriers} agents={d.agents} me={d.me} onClose={() => setLogOpen(false)} onSaved={qcInvalidate} />}
         {open && <SaleDetailModal id={open} onClose={() => setOpen(null)} invalidate={[KEY]} />}
       </PageBody>
     </PortalShell>

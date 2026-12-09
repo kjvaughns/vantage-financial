@@ -77,7 +77,8 @@ export function SalesTable({ rows, carriers, showAgent, onOpen }: { rows: SaleRo
   );
 }
 
-export function LogSaleModal({ carriers, onClose, onSaved }: { carriers: { id: string; name: string; status: string }[]; onClose: () => void; onSaved: () => void }) {
+export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { carriers: { id: string; name: string; status: string }[]; agents?: { id: string; name: string }[]; me?: string; onClose: () => void; onSaved: () => void }) {
+  const [agentId, setAgentId] = useState(me ?? "");
   const create = useServerFn(createSale);
   const [f, setF] = useState({ client_name: "", client_state: "", sold_on: new Date().toISOString().slice(0, 10), carrier_id: "", monthly_premium: "", notes: "", drive_url: "" });
   const [mode, setMode] = useState<"upload" | "drive">("upload");
@@ -104,6 +105,7 @@ export function LogSaleModal({ carriers, onClose, onSaved }: { carriers: { id: s
         client_name: f.client_name, client_state: f.client_state, sold_on: f.sold_on,
         carrier_id: f.carrier_id || null, monthly_premium: f.monthly_premium ? Number(f.monthly_premium) : null,
         notes: f.notes.trim() || null, drive_url: mode === "drive" ? f.drive_url.trim() : null, storage_path, mime_type: file?.type || null,
+        agent_profile_id: agentId || null,
       } });
       toast.success("Sale logged — the recording is being transcribed.");
       onSaved();
@@ -119,6 +121,13 @@ export function LogSaleModal({ carriers, onClose, onSaved }: { carriers: { id: s
     <Modal title="Log a sale" description="Add the sale details and the call recording." onClose={onClose} width={620}
       footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={submit}>Save sale</Button></>}>
       <FormGrid>
+        {agents.length > 1 && (
+          <Field label="Agent" required>
+            <Select value={agentId} onChange={(e: { target: { value: string } }) => setAgentId(e.target.value)}>
+              {agents.map((a) => <option key={a.id} value={a.id}>{a.id === me ? `${a.name} (me)` : a.name}</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Client name" required><Input value={f.client_name} onChange={set("client_name")} maxLength={120} /></Field>
         <Field label="Client state" required>
           <Select value={f.client_state} onChange={set("client_state")}><option value="">Pick a state…</option>{US_STATES.map((s) => <option key={s} value={s}>{s}</option>)}</Select>

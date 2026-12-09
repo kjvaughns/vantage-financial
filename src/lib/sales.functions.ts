@@ -17,6 +17,23 @@ async function names(ids: string[]) {
   return new Map<string, string>((data ?? []).map((r: any) => [r.id, r.name]));
 }
 
+/** People the caller may log a sale for: themselves, their downline, or everyone for admins. */
+async function loggableAgents(me: string, admin: boolean): Promise<{ id: string; name: string }[]> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const sb = supabaseAdmin as any;
+  let ids: string[];
+  if (admin) {
+    const { data } = await sb.from("profiles").select("id");
+    ids = (data ?? []).map((r: any) => r.id);
+  } else {
+    const { data } = await sb.rpc("descendant_ids", { _root: me });
+    ids = (data ?? []).map((r: any) => (typeof r === "string" ? r : r.descendant_ids ?? r.id)).filter(Boolean);
+  }
+  ids = [...new Set([me, ...ids])];
+  const n = await names(ids);
+  return ids.map((id) => ({ id, name: n.get(id) ?? "Agent" })).sort((a, b) => (a.id === me ? -1 : b.id === me ? 1 : a.name.localeCompare(b.name)));
+}
+
 async function activeChecklist(sb: any): Promise<ChecklistItem[]> {
   const { data, error } = await sb.from("compliance_checklist_items").select("*").eq("active", true).order("sort");
   if (error) throw new Error(error.message);
@@ -33,9 +50,11 @@ export const listSales = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     const { data: carriers } = await context.supabase.from("carriers").select("id, name, status").order("name");
     const n = await names([...new Set((rows ?? []).map((r: any) => r.agent_profile_id))]);
+    const admin = await isAdmin(context);
     return {
       me: context.userId,
-      admin: await isAdmin(context),
+      admin,
+      agents: await loggableAgents(context.userId, admin),
       carriers: (carriers ?? []) as { id: string; name: string; status: string }[],
       sales: (rows ?? []).map((r: any) => ({ ...r, monthly_premium: r.monthly_premium == null ? null : Number(r.monthly_premium), agent_name: n.get(r.agent_profile_id) ?? "Agent" })) as SaleRow[],
     };
@@ -57,6 +76,7 @@ const createSchema = z.object({
   drive_url: z.string().trim().url().max(2000).nullable(),
   storage_path: z.string().max(400).nullable(),
   mime_type: z.string().max(100).nullable(),
+  agent_profile_id: z.string().uuid().nullable().optional(),
 }).refine((v) => v.drive_url || v.storage_path, "Add a recording file or a Google Drive link.");
 
 export const createSale = createServerFn({ method: "POST" })
@@ -64,10 +84,25 @@ export const createSale = createServerFn({ method: "POST" })
   .inputValidator((d) => createSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (data.storage_path && !data.storage_path.startsWith(`${context.userId}/`)) throw new Error("Invalid recording file.");
-    const { data: row, error } = await context.supabase.from("sales").insert({ ...data, client_state: data.client_state.toUpperCase(), agent_profile_id: context.userId }).select("id").single();
-    if (error) throw new Error(error.message);
+    const agentId = data.agent_profile_id || context.userId;
+    const { agent_profile_id: _ignored, ...fields } = data;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sb = supabaseAdmin as any;
+    const insert = { ...fields, client_state: data.client_state.toUpperCase(), agent_profile_id: agentId, status: "processing", review_status: "new" };
+    let row: { id: string };
+    if (agentId === context.userId) {
+      const r = await context.supabase.from("sales").insert(insert as any).select("id").single();
+      if (r.error) throw new Error(r.error.message);
+      row = r.data as any;
+    } else {
+      // Logging for someone else: only admins or that agent's upline may do it.
+      const admin = await isAdmin(context);
+      const { data: below } = admin ? { data: true } : await context.supabase.rpc("is_descendant", { _ancestor: context.userId, _target: agentId } as any);
+      if (!below) throw new Error("You can only log sales for agents on your team.");
+      const r = await sb.from("sales").insert(insert).select("id").single();
+      if (r.error) throw new Error(r.error.message);
+      row = r.data;
+    }
     const patch: Record<string, unknown> = {};
     let path = data.storage_path;
     if (!path && data.drive_url) {
