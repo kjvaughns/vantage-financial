@@ -94,19 +94,7 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
     if (mode === "drive" && (!links.length || links.some((l) => !/^https?:\/\//.test(l)))) return toast.error("Paste the Google Drive link to each recording, one per line.");
     setBusy(true);
     try {
-      const calls: { storage_path: string | null; drive_url: string | null; mime_type: string | null }[] = [];
-      if (mode === "upload") {
-        const { data: u } = await supabase.auth.getUser();
-        if (!u.user) throw new Error("Please sign in again.");
-        for (const file of files) {
-          const storage_path = `${u.user.id}/${crypto.randomUUID()}.${fileExt(file.name, file.type)}`;
-          const { error } = await supabase.storage.from("sales-recordings").upload(storage_path, file, { contentType: file.type || undefined });
-          if (error) throw new Error(error.message.includes("size") ? `${file.name} is too large (500 MB max).` : `Upload failed: ${error.message}`);
-          calls.push({ storage_path, drive_url: null, mime_type: file.type || null });
-        }
-      } else {
-        links.forEach((l) => calls.push({ storage_path: null, drive_url: l, mime_type: null }));
-      }
+      const calls = await prepareCalls(mode, files, links);
       const group = calls.length > 1 ? crypto.randomUUID() : null;
       for (const [i, c] of calls.entries()) {
         await create({ data: {
@@ -162,7 +150,7 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
         {mode === "upload" ? (
           <Field label="Call recordings" hint="Pick one or more calls with this client — mp3, m4a, wav, mp4 or webm, up to 500 MB each">
             <Input type="file" multiple accept="audio/*,video/*" onChange={(e) => setFiles(Array.from((e.target as HTMLInputElement).files ?? []))} />
-            {files.length > 1 && <p className="mt-1 text-xs text-muted-foreground">{files.length} calls selected — each one is transcribed and scored separately.</p>}
+            {files.length > 1 && <p className="mt-1 text-xs text-muted-foreground">{files.length} calls selected — they're scored together as one sale.</p>}
           </Field>
         ) : (
           <Field label="Google Drive links" hint='One link per line for each call. Share each file as "Anyone with the link". We save a copy so it stays available.'>
@@ -170,6 +158,69 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
           </Field>
         )}
         <Field label="Notes"><Textarea rows={3} value={f.notes} onChange={set("notes")} maxLength={2000} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+type PreparedCall = { storage_path: string | null; drive_url: string | null; mime_type: string | null };
+
+async function prepareCalls(mode: "upload" | "drive", files: File[], links: string[]): Promise<PreparedCall[]> {
+  if (mode === "drive") return links.map((l) => ({ storage_path: null, drive_url: l, mime_type: null }));
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) throw new Error("Please sign in again.");
+  const calls: PreparedCall[] = [];
+  for (const file of files) {
+    const storage_path = `${u.user.id}/${crypto.randomUUID()}.${fileExt(file.name, file.type)}`;
+    const { error } = await supabase.storage.from("sales-recordings").upload(storage_path, file, { contentType: file.type || undefined });
+    if (error) throw new Error(error.message.includes("size") ? `${file.name} is too large (500 MB max).` : `Upload failed: ${error.message}`);
+    calls.push({ storage_path, drive_url: null, mime_type: file.type || null });
+  }
+  return calls;
+}
+
+/** Adds more recordings to a sale that's already posted; the whole sale is then re-scored across every call. */
+function AddCallsModal({ sale, onClose, onSaved }: { sale: { id: string; client_name: string; client_state: string; sold_on: string }; onClose: () => void; onSaved: () => void }) {
+  const create = useServerFn(createSale);
+  const [mode, setMode] = useState<"upload" | "drive">("upload");
+  const [files, setFiles] = useState<File[]>([]);
+  const [linkText, setLinkText] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    const links = linkText.split(/\s+/).map((l) => l.trim()).filter(Boolean);
+    if (mode === "upload" && !files.length) return toast.error("Choose the call recording to upload.");
+    if (mode === "drive" && (!links.length || links.some((l) => !/^https?:\/\//.test(l)))) return toast.error("Paste the Google Drive link to each recording, one per line.");
+    setBusy(true);
+    try {
+      for (const c of await prepareCalls(mode, files, links)) {
+        await create({ data: { client_name: sale.client_name, client_state: sale.client_state, sold_on: sale.sold_on, carrier_id: null, monthly_premium: null, notes: null, ...c, add_to_sale_id: sale.id } });
+      }
+      toast.success("Recording added — the sale will be re-scored across all its calls.");
+      onSaved();
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't add the recording.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal title="Add a recording" description={`Add another call with ${sale.client_name}. Anything missed on an earlier call, like solidification, counts once it's on any call.`} onClose={onClose} width={560}
+      footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button><Button variant="primary" loading={busy} onClick={submit}>Add recording</Button></>}>
+      <div className="space-y-3">
+        <div className="flex gap-2">
+          <Button variant={mode === "upload" ? "primary" : "secondary"} size="sm" onClick={() => setMode("upload")}>Upload file</Button>
+          <Button variant={mode === "drive" ? "primary" : "secondary"} size="sm" onClick={() => setMode("drive")}>Google Drive link</Button>
+        </div>
+        {mode === "upload" ? (
+          <Field label="Call recordings" hint="mp3, m4a, wav, mp4 or webm, up to 500 MB each">
+            <Input type="file" multiple accept="audio/*,video/*" onChange={(e) => setFiles(Array.from((e.target as HTMLInputElement).files ?? []))} />
+          </Field>
+        ) : (
+          <Field label="Google Drive links" hint='One link per line. Share each file as "Anyone with the link".'>
+            <Textarea rows={3} value={linkText} onChange={(e) => setLinkText(e.target.value)} placeholder="https://drive.google.com/file/d/…" />
+          </Field>
+        )}
       </div>
     </Modal>
   );
@@ -185,6 +236,7 @@ export function SaleDetailModal({ id, onClose, invalidate }: { id: string; onClo
   const s = q.data?.sale;
   useSalePolling(s ? [s] : undefined, [["sale", id], ...invalidate]);
   const [note, setNote] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const refreshAll = () => [["sale", id], ...invalidate].forEach((k) => qc.invalidateQueries({ queryKey: k }));
   const rev = useMutation({
     mutationFn: (status: "new" | "reviewed" | "flagged") => review({ data: { id, review_status: status, review_note: (note ?? s?.review_note ?? "").trim() || null } }),
@@ -201,6 +253,7 @@ export function SaleDetailModal({ id, onClose, invalidate }: { id: string; onClo
             <ScorePill row={s} />
             <ReviewPill status={s.review_status} />
             <span className="grow" />
+            <Button size="sm" onClick={() => setAdding(true)}>Add recording</Button>
             {s.drive_url && <a href={s.drive_url} target="_blank" rel="noreferrer" className={btnClass("secondary", "sm")}><ExternalLink className="h-3.5 w-3.5" /> Drive link</a>}
             {q.data?.downloadUrl && <a href={q.data.downloadUrl} className={btnClass("primary", "sm")}><Download className="h-3.5 w-3.5" /> Download</a>}
           </div>
@@ -247,6 +300,7 @@ export function SaleDetailModal({ id, onClose, invalidate }: { id: string; onClo
           ) : s.review_note ? <p className="text-sm"><b>Reviewer note:</b> {s.review_note}</p> : null}
         </div>
       )}
+      {adding && s && <AddCallsModal sale={s} onClose={() => setAdding(false)} onSaved={() => { refreshAll(); qc.invalidateQueries({ queryKey: ["sales"] }); }} />}
     </Modal>
   );
 }

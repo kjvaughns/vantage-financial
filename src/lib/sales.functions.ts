@@ -78,6 +78,7 @@ const createSchema = z.object({
   mime_type: z.string().max(100).nullable(),
   agent_profile_id: z.string().uuid().nullable().optional(),
   call_group_id: z.string().uuid().nullable().optional(),
+  add_to_sale_id: z.string().uuid().nullable().optional(),
   call_index: z.number().int().min(1).max(20).optional(),
   call_count: z.number().int().min(1).max(20).optional(),
 }).refine((v) => v.drive_url || v.storage_path, "Add a recording file or a Google Drive link.");
@@ -87,11 +88,24 @@ export const createSale = createServerFn({ method: "POST" })
   .inputValidator((d) => createSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (data.storage_path && !data.storage_path.startsWith(`${context.userId}/`)) throw new Error("Invalid recording file.");
-    const agentId = data.agent_profile_id || context.userId;
-    const { agent_profile_id: _ignored, ...fields } = data;
+    const { agent_profile_id: _ignored, add_to_sale_id: addTo, ...fields } = data;
+    let agentId = data.agent_profile_id || context.userId;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sb = supabaseAdmin as any;
-    const insert = { ...fields, client_state: data.client_state.toUpperCase(), agent_profile_id: agentId, status: "processing", review_status: "new" };
+    let groupId: string | null = null;
+    if (addTo) {
+      // Adding a recording to a sale that's already posted: copy its details and join its call group.
+      const { data: parent, error: pe } = await context.supabase.from("sales").select("id, agent_profile_id, client_name, client_state, sold_on, carrier_id, monthly_premium, call_group_id").eq("id", addTo).maybeSingle();
+      if (pe) throw new Error(pe.message);
+      if (!parent) throw new Error("Sale not found.");
+      const p: any = parent;
+      agentId = p.agent_profile_id;
+      groupId = p.call_group_id ?? p.id;
+      if (!p.call_group_id) await sb.from("sales").update({ call_group_id: groupId }).eq("id", p.id);
+      const { data: last } = await sb.from("sales").select("call_index").eq("call_group_id", groupId).order("call_index", { ascending: false }).limit(1).maybeSingle();
+      Object.assign(fields, { client_name: p.client_name, client_state: p.client_state, sold_on: p.sold_on, carrier_id: p.carrier_id, monthly_premium: p.monthly_premium, call_group_id: groupId, call_index: ((last as any)?.call_index ?? 1) + 1 });
+    }
+    const insert = { ...fields, client_state: fields.client_state.toUpperCase(), agent_profile_id: agentId, status: "processing", review_status: "new" };
     let row: { id: string };
     if (agentId === context.userId) {
       const r = await context.supabase.from("sales").insert(insert as any).select("id").single();
@@ -105,6 +119,10 @@ export const createSale = createServerFn({ method: "POST" })
       const r = await sb.from("sales").insert(insert).select("id").single();
       if (r.error) throw new Error(r.error.message);
       row = r.data;
+    }
+    if (groupId) {
+      const { count } = await sb.from("sales").select("id", { count: "exact", head: true }).eq("call_group_id", groupId);
+      await sb.from("sales").update({ call_count: count ?? 1 }).eq("call_group_id", groupId);
     }
     const patch: Record<string, unknown> = {};
     let path = data.storage_path;
@@ -134,7 +152,7 @@ export const refreshSale = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: sale, error } = await context.supabase.from("sales").select("id, status, transcript_job_id, transcript_text, transcript_segments").eq("id", data.id).maybeSingle();
+    const { data: sale, error } = await context.supabase.from("sales").select("id, status, transcript_job_id, transcript_text, transcript_segments, call_group_id, call_index").eq("id", data.id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!sale) throw new Error("Sale not found.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -155,12 +173,24 @@ export const refreshSale = createServerFn({ method: "POST" })
       const items = await activeChecklist(context.supabase);
       const { timedTranscript } = await import("@/lib/coach.server");
       const { scoreCompliance } = await import("@/lib/sales.server");
-      const text = s.transcript_segments?.length ? timedTranscript(s.transcript_segments) : (s.transcript_text ?? "");
+      const one = (c: any) => (c.transcript_segments?.length ? timedTranscript(c.transcript_segments) : (c.transcript_text ?? ""));
+      // Every call with this client counts toward one score, so a later call can fill in what an earlier one missed.
+      let calls: any[] = [s];
+      if (s.call_group_id) {
+        const { data: g } = await sb.from("sales").select("id, status, call_index, transcript_text, transcript_segments").eq("call_group_id", s.call_group_id).in("status", ["transcribed", "scored"]).order("call_index");
+        calls = (g ?? []).map((c: any) => (c.id === s.id ? { ...c, ...s } : c));
+        if (!calls.some((c) => c.id === s.id)) calls.push(s);
+      }
+      const multi = calls.length > 1;
+      const text = multi ? calls.map((c) => `=== Call ${c.call_index} ===\n${one(c)}`).join("\n\n") : one(s);
       try {
         const { results, summary } = await scoreCompliance(text, items);
         const { score, band } = computeScriptScore(items, results);
-        const snapshot = items.map((i) => ({ ...(results.find((r) => r.item_id === i.id) ?? { item_id: i.id, met: false, timestamp_ms: null, evidence: "" }), label: i.label, required: i.required }));
-        await sb.from("sales").update({ status: "scored", compliance_results: snapshot, compliance_summary: summary, score, score_band: band, status_error: null }).eq("id", s.id);
+        const snapshot = items.map((i) => {
+          const r = results.find((x) => x.item_id === i.id) ?? { item_id: i.id, met: false, timestamp_ms: null, evidence: "" };
+          return { ...r, timestamp_ms: multi ? null : r.timestamp_ms, label: i.label, required: i.required };
+        });
+        await sb.from("sales").update({ status: "scored", compliance_results: snapshot, compliance_summary: summary, score, score_band: band, status_error: null }).in("id", calls.map((c) => c.id));
         return { status: "scored" };
       } catch (e) {
         await sb.from("sales").update({ status_error: e instanceof Error ? e.message : "Scoring failed." }).eq("id", s.id);
