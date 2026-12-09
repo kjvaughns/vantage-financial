@@ -505,6 +505,13 @@
       "when": 1796839298039,
       "tag": "0071_sales_compliance_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796839672206,
+      "tag": "0072_sales_call_groups",
+      "breakpoints": true
     }
   ]
 }

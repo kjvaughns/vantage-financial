@@ -62,7 +62,7 @@ export function SalesTable({ rows, carriers, showAgent, onOpen }: { rows: SaleRo
           {rows.map((r) => (
             <TR key={r.id} onClick={() => onOpen(r.id)} className="cursor-pointer">
               {showAgent && <TD>{r.agent_name}</TD>}
-              <TD><span className="font-medium">{r.client_name}</span></TD>
+              <TD><span className="font-medium">{r.client_name}</span>{r.call_count > 1 && <span className="ml-1.5 text-xs text-muted-foreground">Call {r.call_index} of {r.call_count}</span>}</TD>
               <TD>{r.client_state}</TD>
               <TD>{r.carrier_id ? carriers.get(r.carrier_id) ?? "—" : "—"}</TD>
               <TD>{r.sold_on}</TD>
@@ -82,32 +82,42 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
   const create = useServerFn(createSale);
   const [f, setF] = useState({ client_name: "", client_state: "", sold_on: new Date().toISOString().slice(0, 10), carrier_id: "", monthly_premium: "", notes: "", drive_url: "" });
   const [mode, setMode] = useState<"upload" | "drive">("upload");
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((p) => ({ ...p, [k]: e.target.value }));
   const active = carriers.filter((c) => c.status === "active");
 
   async function submit() {
     if (!f.client_name.trim() || !f.client_state || !f.sold_on) return toast.error("Add the client name, state and date sold.");
-    if (mode === "upload" && !file) return toast.error("Choose the call recording to upload.");
-    if (mode === "drive" && !/^https?:\/\//.test(f.drive_url.trim())) return toast.error("Paste the Google Drive link to the recording.");
+    const links = f.drive_url.split(/\s+/).map((l) => l.trim()).filter(Boolean);
+    if (mode === "upload" && !files.length) return toast.error("Choose the call recording to upload.");
+    if (mode === "drive" && (!links.length || links.some((l) => !/^https?:\/\//.test(l)))) return toast.error("Paste the Google Drive link to each recording, one per line.");
     setBusy(true);
     try {
-      let storage_path: string | null = null;
-      if (mode === "upload" && file) {
+      const calls: { storage_path: string | null; drive_url: string | null; mime_type: string | null }[] = [];
+      if (mode === "upload") {
         const { data: u } = await supabase.auth.getUser();
         if (!u.user) throw new Error("Please sign in again.");
-        storage_path = `${u.user.id}/${crypto.randomUUID()}.${fileExt(file.name, file.type)}`;
-        const { error } = await supabase.storage.from("sales-recordings").upload(storage_path, file, { contentType: file.type || undefined });
-        if (error) throw new Error(error.message.includes("size") ? "That file is too large (500 MB max)." : `Upload failed: ${error.message}`);
+        for (const file of files) {
+          const storage_path = `${u.user.id}/${crypto.randomUUID()}.${fileExt(file.name, file.type)}`;
+          const { error } = await supabase.storage.from("sales-recordings").upload(storage_path, file, { contentType: file.type || undefined });
+          if (error) throw new Error(error.message.includes("size") ? `${file.name} is too large (500 MB max).` : `Upload failed: ${error.message}`);
+          calls.push({ storage_path, drive_url: null, mime_type: file.type || null });
+        }
+      } else {
+        links.forEach((l) => calls.push({ storage_path: null, drive_url: l, mime_type: null }));
       }
-      await create({ data: {
-        client_name: f.client_name, client_state: f.client_state, sold_on: f.sold_on,
-        carrier_id: f.carrier_id || null, monthly_premium: f.monthly_premium ? Number(f.monthly_premium) : null,
-        notes: f.notes.trim() || null, drive_url: mode === "drive" ? f.drive_url.trim() : null, storage_path, mime_type: file?.type || null,
-        agent_profile_id: agentId || null,
-      } });
-      toast.success("Sale logged — the recording is being transcribed.");
+      const group = calls.length > 1 ? crypto.randomUUID() : null;
+      for (const [i, c] of calls.entries()) {
+        await create({ data: {
+          client_name: f.client_name, client_state: f.client_state, sold_on: f.sold_on,
+          carrier_id: f.carrier_id || null, monthly_premium: f.monthly_premium ? Number(f.monthly_premium) : null,
+          notes: f.notes.trim() || null, ...c,
+          agent_profile_id: agentId || null,
+          call_group_id: group, call_index: i + 1, call_count: calls.length,
+        } });
+      }
+      toast.success(files.length > 1 || f.drive_url.trim().includes("\n") ? "Sale logged — the recordings are being transcribed." : "Sale logged — the recording is being transcribed.");
       onSaved();
       onClose();
     } catch (e) {
@@ -144,12 +154,13 @@ export function LogSaleModal({ carriers, agents = [], me, onClose, onSaved }: { 
           <Button variant={mode === "drive" ? "primary" : "secondary"} size="sm" onClick={() => setMode("drive")}>Google Drive link</Button>
         </div>
         {mode === "upload" ? (
-          <Field label="Call recording" hint="mp3, m4a, wav, mp4 or webm — up to 500 MB">
-            <Input type="file" accept="audio/*,video/*" onChange={(e) => setFile((e.target as HTMLInputElement).files?.[0] ?? null)} />
+          <Field label="Call recordings" hint="Pick one or more calls with this client — mp3, m4a, wav, mp4 or webm, up to 500 MB each">
+            <Input type="file" multiple accept="audio/*,video/*" onChange={(e) => setFiles(Array.from((e.target as HTMLInputElement).files ?? []))} />
+            {files.length > 1 && <p className="mt-1 text-xs text-muted-foreground">{files.length} calls selected — each one is transcribed and scored separately.</p>}
           </Field>
         ) : (
-          <Field label="Google Drive link" hint='Share the file as "Anyone with the link". We save a copy so it stays available.'>
-            <Input value={f.drive_url} onChange={set("drive_url")} placeholder="https://drive.google.com/file/d/…" />
+          <Field label="Google Drive links" hint='One link per line for each call. Share each file as "Anyone with the link". We save a copy so it stays available.'>
+            <Textarea rows={3} value={f.drive_url} onChange={set("drive_url")} placeholder="https://drive.google.com/file/d/…" />
           </Field>
         )}
         <Field label="Notes"><Textarea rows={3} value={f.notes} onChange={set("notes")} maxLength={2000} /></Field>
@@ -177,7 +188,7 @@ export function SaleDetailModal({ id, onClose, invalidate }: { id: string; onClo
   const re = useMutation({ mutationFn: () => rescore({ data: { id } }), onSuccess: refreshAll, onError: (e: Error) => toast.error(e.message) });
 
   return (
-    <Modal title={s ? `${s.client_name} · ${s.client_state}` : "Sale"} description={s ? `${s.agent_name} · sold ${s.sold_on}${s.carrier_name ? ` · ${s.carrier_name}` : ""}${s.monthly_premium != null ? ` · ${money(s.monthly_premium)}/mo` : ""}` : undefined} onClose={onClose} width={880}>
+    <Modal title={s ? `${s.client_name} · ${s.client_state}${s.call_count > 1 ? ` · Call ${s.call_index} of ${s.call_count}` : ""}` : "Sale"} description={s ? `${s.agent_name} · sold ${s.sold_on}${s.carrier_name ? ` · ${s.carrier_name}` : ""}${s.monthly_premium != null ? ` · ${money(s.monthly_premium)}/mo` : ""}` : undefined} onClose={onClose} width={880}>
       {q.isLoading ? <div className="flex justify-center py-10"><Spinner /></div> : q.error ? <p className="text-sm">{(q.error as Error).message}</p> : !s ? null : (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">

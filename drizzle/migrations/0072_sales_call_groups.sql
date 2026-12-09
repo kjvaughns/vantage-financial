@@ -1,0 +1,2 @@
+ALTER TABLE public.sales ADD COLUMN call_group_id uuid, ADD COLUMN call_index smallint NOT NULL DEFAULT 1, ADD COLUMN call_count smallint NOT NULL DEFAULT 1;
+CREATE INDEX sales_call_group_idx ON public.sales (call_group_id);

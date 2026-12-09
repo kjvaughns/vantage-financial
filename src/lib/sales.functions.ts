@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { computeScriptScore, fileExt, saleFileName, type ChecklistItem, type ItemResult } from "@/lib/sales-compliance";
 
-const LIST_COLS = "id, agent_profile_id, client_name, client_state, sold_on, carrier_id, monthly_premium, status, status_error, score, score_band, review_status, drive_url, created_at";
+const LIST_COLS = "id, agent_profile_id, client_name, client_state, sold_on, carrier_id, monthly_premium, status, status_error, score, score_band, review_status, drive_url, created_at, call_group_id, call_index, call_count";
 
 async function isAdmin(ctx: any) {
   const { data } = await ctx.supabase.rpc("is_admin", { _user_id: ctx.userId });
@@ -63,7 +63,7 @@ export const listSales = createServerFn({ method: "GET" })
 export type SaleRow = {
   id: string; agent_profile_id: string; agent_name: string; client_name: string; client_state: string; sold_on: string;
   carrier_id: string | null; monthly_premium: number | null; status: string; status_error: string | null; score: number | null;
-  score_band: string | null; review_status: string; drive_url: string | null; created_at: string;
+  score_band: string | null; review_status: string; drive_url: string | null; created_at: string; call_group_id: string | null; call_index: number; call_count: number;
 };
 
 const createSchema = z.object({
@@ -77,6 +77,9 @@ const createSchema = z.object({
   storage_path: z.string().max(400).nullable(),
   mime_type: z.string().max(100).nullable(),
   agent_profile_id: z.string().uuid().nullable().optional(),
+  call_group_id: z.string().uuid().nullable().optional(),
+  call_index: z.number().int().min(1).max(20).optional(),
+  call_count: z.number().int().min(1).max(20).optional(),
 }).refine((v) => v.drive_url || v.storage_path, "Add a recording file or a Google Drive link.");
 
 export const createSale = createServerFn({ method: "POST" })
@@ -183,7 +186,8 @@ export const getSale = createServerFn({ method: "GET" })
     if (s.storage_path) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const st = (supabaseAdmin as any).storage.from("sales-recordings");
-      const fname = saleFileName(agentName, s.client_name, s.client_state, s.sold_on, fileExt(s.storage_path, s.mime_type));
+      const base = saleFileName(agentName, s.client_name, s.client_state, s.sold_on, fileExt(s.storage_path, s.mime_type));
+      const fname = (s.call_count ?? 1) > 1 ? base.replace(/(\.[^.]+)$/, `_Call${s.call_index}$1`) : base;
       playUrl = (await st.createSignedUrl(s.storage_path, 60 * 60 * 6)).data?.signedUrl ?? null;
       downloadUrl = (await st.createSignedUrl(s.storage_path, 60 * 60, { download: fname })).data?.signedUrl ?? null;
     }

@@ -3086,6 +3086,9 @@ export type Database = {
       sales: {
         Row: {
           agent_profile_id: string
+          call_count: number
+          call_group_id: string | null
+          call_index: number
           carrier_id: string | null
           client_name: string
           client_state: string
@@ -3115,6 +3118,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agent_profile_id: string
+          call_count?: number
+          call_group_id?: string | null
+          call_index?: number
           carrier_id?: string | null
           client_name: string
           client_state: string
@@ -3143,6 +3149,9 @@ export type Database = {
         }
         Update: {
           agent_profile_id?: string
+          call_count?: number
+          call_group_id?: string | null
+          call_index?: number
           carrier_id?: string | null
           client_name?: string
           client_state?: string
