@@ -53,10 +53,8 @@ export function SalesTable({ rows, carriers, showAgent, onOpen }: { rows: SaleRo
     <TableWrap>
       <Table>
         <THead>
-          <tr>
-            {showAgent && <TH>Agent</TH>}
-            <TH>Client</TH><TH>State</TH><TH>Carrier</TH><TH>Date sold</TH><TH>Premium</TH><TH>Script score</TH><TH>Review</TH>
-          </tr>
+          {showAgent && <TH>Agent</TH>}
+          <TH>Client</TH><TH>State</TH><TH>Carrier</TH><TH>Date sold</TH><TH>Premium</TH><TH>Script score</TH><TH>Review</TH>
         </THead>
         <tbody>
           {rows.map((r) => (
