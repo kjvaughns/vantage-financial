@@ -1,0 +1,214 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { computeScriptScore, fileExt, saleFileName, type ChecklistItem, type ItemResult } from "@/lib/sales-compliance";
+
+const LIST_COLS = "id, agent_profile_id, client_name, client_state, sold_on, carrier_id, monthly_premium, status, status_error, score, score_band, review_status, drive_url, created_at";
+
+async function isAdmin(ctx: any) {
+  const { data } = await ctx.supabase.rpc("is_admin", { _user_id: ctx.userId });
+  return !!data;
+}
+
+async function names(ids: string[]) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  if (!ids.length) return new Map<string, string>();
+  const { data } = await (supabaseAdmin as any).rpc("profile_display_names", { _ids: ids });
+  return new Map<string, string>((data ?? []).map((r: any) => [r.id, r.name]));
+}
+
+async function activeChecklist(sb: any): Promise<ChecklistItem[]> {
+  const { data, error } = await sb.from("compliance_checklist_items").select("*").eq("active", true).order("sort");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export const listSales = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ scope: z.enum(["mine", "team"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    let q = context.supabase.from("sales").select(LIST_COLS).order("sold_on", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
+    if (data.scope === "mine") q = q.eq("agent_profile_id", context.userId);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    const { data: carriers } = await context.supabase.from("carriers").select("id, name, status").order("name");
+    const n = await names([...new Set((rows ?? []).map((r: any) => r.agent_profile_id))]);
+    return {
+      me: context.userId,
+      admin: await isAdmin(context),
+      carriers: (carriers ?? []) as { id: string; name: string; status: string }[],
+      sales: (rows ?? []).map((r: any) => ({ ...r, monthly_premium: r.monthly_premium == null ? null : Number(r.monthly_premium), agent_name: n.get(r.agent_profile_id) ?? "Agent" })) as SaleRow[],
+    };
+  });
+
+export type SaleRow = {
+  id: string; agent_profile_id: string; agent_name: string; client_name: string; client_state: string; sold_on: string;
+  carrier_id: string | null; monthly_premium: number | null; status: string; status_error: string | null; score: number | null;
+  score_band: string | null; review_status: string; drive_url: string | null; created_at: string;
+};
+
+const createSchema = z.object({
+  client_name: z.string().trim().min(1).max(120),
+  client_state: z.string().trim().length(2),
+  sold_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  carrier_id: z.string().uuid().nullable(),
+  monthly_premium: z.number().min(0).max(100000).nullable(),
+  notes: z.string().trim().max(2000).nullable(),
+  drive_url: z.string().trim().url().max(2000).nullable(),
+  storage_path: z.string().max(400).nullable(),
+  mime_type: z.string().max(100).nullable(),
+}).refine((v) => v.drive_url || v.storage_path, "Add a recording file or a Google Drive link.");
+
+export const createSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => createSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    if (data.storage_path && !data.storage_path.startsWith(`${context.userId}/`)) throw new Error("Invalid recording file.");
+    const { data: row, error } = await context.supabase.from("sales").insert({ ...data, client_state: data.client_state.toUpperCase(), agent_profile_id: context.userId }).select("id").single();
+    if (error) throw new Error(error.message);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    const patch: Record<string, unknown> = {};
+    let path = data.storage_path;
+    if (!path && data.drive_url) {
+      const { copyDriveRecording } = await import("@/lib/sales.server");
+      const copied = await copyDriveRecording(sb, data.drive_url, `${context.userId}/${row.id}`);
+      if (copied) { path = copied.path; patch.storage_path = copied.path; patch.mime_type = copied.mime; }
+    }
+    try {
+      const { submitTranscription } = await import("@/lib/academy/transcribe.server");
+      let src = data.drive_url ?? "";
+      if (path) {
+        const { data: s } = await sb.storage.from("sales-recordings").createSignedUrl(path, 60 * 60 * 24);
+        src = s?.signedUrl ?? src;
+      }
+      patch.transcript_job_id = await submitTranscription(src);
+    } catch (e) {
+      patch.status = "failed";
+      patch.status_error = e instanceof Error ? e.message : "Transcription couldn't start.";
+    }
+    await sb.from("sales").update(patch).eq("id", row.id);
+    return { id: row.id as string };
+  });
+
+/** Advances transcription → scoring. Called by polling while a sale is processing. */
+export const refreshSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: sale, error } = await context.supabase.from("sales").select("id, status, transcript_job_id, transcript_text, transcript_segments").eq("id", data.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!sale) throw new Error("Sale not found.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const sb = supabaseAdmin as any;
+    let s: any = sale;
+    if (s.status === "processing" && s.transcript_job_id) {
+      const { fetchTranscription } = await import("@/lib/academy/transcribe.server");
+      const t = await fetchTranscription(s.transcript_job_id);
+      if (t.status === "failed") {
+        await sb.from("sales").update({ status: "failed", status_error: t.error ?? "Transcription failed." }).eq("id", s.id);
+        return { status: "failed" };
+      }
+      if (t.status !== "completed") return { status: "processing" };
+      s = { ...s, status: "transcribed", transcript_text: t.text, transcript_segments: t.segments };
+      await sb.from("sales").update({ status: "transcribed", transcript_text: t.text, transcript_segments: t.segments }).eq("id", s.id);
+    }
+    if (s.status === "transcribed") {
+      const items = await activeChecklist(context.supabase);
+      const { timedTranscript } = await import("@/lib/coach.server");
+      const { scoreCompliance } = await import("@/lib/sales.server");
+      const text = s.transcript_segments?.length ? timedTranscript(s.transcript_segments) : (s.transcript_text ?? "");
+      try {
+        const { results, summary } = await scoreCompliance(text, items);
+        const { score, band } = computeScriptScore(items, results);
+        const snapshot = items.map((i) => ({ ...(results.find((r) => r.item_id === i.id) ?? { item_id: i.id, met: false, timestamp_ms: null, evidence: "" }), label: i.label, required: i.required }));
+        await sb.from("sales").update({ status: "scored", compliance_results: snapshot, compliance_summary: summary, score, score_band: band, status_error: null }).eq("id", s.id);
+        return { status: "scored" };
+      } catch (e) {
+        await sb.from("sales").update({ status_error: e instanceof Error ? e.message : "Scoring failed." }).eq("id", s.id);
+        return { status: "transcribed" };
+      }
+    }
+    return { status: s.status as string };
+  });
+
+export const getSale = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s, error } = await context.supabase.from("sales").select("*").eq("id", data.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!s) throw new Error("Sale not found.");
+    const admin = await isAdmin(context);
+    const n = await names([s.agent_profile_id, s.reviewed_by].filter(Boolean) as string[]);
+    const { data: carrier } = s.carrier_id ? await context.supabase.from("carriers").select("name").eq("id", s.carrier_id).maybeSingle() : { data: null };
+    let playUrl: string | null = null;
+    let downloadUrl: string | null = null;
+    const agentName = n.get(s.agent_profile_id) ?? "Agent";
+    if (s.storage_path) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const st = (supabaseAdmin as any).storage.from("sales-recordings");
+      const fname = saleFileName(agentName, s.client_name, s.client_state, s.sold_on, fileExt(s.storage_path, s.mime_type));
+      playUrl = (await st.createSignedUrl(s.storage_path, 60 * 60 * 6)).data?.signedUrl ?? null;
+      downloadUrl = (await st.createSignedUrl(s.storage_path, 60 * 60, { download: fname })).data?.signedUrl ?? null;
+    }
+    return {
+      sale: {
+        ...s,
+        monthly_premium: s.monthly_premium == null ? null : Number(s.monthly_premium),
+        compliance_results: (s.compliance_results ?? null) as (ItemResult & { label: string; required: boolean })[] | null,
+        transcript_segments: (s.transcript_segments ?? null) as { start: number; end: number; text: string; speaker?: string | null }[] | null,
+        agent_name: agentName,
+        carrier_name: (carrier as any)?.name ?? null,
+        reviewer_name: s.reviewed_by ? n.get(s.reviewed_by) ?? null : null,
+      },
+      playUrl,
+      downloadUrl,
+      canReview: admin || s.agent_profile_id !== context.userId,
+    };
+  });
+
+export const reviewSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid(), review_status: z.enum(["new", "reviewed", "flagged"]), review_note: z.string().trim().max(2000).nullable() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: s } = await context.supabase.from("sales").select("id, agent_profile_id").eq("id", data.id).maybeSingle();
+    if (!s) throw new Error("Sale not found.");
+    if (s.agent_profile_id === context.userId && !(await isAdmin(context))) throw new Error("You can't review your own sale.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any).from("sales").update({ review_status: data.review_status, review_note: data.review_note, reviewed_by: context.userId, reviewed_at: new Date().toISOString() }).eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const rescoreSale = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (!(await isAdmin(context))) throw new Error("Only admins can re-score.");
+    const { data: s } = await context.supabase.from("sales").select("id, status, transcript_text").eq("id", data.id).maybeSingle();
+    if (!s?.transcript_text) throw new Error("This sale has no transcript yet.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await (supabaseAdmin as any).from("sales").update({ status: "transcribed" }).eq("id", data.id);
+    return { ok: true };
+  });
+
+export const listChecklist = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.from("compliance_checklist_items").select("*").order("sort");
+    if (error) throw new Error(error.message);
+    return (data ?? []) as ChecklistItem[];
+  });
+
+export const saveChecklistItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid().nullable(), label: z.string().trim().min(1).max(200), guidance: z.string().trim().max(1000), required: z.boolean(), active: z.boolean(), sort: z.number().int() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { id, ...rest } = data;
+    const { error } = id
+      ? await context.supabase.from("compliance_checklist_items").update(rest).eq("id", id)
+      : await context.supabase.from("compliance_checklist_items").insert(rest);
+    if (error) throw new Error(error.message.includes("row-level") ? "Only admins can edit the checklist." : error.message);
+    return { ok: true };
+  });

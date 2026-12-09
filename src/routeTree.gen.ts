@@ -49,6 +49,7 @@ import { Route as AuthenticatedPortalPipelineRouteImport } from './routes/_authe
 import { Route as AuthenticatedPortalPracticeRouteImport } from './routes/_authenticated/portal/practice'
 import { Route as AuthenticatedPortalProfileRouteImport } from './routes/_authenticated/portal/profile'
 import { Route as AuthenticatedPortalResourcesRouteRouteImport } from './routes/_authenticated/portal/resources/route'
+import { Route as AuthenticatedPortalSalesRouteImport } from './routes/_authenticated/portal/sales'
 import { Route as AuthenticatedPortalSettingsRouteImport } from './routes/_authenticated/portal/settings'
 import { Route as AuthenticatedPortalTasksRouteImport } from './routes/_authenticated/portal/tasks'
 import { Route as AuthenticatedPortalTrainingRouteImport } from './routes/_authenticated/portal/training'
@@ -72,6 +73,7 @@ import { Route as AuthenticatedPortalCoachIdRouteImport } from './routes/_authen
 import { Route as AuthenticatedPortalCoachTeamRouteImport } from './routes/_authenticated/portal/coach.team'
 import { Route as AuthenticatedPortalCrmIndexRouteImport } from './routes/_authenticated/portal/crm/index'
 import { Route as AuthenticatedPortalCrmApplicantIdRouteImport } from './routes/_authenticated/portal/crm/$applicantId'
+import { Route as AuthenticatedPortalManagementComplianceRouteImport } from './routes/_authenticated/portal/management/compliance'
 import { Route as AuthenticatedPortalManagementContractingRouteImport } from './routes/_authenticated/portal/management/contracting'
 import { Route as AuthenticatedPortalResourcesIndexRouteImport } from './routes/_authenticated/portal/resources/index'
 import { Route as AuthenticatedPortalResourcesAdminRouteImport } from './routes/_authenticated/portal/resources/admin'
@@ -306,6 +308,12 @@ const AuthenticatedPortalResourcesRouteRoute =
     path: '/resources',
     getParentRoute: () => AuthenticatedPortalRouteRoute,
   } as any)
+const AuthenticatedPortalSalesRoute =
+  AuthenticatedPortalSalesRouteImport.update({
+    id: '/sales',
+    path: '/sales',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
+  } as any)
 const AuthenticatedPortalSettingsRoute =
   AuthenticatedPortalSettingsRouteImport.update({
     id: '/settings',
@@ -443,6 +451,12 @@ const AuthenticatedPortalCrmApplicantIdRoute =
     id: '/$applicantId',
     path: '/$applicantId',
     getParentRoute: () => AuthenticatedPortalCrmRouteRoute,
+  } as any)
+const AuthenticatedPortalManagementComplianceRoute =
+  AuthenticatedPortalManagementComplianceRouteImport.update({
+    id: '/management/compliance',
+    path: '/management/compliance',
+    getParentRoute: () => AuthenticatedPortalRouteRoute,
   } as any)
 const AuthenticatedPortalManagementContractingRoute =
   AuthenticatedPortalManagementContractingRouteImport.update({
@@ -583,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
   '/portal/practice': typeof AuthenticatedPortalPracticeRoute
   '/portal/profile': typeof AuthenticatedPortalProfileRoute
+  '/portal/sales': typeof AuthenticatedPortalSalesRoute
   '/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -602,6 +617,7 @@ export interface FileRoutesByFullPath {
   '/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/portal/management/compliance': typeof AuthenticatedPortalManagementComplianceRoute
   '/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
@@ -656,6 +672,7 @@ export interface FileRoutesByTo {
   '/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
   '/portal/practice': typeof AuthenticatedPortalPracticeRoute
   '/portal/profile': typeof AuthenticatedPortalProfileRoute
+  '/portal/sales': typeof AuthenticatedPortalSalesRoute
   '/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -675,6 +692,7 @@ export interface FileRoutesByTo {
   '/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/portal/management/compliance': typeof AuthenticatedPortalManagementComplianceRoute
   '/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
@@ -739,6 +757,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/pipeline': typeof AuthenticatedPortalPipelineRoute
   '/_authenticated/portal/practice': typeof AuthenticatedPortalPracticeRoute
   '/_authenticated/portal/profile': typeof AuthenticatedPortalProfileRoute
+  '/_authenticated/portal/sales': typeof AuthenticatedPortalSalesRoute
   '/_authenticated/portal/settings': typeof AuthenticatedPortalSettingsRoute
   '/_authenticated/portal/tasks': typeof AuthenticatedPortalTasksRoute
   '/_authenticated/portal/training': typeof AuthenticatedPortalTrainingRoute
@@ -758,6 +777,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/coach/$id': typeof AuthenticatedPortalCoachIdRoute
   '/_authenticated/portal/coach/team': typeof AuthenticatedPortalCoachTeamRoute
   '/_authenticated/portal/crm/$applicantId': typeof AuthenticatedPortalCrmApplicantIdRoute
+  '/_authenticated/portal/management/compliance': typeof AuthenticatedPortalManagementComplianceRoute
   '/_authenticated/portal/management/contracting': typeof AuthenticatedPortalManagementContractingRoute
   '/_authenticated/portal/resources/admin': typeof AuthenticatedPortalResourcesAdminRoute
   '/_authenticated/portal/resources/library': typeof AuthenticatedPortalResourcesLibraryRoute
@@ -822,6 +842,7 @@ export interface FileRouteTypes {
     | '/portal/pipeline'
     | '/portal/practice'
     | '/portal/profile'
+    | '/portal/sales'
     | '/portal/settings'
     | '/portal/tasks'
     | '/portal/training'
@@ -841,6 +862,7 @@ export interface FileRouteTypes {
     | '/portal/coach/$id'
     | '/portal/coach/team'
     | '/portal/crm/$applicantId'
+    | '/portal/management/compliance'
     | '/portal/management/contracting'
     | '/portal/resources/admin'
     | '/portal/resources/library'
@@ -895,6 +917,7 @@ export interface FileRouteTypes {
     | '/portal/pipeline'
     | '/portal/practice'
     | '/portal/profile'
+    | '/portal/sales'
     | '/portal/settings'
     | '/portal/tasks'
     | '/portal/training'
@@ -914,6 +937,7 @@ export interface FileRouteTypes {
     | '/portal/coach/$id'
     | '/portal/coach/team'
     | '/portal/crm/$applicantId'
+    | '/portal/management/compliance'
     | '/portal/management/contracting'
     | '/portal/resources/admin'
     | '/portal/resources/library'
@@ -977,6 +1001,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/pipeline'
     | '/_authenticated/portal/practice'
     | '/_authenticated/portal/profile'
+    | '/_authenticated/portal/sales'
     | '/_authenticated/portal/settings'
     | '/_authenticated/portal/tasks'
     | '/_authenticated/portal/training'
@@ -996,6 +1021,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/coach/$id'
     | '/_authenticated/portal/coach/team'
     | '/_authenticated/portal/crm/$applicantId'
+    | '/_authenticated/portal/management/compliance'
     | '/_authenticated/portal/management/contracting'
     | '/_authenticated/portal/resources/admin'
     | '/_authenticated/portal/resources/library'
@@ -1332,6 +1358,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPortalResourcesRouteRouteImport
       parentRoute: typeof AuthenticatedPortalRouteRoute
     }
+    '/_authenticated/portal/sales': {
+      id: '/_authenticated/portal/sales'
+      path: '/sales'
+      fullPath: '/portal/sales'
+      preLoaderRoute: typeof AuthenticatedPortalSalesRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
+    }
     '/_authenticated/portal/settings': {
       id: '/_authenticated/portal/settings'
       path: '/settings'
@@ -1492,6 +1525,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/portal/crm/$applicantId'
       preLoaderRoute: typeof AuthenticatedPortalCrmApplicantIdRouteImport
       parentRoute: typeof AuthenticatedPortalCrmRouteRoute
+    }
+    '/_authenticated/portal/management/compliance': {
+      id: '/_authenticated/portal/management/compliance'
+      path: '/management/compliance'
+      fullPath: '/portal/management/compliance'
+      preLoaderRoute: typeof AuthenticatedPortalManagementComplianceRouteImport
+      parentRoute: typeof AuthenticatedPortalRouteRoute
     }
     '/_authenticated/portal/management/contracting': {
       id: '/_authenticated/portal/management/contracting'
@@ -1763,12 +1803,14 @@ interface AuthenticatedPortalRouteRouteChildren {
   AuthenticatedPortalPipelineRoute: typeof AuthenticatedPortalPipelineRoute
   AuthenticatedPortalPracticeRoute: typeof AuthenticatedPortalPracticeRoute
   AuthenticatedPortalProfileRoute: typeof AuthenticatedPortalProfileRoute
+  AuthenticatedPortalSalesRoute: typeof AuthenticatedPortalSalesRoute
   AuthenticatedPortalSettingsRoute: typeof AuthenticatedPortalSettingsRoute
   AuthenticatedPortalTasksRoute: typeof AuthenticatedPortalTasksRoute
   AuthenticatedPortalTrainingRoute: typeof AuthenticatedPortalTrainingRoute
   AuthenticatedPortalIndexRoute: typeof AuthenticatedPortalIndexRoute
   AuthenticatedPortalCoachIdRoute: typeof AuthenticatedPortalCoachIdRoute
   AuthenticatedPortalCoachTeamRoute: typeof AuthenticatedPortalCoachTeamRoute
+  AuthenticatedPortalManagementComplianceRoute: typeof AuthenticatedPortalManagementComplianceRoute
   AuthenticatedPortalManagementContractingRoute: typeof AuthenticatedPortalManagementContractingRoute
   AuthenticatedPortalTeamIdRoute: typeof AuthenticatedPortalTeamIdRoute
   AuthenticatedPortalCoachIndexRoute: typeof AuthenticatedPortalCoachIndexRoute
@@ -1795,12 +1837,15 @@ const AuthenticatedPortalRouteRouteChildren: AuthenticatedPortalRouteRouteChildr
     AuthenticatedPortalPipelineRoute: AuthenticatedPortalPipelineRoute,
     AuthenticatedPortalPracticeRoute: AuthenticatedPortalPracticeRoute,
     AuthenticatedPortalProfileRoute: AuthenticatedPortalProfileRoute,
+    AuthenticatedPortalSalesRoute: AuthenticatedPortalSalesRoute,
     AuthenticatedPortalSettingsRoute: AuthenticatedPortalSettingsRoute,
     AuthenticatedPortalTasksRoute: AuthenticatedPortalTasksRoute,
     AuthenticatedPortalTrainingRoute: AuthenticatedPortalTrainingRoute,
     AuthenticatedPortalIndexRoute: AuthenticatedPortalIndexRoute,
     AuthenticatedPortalCoachIdRoute: AuthenticatedPortalCoachIdRoute,
     AuthenticatedPortalCoachTeamRoute: AuthenticatedPortalCoachTeamRoute,
+    AuthenticatedPortalManagementComplianceRoute:
+      AuthenticatedPortalManagementComplianceRoute,
     AuthenticatedPortalManagementContractingRoute:
       AuthenticatedPortalManagementContractingRoute,
     AuthenticatedPortalTeamIdRoute: AuthenticatedPortalTeamIdRoute,

@@ -79,6 +79,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { to: "/portal/profile", label: "My Progress", icon: GraduationCap },
       { to: "/portal/contracts", label: "My Contracts", icon: FileSignature },
+      { to: "/portal/sales", label: "My Sales", icon: ScrollText },
       { to: "/portal/settings", label: "Settings", icon: Settings },
     ],
   },
@@ -364,7 +365,17 @@ export function PortalShell({ children }: { children: ReactNode }) {
                     to="/portal/management/contracting"
                     icon={Briefcase}
                     label="Contracting"
-                    active={path.startsWith("/portal/management")}
+                    active={path.startsWith("/portal/management") && !path.startsWith("/portal/management/compliance")}
+                    collapsed={navCollapsed}
+                    onClick={() => setMobileOpen(false)}
+                  />
+                )}
+                {canManageContracting && (
+                  <NavRow
+                    to="/portal/management/compliance"
+                    icon={ShieldCheck}
+                    label="Compliance Vault"
+                    active={path.startsWith("/portal/management/compliance")}
                     collapsed={navCollapsed}
                     onClick={() => setMobileOpen(false)}
                   />

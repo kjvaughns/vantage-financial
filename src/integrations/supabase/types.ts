@@ -1255,6 +1255,37 @@ export type Database = {
         }
         Relationships: []
       }
+      compliance_checklist_items: {
+        Row: {
+          active: boolean
+          created_at: string
+          guidance: string
+          id: string
+          label: string
+          required: boolean
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          guidance?: string
+          id?: string
+          label: string
+          required?: boolean
+          sort?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          guidance?: string
+          id?: string
+          label?: string
+          required?: boolean
+          sort?: number
+        }
+        Relationships: []
+      }
       contracting_request_events: {
         Row: {
           actor_id: string | null
@@ -3048,6 +3079,102 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          agent_profile_id: string
+          carrier_id: string | null
+          client_name: string
+          client_state: string
+          compliance_results: Json | null
+          compliance_summary: string | null
+          created_at: string
+          drive_url: string | null
+          id: string
+          mime_type: string | null
+          monthly_premium: number | null
+          notes: string | null
+          review_note: string | null
+          review_status: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          score: number | null
+          score_band: string | null
+          sold_on: string
+          status: string
+          status_error: string | null
+          storage_path: string | null
+          transcript_job_id: string | null
+          transcript_segments: Json | null
+          transcript_text: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_profile_id: string
+          carrier_id?: string | null
+          client_name: string
+          client_state: string
+          compliance_results?: Json | null
+          compliance_summary?: string | null
+          created_at?: string
+          drive_url?: string | null
+          id?: string
+          mime_type?: string | null
+          monthly_premium?: number | null
+          notes?: string | null
+          review_note?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score?: number | null
+          score_band?: string | null
+          sold_on: string
+          status?: string
+          status_error?: string | null
+          storage_path?: string | null
+          transcript_job_id?: string | null
+          transcript_segments?: Json | null
+          transcript_text?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agent_profile_id?: string
+          carrier_id?: string | null
+          client_name?: string
+          client_state?: string
+          compliance_results?: Json | null
+          compliance_summary?: string | null
+          created_at?: string
+          drive_url?: string | null
+          id?: string
+          mime_type?: string | null
+          monthly_premium?: number | null
+          notes?: string | null
+          review_note?: string | null
+          review_status?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score?: number | null
+          score_band?: string | null
+          sold_on?: string
+          status?: string
+          status_error?: string | null
+          storage_path?: string | null
+          transcript_job_id?: string | null
+          transcript_segments?: Json | null
+          transcript_text?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_carrier_id_fkey"
+            columns: ["carrier_id"]
+            isOneToOne: false
+            referencedRelation: "carriers"
             referencedColumns: ["id"]
           },
         ]
