@@ -42,8 +42,6 @@ import {
   ONBOARDING_STEP_LABELS,
 } from "@/lib/onboarding";
 import {
-  RECRUITING_STATUSES,
-  RECRUITING_STATUS_LABELS,
   recruitingStatusLabel,
   recruitingStatusTone,
   isClosedRecruitingStatus,
@@ -186,7 +184,15 @@ export function ApplicantRecord({
 
   async function onStage(stageId: string) {
     try {
+      if (stageId === "declined") {
+        await saveFn({ data: { id: applicantId, recruiting_status: "declined" } });
+        invalidate();
+        return;
+      }
       await changeStage({ data: { id: applicantId, stage_id: stageId } });
+      if (a?.recruiting_status === "declined") {
+        await saveFn({ data: { id: applicantId, recruiting_status: "pending" } });
+      }
       invalidate();
       const target = data?.stages.find((s) => s.id === stageId);
       if (target?.slug === "onboarding" && !a?.assigned_agentlink_link_id) {
@@ -266,7 +272,7 @@ export function ApplicantRecord({
       <div className="space-y-4">
         {/* Stage + status header */}
         <div className="flex flex-wrap items-center gap-2">
-          {currentStage && (
+          {currentStage && a.recruiting_status !== "declined" && (
             <span
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold"
               style={{
@@ -285,11 +291,6 @@ export function ApplicantRecord({
           <Badge tone={recruitingStatusTone(a.recruiting_status)}>
             {recruitingStatusLabel(a.recruiting_status)}
           </Badge>
-          <EditSelectField label="Hiring status" value={a.recruiting_status ?? "pending"} onChange={(v) => save({ recruiting_status: v })}>
-            {RECRUITING_STATUSES.map((s) => (
-              <option key={s} value={s}>{RECRUITING_STATUS_LABELS[s]}</option>
-            ))}
-          </EditSelectField>
         </div>
 
         {/* At-a-glance summary */}
@@ -408,10 +409,11 @@ export function ApplicantRecord({
                 <span className="p-body text-[var(--p-muted)]">Not yet</span>
               )}
             </div>
-            <EditSelectField label="Stage" value={a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
+            <EditSelectField label="Stage" value={a.recruiting_status === "declined" ? "declined" : a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
               {(data?.stages ?? []).map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
+              <option value="declined">Not Hired / Declined</option>
             </EditSelectField>
             <EditSelectField
               label="Recruiter"
