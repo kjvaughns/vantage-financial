@@ -1,5 +1,5 @@
 /** Calendar-date validation shared by the application and its submission. */
-export const INSURACLOUD_AGENT_URL = "https://insuracloud.ai/launchpad/agent";
+export const INSURACLOUD_AGENT_URL = "https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48";
 
 export function routesToInsuraCloud(birthDate: string, today = new Date()): boolean {
   const age = applicantAge(birthDate, today);

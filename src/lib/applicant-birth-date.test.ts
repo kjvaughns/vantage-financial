@@ -15,6 +15,6 @@ describe("applicant date of birth", () => {
   it("routes applicants to the requested destination starting on their 36th birthday", () => {
     expect(routesToInsuraCloud("1990-12-10", today)).toBe(true);
     expect(routesToInsuraCloud("1990-12-11", today)).toBe(false);
-    expect(INSURACLOUD_AGENT_URL).toBe("https://insuracloud.ai/launchpad/agent");
+    expect(INSURACLOUD_AGENT_URL).toBe("https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48");
   });
 });

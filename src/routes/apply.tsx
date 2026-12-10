@@ -321,7 +321,7 @@ function ApplyPage() {
             </Field>
           </div>
           {insuraCloud ? (
-            <div className="text-[14px] leading-relaxed text-vantage-muted">Continue your agent application with InsuraCloud.</div>
+            <div className="text-[14px] leading-relaxed text-vantage-muted">Start your self-launch with Vantage on InsuraCloud.</div>
           ) : <>
           <Field label="Are you a US citizen? *">
             <div className="grid grid-cols-2 gap-3">
@@ -515,7 +515,7 @@ function ApplyPage() {
             disabled={submitting || (!insuraCloud && form.us_citizen === false)}
             className="vantage-btn-primary mt-2 w-full px-6 py-4 text-[16px] disabled:opacity-60"
           >
-            {insuraCloud ? "Continue to InsuraCloud →" : submitting ? (
+            {insuraCloud ? "Start my self-launch →" : submitting ? (
               "Submitting…"
             ) : (
               <>

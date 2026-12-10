@@ -1,5 +1,7 @@
 # Completed roleplay recovery
 # Application date of birth and referral
+- [x] Replace the Launchpad destination with the agency self-launch signup link, retaining the confirmed 36-and-older cutoff.
+- [x] Verify the agency self-launch redirect on desktop/phone and retain the age-35 normal form; birth-date tests passed. InsuraCloud's public signup form initializes empty fields and has no supported prefill; autofill requires a change on InsuraCloud and is not implemented.
 - [x] Add and save Date of birth beside State on the agent application.
 - [x] Route applicants aged 36 and older to InsuraCloud without showing interview times.
 - [x] Verify birth-date validation and application behavior: 35 tests passed; phone/desktop age-36 redirect and age-35 normal form checked without creating applicants or bookings.
