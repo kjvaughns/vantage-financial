@@ -17,8 +17,8 @@ describe("applicant date of birth", () => {
     expect(routesToInsuraCloud("1990-12-11", today)).toBe(false);
     expect(INSURACLOUD_AGENT_URL).toBe("https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48");
   });
-  it("routes licensed applicants aged 36 and older to agency self-launch", () => {
-    expect(applicantExternalDestination("1990-12-10", true, today)).toBe("https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48");
+  it("routes licensed applicants aged 36 and older to the independent welcome page", () => {
+    expect(applicantExternalDestination("1990-12-10", true, today)).toBe("/independent");
   });
   it("routes unlicensed applicants aged 36 and older directly to the course", () => {
     expect(applicantExternalDestination("1990-12-10", false, today)).toBe("https://getlicensed.insuracloud.ai/vantage");

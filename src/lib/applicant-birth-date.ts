@@ -2,10 +2,12 @@
 export const INSURACLOUD_AGENT_URL = "https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48";
 export const INSURACLOUD_DISCORD_URL = "https://discord.gg/nsHqr2PEun";
 export const INSURACLOUD_COURSE_URL = "https://getlicensed.insuracloud.ai/vantage";
+/** Internal welcome page for 36+ licensed applicants — it carries the InsuraCloud links. */
+export const INDEPENDENT_PAGE_PATH = "/independent";
 
 export function applicantExternalDestination(birthDate: string, licensed: boolean | null, today = new Date()): string | null {
   if (!routesToInsuraCloud(birthDate, today) || licensed === null) return null;
-  return licensed ? INSURACLOUD_AGENT_URL : INSURACLOUD_COURSE_URL;
+  return licensed ? INDEPENDENT_PAGE_PATH : INSURACLOUD_COURSE_URL;
 }
 
 export function routesToInsuraCloud(birthDate: string, today = new Date()): boolean {

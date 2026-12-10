@@ -443,7 +443,7 @@ function ApplyPage() {
 
           {insuraCloud ? (
             form.licensed !== null && <div className="text-[14px] leading-relaxed text-vantage-muted">
-              {form.licensed ? "Start your self-launch with Vantage on InsuraCloud." : "Get started with your life insurance licensing course."}
+              {form.licensed ? "You'll be set up as an independent agent with Vantage, with everything you need through InsuraCloud." : "Get started with your life insurance licensing course."}
             </div>
           ) : <>
 
@@ -522,7 +522,7 @@ function ApplyPage() {
             disabled={submitting || (insuraCloud ? form.licensed === null : form.us_citizen === false)}
             className="vantage-btn-primary mt-2 w-full px-6 py-4 text-[16px] disabled:opacity-60"
           >
-            {insuraCloud ? (form.licensed === null ? "Select your license status" : form.licensed ? "Start my self-launch →" : "Get licensed →") : submitting ? (
+            {insuraCloud ? (form.licensed === null ? "Select your license status" : form.licensed ? "Continue to my welcome page →" : "Get licensed →") : submitting ? (
               "Submitting…"
             ) : (
               <>
