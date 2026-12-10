@@ -188,7 +188,11 @@ function ApplicantsPage() {
       if (stageId === "independent") {
         if (!window.confirm("This sends the independent agent email with the InsuraCloud signup and Discord links. Continue?")) return;
         await saveApplicant({ data: { id: a.id, recruiting_status: "independent" } });
-        qc.invalidateQueries({ queryKey: ["applicants"] });
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["applicants"] }),
+          qc.invalidateQueries({ queryKey: ["applicant", a.id] }),
+          qc.invalidateQueries({ queryKey: ["dashboard"] }),
+        ]);
         return;
       }
       if (stageId === "declined") {
