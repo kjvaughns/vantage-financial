@@ -323,7 +323,7 @@ function ApplyPage() {
             </Field>
           </div>
           {!insuraCloud && <>
-          <Field label="Are you a US citizen? *">
+          <Field label="Are you a US citizen or authorized to work in the US? *">
             <div className="grid grid-cols-2 gap-3">
               {(
                 [
