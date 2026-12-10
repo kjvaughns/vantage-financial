@@ -15,6 +15,7 @@ import { Route as AgencyRouteImport } from './routes/agency'
 import { Route as ApplicationCompleteRouteImport } from './routes/application-complete'
 import { Route as ApplyRouteImport } from './routes/apply'
 import { Route as EvaluationRouteImport } from './routes/evaluation'
+import { Route as IndependentRouteImport } from './routes/independent'
 import { Route as LicensedRouteImport } from './routes/licensed'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
@@ -119,6 +120,11 @@ const ApplyRoute = ApplyRouteImport.update({
 const EvaluationRoute = EvaluationRouteImport.update({
   id: '/evaluation',
   path: '/evaluation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndependentRoute = IndependentRouteImport.update({
+  id: '/independent',
+  path: '/independent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LicensedRoute = LicensedRouteImport.update({
@@ -564,6 +570,7 @@ export interface FileRoutesByFullPath {
   '/application-complete': typeof ApplicationCompleteRouteWithChildren
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/independent': typeof IndependentRoute
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -645,6 +652,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/independent': typeof IndependentRoute
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -724,6 +732,7 @@ export interface FileRoutesById {
   '/application-complete': typeof ApplicationCompleteRouteWithChildren
   '/apply': typeof ApplyRoute
   '/evaluation': typeof EvaluationRoute
+  '/independent': typeof IndependentRoute
   '/licensed': typeof LicensedRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
@@ -809,6 +818,7 @@ export interface FileRouteTypes {
     | '/application-complete'
     | '/apply'
     | '/evaluation'
+    | '/independent'
     | '/licensed'
     | '/login'
     | '/mcp'
@@ -890,6 +900,7 @@ export interface FileRouteTypes {
     | '/'
     | '/apply'
     | '/evaluation'
+    | '/independent'
     | '/licensed'
     | '/login'
     | '/mcp'
@@ -968,6 +979,7 @@ export interface FileRouteTypes {
     | '/application-complete'
     | '/apply'
     | '/evaluation'
+    | '/independent'
     | '/licensed'
     | '/login'
     | '/mcp'
@@ -1053,6 +1065,7 @@ export interface RootRouteChildren {
   ApplicationCompleteRoute: typeof ApplicationCompleteRouteWithChildren
   ApplyRoute: typeof ApplyRoute
   EvaluationRoute: typeof EvaluationRoute
+  IndependentRoute: typeof IndependentRoute
   LicensedRoute: typeof LicensedRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
@@ -1118,6 +1131,13 @@ declare module '@tanstack/react-router' {
       path: '/evaluation'
       fullPath: '/evaluation'
       preLoaderRoute: typeof EvaluationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/independent': {
+      id: '/independent'
+      path: '/independent'
+      fullPath: '/independent'
+      preLoaderRoute: typeof IndependentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/licensed': {
@@ -1908,6 +1928,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApplicationCompleteRoute: ApplicationCompleteRouteWithChildren,
   ApplyRoute: ApplyRoute,
   EvaluationRoute: EvaluationRoute,
+  IndependentRoute: IndependentRoute,
   LicensedRoute: LicensedRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
