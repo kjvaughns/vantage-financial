@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { queueEmail, sendAgentNewApplicant } from "@/lib/emails/send";
 import { scheduleLabel } from "@/lib/recruit-alert";
-import { applicantAge, INSURACLOUD_AGENT_URL, routesToInsuraCloud } from "@/lib/applicant-birth-date";
+import { applicantAge, applicantExternalDestination } from "@/lib/applicant-birth-date";
 
 function serverClient() {
   const url = process.env.SUPABASE_URL!;
@@ -90,8 +90,9 @@ export const submitApplication = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => applicationSchema.parse(data))
   .handler(async ({ data }) => {
     // The external path never resolves calendars, creates bookings, or sends Vantage recruiting emails.
-    if (!data.agency && data.date_of_birth && routesToInsuraCloud(data.date_of_birth)) {
-      return { redirect_url: INSURACLOUD_AGENT_URL, token: "", booked_at: null, success_page_type: data.licensed ? "licensed" as const : "unlicensed" as const };
+    const externalDestination = !data.agency && data.date_of_birth ? applicantExternalDestination(data.date_of_birth, data.licensed) : null;
+    if (externalDestination) {
+      return { redirect_url: externalDestination, token: "", booked_at: null, success_page_type: data.licensed ? "licensed" as const : "unlicensed" as const };
     }
     if (!data.agency && !data.date_of_birth) throw new Error("Enter your date of birth");
     const supabase = serverClient();

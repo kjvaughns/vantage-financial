@@ -16,7 +16,7 @@ import {
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
 import { getReferral } from "@/lib/referral";
-import { applicantAge, INSURACLOUD_AGENT_URL, routesToInsuraCloud } from "@/lib/applicant-birth-date";
+import { applicantAge, applicantExternalDestination, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
 
 const searchSchema = z.object({
@@ -95,6 +95,7 @@ function ApplyPage() {
   const licensedAnswer = form.licensed;
   const birthDateValid = applicantAge(form.date_of_birth) !== null;
   const insuraCloud = routesToInsuraCloud(form.date_of_birth);
+  const externalDestination = applicantExternalDestination(form.date_of_birth, form.licensed);
   const canBookInterview = birthDateValid && !insuraCloud;
   const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary", licensedAnswer], queryFn: () => fetchSlots({ data: { recruiterId, licensed: licensedAnswer ?? undefined } }), enabled: licensedAnswer !== null && canBookInterview, retry: false, staleTime: 300000 });
   const slots = canBookInterview ? slotsQuery.data?.slots ?? [] : [];
@@ -145,7 +146,8 @@ function ApplyPage() {
 
   async function onSubmit() {
     if (insuraCloud) {
-      window.location.assign(INSURACLOUD_AGENT_URL);
+      if (externalDestination) window.location.assign(externalDestination);
+      else setErrors(["whether you have your life insurance license"]);
       return;
     }
     const errs: string[] = [];
@@ -320,9 +322,7 @@ function ApplyPage() {
               {form.date_of_birth && !birthDateValid && <p className="mt-1.5 text-[12px] text-destructive">Enter a valid date of birth that is not in the future.</p>}
             </Field>
           </div>
-          {insuraCloud ? (
-            <div className="text-[14px] leading-relaxed text-vantage-muted">Start your self-launch with Vantage on InsuraCloud.</div>
-          ) : <>
+          {!insuraCloud && <>
           <Field label="Are you a US citizen? *">
             <div className="grid grid-cols-2 gap-3">
               {(
@@ -359,6 +359,7 @@ function ApplyPage() {
               </div>
             )}
           </Field>
+          </>}
           <Field label="Do you have your life insurance license? *">
             <div className="grid grid-cols-2 gap-3">
               {(
@@ -392,7 +393,7 @@ function ApplyPage() {
             </div>
 
             {/* Licensed producers bringing a team get a different conversation. */}
-            {form.licensed === true && (
+            {!insuraCloud && form.licensed === true && (
               <button
                 type="button"
                 role="checkbox"
@@ -427,7 +428,7 @@ function ApplyPage() {
                 </span>
               </button>
             )}
-            {form.licensed === true && form.has_downlines && (
+            {!insuraCloud && form.licensed === true && form.has_downlines && (
               <div className="mt-3 rounded-[12px] border border-vantage-gold/40 bg-vantage-gold/10 p-4">
                 <div className="text-[14px] font-semibold text-vantage-gold">You may qualify for the Builder path</div>
                 <p className="mt-1 text-[13px] leading-relaxed text-vantage-fog">
@@ -439,6 +440,12 @@ function ApplyPage() {
               </div>
             )}
           </Field>
+
+          {insuraCloud ? (
+            form.licensed !== null && <div className="text-[14px] leading-relaxed text-vantage-muted">
+              {form.licensed ? "Start your self-launch with Vantage on InsuraCloud." : "Get started with your life insurance licensing course."}
+            </div>
+          ) : <>
 
           {canBookInterview && form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
             <Field label={isGroup ? "Book your interview call *" : "Book your 1:1 interview call *"}>
@@ -512,10 +519,10 @@ function ApplyPage() {
 
           <button
             onClick={onSubmit}
-            disabled={submitting || (!insuraCloud && form.us_citizen === false)}
+            disabled={submitting || (insuraCloud ? form.licensed === null : form.us_citizen === false)}
             className="vantage-btn-primary mt-2 w-full px-6 py-4 text-[16px] disabled:opacity-60"
           >
-            {insuraCloud ? "Start my self-launch →" : submitting ? (
+            {insuraCloud ? (form.licensed === null ? "Select your license status" : form.licensed ? "Start my self-launch →" : "Get licensed →") : submitting ? (
               "Submitting…"
             ) : (
               <>

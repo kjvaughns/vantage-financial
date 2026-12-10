@@ -1,5 +1,7 @@
 # Completed roleplay recovery
 # Application date of birth and referral
+- [x] Split ages 36+ by license answer: licensed agency self-launch, unlicensed licensing course; neither sees interview times.
+- [x] Verify both destinations and the license-answer requirement on desktop and phone; 38 tests passed, both 36+ paths hide interviews, and age-35 applicants retain the normal form.
 - [x] Replace the Launchpad destination with the agency self-launch signup link, retaining the confirmed 36-and-older cutoff.
 - [x] Verify the agency self-launch redirect on desktop/phone and retain the age-35 normal form; birth-date tests passed. InsuraCloud's public signup form initializes empty fields and has no supported prefill; autofill requires a change on InsuraCloud and is not implemented.
 - [x] Add and save Date of birth beside State on the agent application.
