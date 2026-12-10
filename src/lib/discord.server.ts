@@ -61,7 +61,7 @@ function buildPayload(a: RecruitAlert) {
     username: "Vantage Recruiting",
     embeds: [
       {
-        title: a.agencyTrack ? `New agency lead — ${name}` : `New recruit — ${name}`,
+        title: a.agencyTrack ? `New agency lead — ${name}` : a.independent ? `New independent agent — ${name}` : `New recruit — ${name}`,
         color: GOLD,
         fields: [
           ...(a.agencyTrack
@@ -72,15 +72,18 @@ function buildPayload(a: RecruitAlert) {
           {
             name: "License",
             value: a.licensed
-              ? a.hasDownlines
+              ? a.independent
+                ? "Licensed - Independent"
+                : a.hasDownlines
                 ? "Licensed — bringing downlines"
                 : "Licensed"
               : "Unlicensed",
             inline: true,
           },
-          { name: "Scheduled", value: scheduleLabel(a), inline: false },
+          { name: "Scheduled", value: a.scheduleOverride || scheduleLabel(a), inline: false },
           ...(a.state ? [{ name: "State", value: a.state, inline: true }] : []),
-          { name: "Watched VSL", value: "Not yet — sent to watch before 1:1", inline: true },
+          ...(a.dateOfBirth ? [{ name: "Date of birth", value: a.dateOfBirth, inline: true }] : []),
+          ...(a.independent ? [] : [{ name: "Watched VSL", value: "Not yet — sent to watch before 1:1", inline: true }]),
         ],
         timestamp: new Date().toISOString(),
       },

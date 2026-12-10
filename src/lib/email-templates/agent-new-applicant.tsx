@@ -20,6 +20,9 @@ interface Props {
   applicantUrl?: string
   agencyTrack?: 'builder' | 'owner'
   agencySummary?: string
+  independent?: boolean
+  /** Pre-formatted date of birth with age. */
+  dateOfBirth?: string
 }
 
 const rowLabel: React.CSSProperties = {
@@ -61,6 +64,8 @@ const Email = ({
   applicantUrl,
   agencyTrack,
   agencySummary,
+  independent,
+  dateOfBirth,
 }: Props) => {
   const title = `${agencyTrack ? 'New agency lead' : 'New applicant'} — ${applicantName || 'someone just applied'}`
   return (
@@ -81,7 +86,9 @@ const Email = ({
         label="License status"
         value={
           licensed
-            ? hasDownlines
+            ? independent
+              ? 'Licensed - Independent'
+              : hasDownlines
               ? 'Licensed — bringing downlines with them'
               : 'Licensed'
             : 'Unlicensed'
@@ -91,8 +98,9 @@ const Email = ({
       <Row label="Email" value={applicantEmail} />
       <Row label="Phone" value={applicantPhone} />
       <Row label="State" value={state} />
+      <Row label="Date of birth" value={dateOfBirth} />
       <Row label="Instagram" value={instagramHandle} />
-      <Row label="Watched VSL" value="Not yet — they were asked to watch before the 1:1" />
+      {independent ? null : <Row label="Watched VSL" value="Not yet — they were asked to watch before the 1:1" />}
       <Row label="Referred by" value={referredByName} />
       <Row label="Why they applied" value={whyText} />
       {applicantUrl ? <GoldButton href={applicantUrl} label="Open in the portal" /> : null}
@@ -108,7 +116,7 @@ export const template = {
   component: Email,
   subject: (d: Record<string, any>) =>
     `${d?.agencyTrack ? 'New agency lead' : 'New applicant'}: ${d?.applicantName || 'someone just applied'}${
-      d?.licensed ? ' (licensed)' : ''
+      d?.independent ? ' (Licensed - Independent)' : d?.licensed ? ' (licensed)' : ''
     }`,
   displayName: 'New applicant — agent alert',
   previewData: {

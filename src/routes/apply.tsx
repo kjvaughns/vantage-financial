@@ -188,8 +188,16 @@ function ApplyPage() {
             first_name: form.first_name.trim(),
             last_name: form.last_name.trim(),
             email: form.email.trim(),
+            phone: form.phone.trim(),
+            state: form.state,
             date_of_birth: form.date_of_birth,
             licensed: true,
+            referred_by_profile_id: recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : "",
+            referred_by_name: recruiter?.custom ? (recruiter.full_name ?? "") : "",
+            original_referral_profile_id: recruiter?.self ? "" : (originalReferral?.id ?? ""),
+            referral_slug: referralSlug,
+            referral_landing_url: landingUrl,
+            invalid_referral_slug: invalidSlug,
           },
         });
         window.location.assign(res.redirect_url);

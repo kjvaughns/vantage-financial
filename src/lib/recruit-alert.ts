@@ -16,6 +16,12 @@ export type RecruitAlert = {
   state?: string | null;
   agencyTrack?: "builder" | "owner" | null;
   agencySummary?: string | null;
+  /** Licensed 36+ applicant routed to the independent (InsuraCloud) path. */
+  independent?: boolean;
+  /** Pre-formatted date of birth with age. */
+  dateOfBirth?: string | null;
+  /** Replaces the schedule line when there is no interview. */
+  scheduleOverride?: string | null;
 };
 
 /** Monday-overview slot rendered in Central time, the way the team reads it. */

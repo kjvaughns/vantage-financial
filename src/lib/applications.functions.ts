@@ -90,13 +90,28 @@ const independentApplicationSchema = z.object({
   first_name: z.string().trim().min(1).max(80),
   last_name: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(200),
+  phone: z.string().trim().min(7).max(40),
+  state: z.string().trim().length(2),
   date_of_birth: z.string().refine((value) => applicantAge(value) !== null, "Enter a valid date of birth"),
   licensed: z.literal(true),
+  referred_by_profile_id: z.string().uuid().optional().or(z.literal("")),
+  referred_by_name: z.string().trim().max(160).optional().or(z.literal("")),
+  original_referral_profile_id: z.string().uuid().optional().or(z.literal("")),
+  referral_slug: z.string().trim().max(120).optional().or(z.literal("")),
+  referral_landing_url: z.string().trim().max(600).optional().or(z.literal("")),
+  invalid_referral_slug: z.string().trim().max(120).optional().or(z.literal("")),
 });
 
-/** The 36+ licensed path does not create an interview or a team application.
- * It delivers the same fixed independent-agent welcome as the recruiting stage,
- * then sends the applicant to the matching public welcome page. */
+function formatBirthDate(value: string): string {
+  const [y, m, d] = value.split("-").map(Number);
+  const age = applicantAge(value);
+  const label = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
+  return age === null ? label : `${label} (age ${age})`;
+}
+
+/** The 36+ licensed path saves the applicant in the portal as an Independent Agent
+ * (no interview booking), alerts the recruiter/house recruiter and Discord, and
+ * delivers the fixed independent-agent welcome before the public welcome page. */
 export const submitIndependentApplication = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => independentApplicationSchema.parse(data))
   .handler(async ({ data }) => {
@@ -104,6 +119,34 @@ export const submitIndependentApplication = createServerFn({ method: "POST" })
     if (!redirectUrl || !shouldSendIndependentAgentEmail(data.date_of_birth, data.licensed)) {
       throw new Error("The independent welcome is for licensed applicants aged 36 and older.");
     }
+    const supabase = serverClient();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const hasRecruiter = !!data.referred_by_profile_id || !!data.referred_by_name;
+    const referral_source = !hasRecruiter ? "self"
+      : data.original_referral_profile_id && data.original_referral_profile_id === data.referred_by_profile_id ? "referral_link" : "manual";
+    const { data: result, error } = await supabase.rpc("submit_application", {
+      payload: {
+        ...data,
+        why_text: "Independent agent (licensed, 36+)",
+        consent_contact: true,
+        referral_source,
+      } as never,
+    });
+    if (error) throw new Error(error.message);
+    const res = result as { id: string; token: string };
+    const { error: saveError } = await supabaseAdmin.from("applicants")
+      .update({ date_of_birth: data.date_of_birth, recruiting_status: "independent" } as never)
+      .eq("id", res.id).eq("confirmation_token", res.token);
+    if (saveError) console.error("Saving independent applicant failed", saveError.message);
+    try {
+      await (supabaseAdmin as any).from("applicant_activities").insert({
+        applicant_id: res.id,
+        event_type: "independent_hired",
+        summary: "Applied as a licensed independent agent (36+) — sent the InsuraCloud welcome",
+        data: { source: "application" },
+      });
+    } catch (e) { console.error("independent activity log failed", e); }
+
     const email = data.email.trim().toLowerCase();
     const toName = `${data.first_name} ${data.last_name}`.trim();
     const { sendEmail } = await import("@/lib/email/dispatch.server");
@@ -111,13 +154,66 @@ export const submitIndependentApplication = createServerFn({ method: "POST" })
       template: "independent-agent-hired",
       to: email,
       toName,
-      sendKey: `application:${email}`,
-      context: {
-        first_name: data.first_name,
-        full_name: toName,
-        email,
-      },
+      sendKey: res.id,
+      context: { first_name: data.first_name, full_name: toName, email },
     });
+
+    // Recruiter (or house recruiter) alert with date of birth.
+    let ctx: { recruiter_name?: string | null; recruiter_email?: string | null; referred_by_name?: string | null } = {};
+    try {
+      const { data: raw } = await (supabase as any).rpc("get_applicant_notify_context", { _token: res.token });
+      if (raw && typeof raw === "object") ctx = raw;
+    } catch (e) { console.error("get_applicant_notify_context failed", e); }
+    let alertEmail = ctx.recruiter_email ?? null;
+    let alertName = ctx.recruiter_name ?? null;
+    if (!alertEmail) {
+      try {
+        const { data: setting } = await (supabaseAdmin as any).from("system_settings").select("value").eq("key", "house_recruiter_profile_id").maybeSingle();
+        const houseId = setting?.value?.trim();
+        if (houseId) {
+          const { data: house } = await (supabaseAdmin as any).from("profiles").select("email, full_name").eq("id", houseId).maybeSingle();
+          if (house?.email) { alertEmail = house.email; alertName = house.full_name ?? null; }
+        }
+      } catch (e) { console.error("house recruiter lookup failed", e); }
+    }
+    const recruiterName = !hasRecruiter ? "Found us directly" : ctx.recruiter_name?.trim() || ctx.referred_by_name?.trim() || data.referred_by_name || null;
+    const birthLabel = formatBirthDate(data.date_of_birth);
+    if (alertEmail) {
+      await sendAgentNewApplicant(supabase as never, {
+        agentEmail: alertEmail,
+        agentName: alertName,
+        applicantId: res.id,
+        applicantName: toName,
+        applicantEmail: data.email,
+        applicantPhone: data.phone,
+        state: data.state,
+        licensed: true,
+        independent: true,
+        dateOfBirth: birthLabel,
+        scheduleLabel: "No interview — sent to the independent (InsuraCloud) welcome",
+        referredByName: recruiterName ?? undefined,
+        applicantUrl: `${(process.env.VANTAGE_APP_URL || "https://vantage-financial.net").replace(/\/$/, "")}/portal/crm/${res.id}`,
+      });
+    }
+    const { notifyNewRecruit } = await import("@/lib/discord.server");
+    const discord = await notifyNewRecruit({
+      firstName: data.first_name,
+      lastName: data.last_name,
+      recruiterName,
+      licensed: true,
+      independent: true,
+      dateOfBirth: birthLabel,
+      state: data.state,
+      scheduleOverride: "No interview — independent agent",
+    });
+    try {
+      await (supabaseAdmin as any).from("applicant_activities").insert({
+        applicant_id: res.id,
+        event_type: "discord_alert",
+        summary: discord.ok ? "Discord recruiting alert posted" : discord.reason === "no_webhook" ? "Discord alert skipped — no webhook configured" : "Discord alert rejected by Discord",
+        data: { ok: discord.ok, reason: discord.reason ?? null },
+      });
+    } catch (e) { console.error("discord activity log failed", e); }
     return { redirect_url: redirectUrl };
   });
 
@@ -377,6 +473,7 @@ export const submitApplication = createServerFn({ method: "POST" })
         hasDownlines: !!data.has_downlines,
         instagramHandle: data.instagram_handle || undefined,
         whyText: data.why_text,
+        dateOfBirth: data.date_of_birth ? formatBirthDate(data.date_of_birth) : undefined,
         scheduleLabel: scheduled,
         referredByName: recruiterName ?? undefined,
         applicantUrl: `${(process.env.VANTAGE_APP_URL || "https://vantage-financial.net").replace(/\/$/, "")}/portal/crm/${res.id}`,
@@ -401,6 +498,7 @@ export const submitApplication = createServerFn({ method: "POST" })
       requestedOverviewAt: ctx.requested_overview_at ?? null,
       wantsOneOnOne: !!ctx.wants_one_on_one,
       state: data.state,
+      dateOfBirth: data.date_of_birth ? formatBirthDate(data.date_of_birth) : null,
       agencyTrack: agency?.track ?? null,
       agencySummary: agency?.track === "builder"
         ? `${agency.team_size} downlines · ${agency.monthly_production} monthly · Priorities: ${agency.builder_priorities.join(", ")}${agency.builder_priority_other ? ` (${agency.builder_priority_other})` : ""}${extraLines.length ? `\n${extraLines.join("\n")}` : ""}`

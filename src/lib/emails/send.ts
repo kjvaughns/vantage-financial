@@ -94,6 +94,8 @@ export type AgentApplicantAlert = {
   applicantUrl?: string;
   agencyTrack?: "builder" | "owner";
   agencySummary?: string;
+  independent?: boolean;
+  dateOfBirth?: string;
 };
 
 /**
@@ -122,6 +124,8 @@ export async function sendAgentNewApplicant(
     applicantUrl: alert.applicantUrl,
     agencyTrack: alert.agencyTrack,
     agencySummary: alert.agencySummary,
+    independent: !!alert.independent,
+    dateOfBirth: alert.dateOfBirth,
   };
 
   let status: "sent" | "failed" | "skipped" = "sent";
