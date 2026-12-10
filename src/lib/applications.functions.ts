@@ -202,7 +202,6 @@ export const submitIndependentApplication = createServerFn({ method: "POST" })
       recruiterName,
       licensed: true,
       independent: true,
-      dateOfBirth: birthLabel,
       state: data.state,
       scheduleOverride: "No interview — independent agent",
     });
@@ -498,7 +497,6 @@ export const submitApplication = createServerFn({ method: "POST" })
       requestedOverviewAt: ctx.requested_overview_at ?? null,
       wantsOneOnOne: !!ctx.wants_one_on_one,
       state: data.state,
-      dateOfBirth: data.date_of_birth ? formatBirthDate(data.date_of_birth) : null,
       agencyTrack: agency?.track ?? null,
       agencySummary: agency?.track === "builder"
         ? `${agency.team_size} downlines · ${agency.monthly_production} monthly · Priorities: ${agency.builder_priorities.join(", ")}${agency.builder_priority_other ? ` (${agency.builder_priority_other})` : ""}${extraLines.length ? `\n${extraLines.join("\n")}` : ""}`

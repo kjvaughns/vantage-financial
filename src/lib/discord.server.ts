@@ -82,7 +82,6 @@ function buildPayload(a: RecruitAlert) {
           },
           { name: "Scheduled", value: a.scheduleOverride || scheduleLabel(a), inline: false },
           ...(a.state ? [{ name: "State", value: a.state, inline: true }] : []),
-          ...(a.dateOfBirth ? [{ name: "Date of birth", value: a.dateOfBirth, inline: true }] : []),
           ...(a.independent ? [] : [{ name: "Watched VSL", value: "Not yet — sent to watch before 1:1", inline: true }]),
         ],
         timestamp: new Date().toISOString(),
