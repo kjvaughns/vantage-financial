@@ -6,6 +6,10 @@ describe("hiring decisions", () => {
     expect(RECRUITING_STATUSES).toContain("declined");
     expect(isClosedRecruitingStatus("declined")).toBe(true);
   });
+  it("treats independent InsuraCloud hires as closed for team follow-ups", () => {
+    expect(RECRUITING_STATUSES).toContain("independent");
+    expect(isClosedRecruitingStatus("independent")).toBe(true);
+  });
   it("does not close pending, hired or follow-up applicants", () => {
     for (const status of ["pending", "hired", "follow_up", "no_show"]) {
       expect(isClosedRecruitingStatus(status)).toBe(false);

@@ -1177,6 +1177,26 @@ export const updateApplicant = createServerFn({ method: "POST" })
         } else if (isClosedRecruitingStatus(data.recruiting_status)) {
           await engine.stopAllSequences(id, `status:${data.recruiting_status}`);
         }
+        if (data.recruiting_status === "independent") {
+          const { data: app } = await supabase
+            .from("applicants")
+            .select("email, first_name, last_name")
+            .eq("id", id)
+            .maybeSingle();
+          if (app?.email) {
+            const { sendEmail } = await import("@/lib/email/dispatch.server");
+            await sendEmail({
+              template: "independent-agent-hired",
+              to: app.email,
+              toName: [app.first_name, app.last_name].filter(Boolean).join(" ") || null,
+              applicantId: id,
+              sentBy: userId,
+              sendKey: id,
+              context: { first_name: app.first_name ?? "there" },
+            });
+          }
+          await engine.logActivity(id, "independent_hired", "Hired as independent agent — InsuraCloud email sent", {}, userId);
+        }
       } catch (e) {
         console.error("status automation failed", e);
       }

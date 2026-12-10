@@ -141,7 +141,7 @@ function ApplicantsPage() {
         data:
           activeTab === "pipeline"
             ? { scope, limit: 1000, q: "", stage: "", view: "all", type: type ?? "", referrer: referrer ?? "" }
-            : { q, scope, stage: stage === "declined" ? "" : stage, view, type: type ?? "", referrer: referrer ?? "", limit: 1000 },
+            : { q, scope, stage: stage === "declined" || stage === "independent" ? "" : stage, view, type: type ?? "", referrer: referrer ?? "", limit: 1000 },
       }),
   });
   const { data, isLoading } = applicantsQ;
@@ -185,11 +185,17 @@ function ApplicantsPage() {
   async function moveToStage(a: any, stageId: string) {
     if (!stageId) return;
     try {
+      if (stageId === "independent") {
+        if (!window.confirm("This sends the independent agent email with the InsuraCloud signup and Discord links. Continue?")) return;
+        await saveApplicant({ data: { id: a.id, recruiting_status: "independent" } });
+        qc.invalidateQueries({ queryKey: ["applicants"] });
+        return;
+      }
       if (stageId === "declined") {
         await saveApplicant({ data: { id: a.id, recruiting_status: "declined" } });
       } else {
         await changeStage({ data: { id: a.id, stage_id: stageId } });
-        if (a.recruiting_status === "declined") {
+        if (a.recruiting_status === "declined" || a.recruiting_status === "independent") {
           await saveApplicant({ data: { id: a.id, recruiting_status: "pending" } });
         }
         maybePromptLink(a, stageId);
@@ -362,7 +368,7 @@ function ListView({
   const referrersQ = useQuery({ queryKey: ["referrer-options"], queryFn: () => referrerFn(), staleTime: 300000 });
   const rows = useMemo(() => {
     const all = (data?.applicants ?? []).filter((a: any) =>
-      stage === "declined" ? a.recruiting_status === "declined" : !stage || a.recruiting_status !== "declined",
+      stage === "declined" || stage === "independent" ? a.recruiting_status === stage : !stage || (a.recruiting_status !== "declined" && a.recruiting_status !== "independent"),
     );
     if (license === "all") return all;
     return all.filter((a: any) =>
@@ -427,6 +433,7 @@ function ListView({
               </option>
             ))}
             <option value="declined">Not Hired / Declined</option>
+              <option value="independent">Hired – Independent (InsuraCloud)</option>
           </Select>
         )}
         {view === "all" && (
@@ -519,7 +526,7 @@ function ListView({
                       {a.state ? `, ${a.state}` : ""}
                     </div>
                   </button>
-                  {a.recruiting_status === "declined" ? <Badge tone="red">Not Hired / Declined</Badge> : s ? <StageChip stage={s} /> : null}
+                  {a.recruiting_status === "declined" ? <Badge tone="red">Not Hired / Declined</Badge> : a.recruiting_status === "independent" ? <Badge tone="blue">Independent Agent</Badge> : s ? <StageChip stage={s} /> : null}
                 </div>
 
                 <div className="p-muted mt-2 truncate text-[12.5px]">
@@ -663,7 +670,7 @@ function ListView({
                       {/* Inline stage change — no need to open the record. */}
                       <Select
                         aria-label={`Stage for ${a.first_name} ${a.last_name}`}
-                        value={a.recruiting_status === "declined" ? "declined" : a.current_stage_id ?? ""}
+                        value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""}
                         onChange={(e) => moveToStage(a, e.target.value)}
                         className="h-8 w-auto max-w-[180px] py-0 text-[12.5px]"
                       >
@@ -674,6 +681,7 @@ function ListView({
                           </option>
                         ))}
                         <option value="declined">Not Hired / Declined</option>
+              <option value="independent">Hired – Independent (InsuraCloud)</option>
                       </Select>
                     </TD>
                     <TD>

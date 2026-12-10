@@ -184,13 +184,19 @@ export function ApplicantRecord({
 
   async function onStage(stageId: string) {
     try {
+      if (stageId === "independent") {
+        if (!window.confirm("This sends the independent agent email with the InsuraCloud signup and Discord links. Continue?")) return;
+        await saveFn({ data: { id: applicantId, recruiting_status: "independent" } });
+        invalidate();
+        return;
+      }
       if (stageId === "declined") {
         await saveFn({ data: { id: applicantId, recruiting_status: "declined" } });
         invalidate();
         return;
       }
       await changeStage({ data: { id: applicantId, stage_id: stageId } });
-      if (a?.recruiting_status === "declined") {
+      if (a?.recruiting_status === "declined" || a?.recruiting_status === "independent") {
         await saveFn({ data: { id: applicantId, recruiting_status: "pending" } });
       }
       invalidate();
@@ -272,7 +278,7 @@ export function ApplicantRecord({
       <div className="space-y-4">
         {/* Stage + status header */}
         <div className="flex flex-wrap items-center gap-2">
-          {currentStage && a.recruiting_status !== "declined" && (
+          {currentStage && a.recruiting_status !== "declined" && a.recruiting_status !== "independent" && (
             <span
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold"
               style={{
@@ -409,11 +415,12 @@ export function ApplicantRecord({
                 <span className="p-body text-[var(--p-muted)]">Not yet</span>
               )}
             </div>
-            <EditSelectField label="Stage" value={a.recruiting_status === "declined" ? "declined" : a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
+            <EditSelectField label="Stage" value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
               {(data?.stages ?? []).map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
               ))}
               <option value="declined">Not Hired / Declined</option>
+              <option value="independent">Hired – Independent (InsuraCloud)</option>
             </EditSelectField>
             <EditSelectField
               label="Recruiter"

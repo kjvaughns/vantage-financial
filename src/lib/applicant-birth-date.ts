@@ -1,5 +1,6 @@
 /** Calendar-date validation shared by the application and its submission. */
 export const INSURACLOUD_AGENT_URL = "https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48";
+export const INSURACLOUD_DISCORD_URL = "https://discord.gg/nsHqr2PEun";
 export const INSURACLOUD_COURSE_URL = "https://getlicensed.insuracloud.ai/vantage";
 
 export function applicantExternalDestination(birthDate: string, licensed: boolean | null, today = new Date()): string | null {

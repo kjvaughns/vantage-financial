@@ -14,6 +14,7 @@ export const RECRUITING_STATUSES = [
   "not_interested",
   "not_qualified",
   "declined",
+  "independent",
   "inactive",
   "terminated",
 ] as const;
@@ -27,6 +28,7 @@ export const RECRUITING_STATUS_LABELS: Record<RecruitingStatus, string> = {
   not_interested: "Not Interested",
   not_qualified: "Not Qualified",
   declined: "Not Hired / Declined",
+  independent: "Independent Agent (InsuraCloud)",
   inactive: "Inactive",
   terminated: "Terminated",
 };
@@ -40,6 +42,7 @@ export const RECRUITING_STATUS_TONE: Record<RecruitingStatus, BadgeTone> = {
   not_interested: "red",
   not_qualified: "red",
   declined: "red",
+  independent: "blue",
   inactive: "neutral",
   terminated: "red",
 };
@@ -60,7 +63,7 @@ export function recruitingStatusTone(value: string | null | undefined): BadgeTon
 
 /** Closed hiring decisions stop recruiting follow-ups without changing stages. */
 export function isClosedRecruitingStatus(value: string | null | undefined): boolean {
-  return ["not_interested", "not_qualified", "declined", "terminated", "inactive"].some(
+  return ["not_interested", "not_qualified", "declined", "independent", "terminated", "inactive"].some(
     (status) => status === value,
   );
 }

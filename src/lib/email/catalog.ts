@@ -81,6 +81,31 @@ function def(d: EmailTemplateDef): EmailTemplateDef {
 
 const applicantTemplates: EmailTemplateDef[] = [
   def({
+    name: "independent-agent-hired",
+    label: "Hired as independent agent (InsuraCloud)",
+    audience: "applicant",
+    category: "recruiting",
+    trigger: "A recruiter sets the applicant's stage to Independent Agent (InsuraCloud)",
+    subject: "Welcome aboard — you're hired as an independent agent",
+    body: {
+      title: "You're hired as an independent agent",
+      intro: GREET,
+      lines: [
+        "Congratulations! You've been approved to join {{agency_name}} as an independent agent through InsuraCloud.",
+        "InsuraCloud gives you everything you need to launch on your own schedule: contracting, training, leads and tools, all in one place.",
+      ],
+      bullets: [
+        "1. Create your InsuraCloud account with the button below to get set up under Vantage.",
+        "2. Join the InsuraCloud Discord for support, training and updates.",
+      ],
+      ctaLabel: "Start my InsuraCloud setup",
+      ctaUrl: "https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48",
+      secondaryCtaLabel: "Join the InsuraCloud Discord",
+      secondaryCtaUrl: "https://discord.gg/nsHqr2PEun",
+      note: "Questions? Just reply to this email.",
+    },
+  }),
+  def({
     name: "application-agency",
     label: "Agency application received",
     audience: "applicant",
