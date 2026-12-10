@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applicantAge, applicantExternalDestination, INSURACLOUD_AGENT_URL, routesToInsuraCloud } from "./applicant-birth-date";
+import { applicantAge, applicantExternalDestination, INSURACLOUD_AGENT_URL, routesToInsuraCloud, shouldSendIndependentAgentEmail } from "./applicant-birth-date";
 
 describe("applicant date of birth", () => {
   const today = new Date("2026-12-10T12:00:00Z");
@@ -19,6 +19,12 @@ describe("applicant date of birth", () => {
   });
   it("routes licensed applicants aged 36 and older to the independent welcome page", () => {
     expect(applicantExternalDestination("1990-12-10", true, today)).toBe("/independent");
+  });
+  it("sends the independent welcome email only to licensed applicants aged 36 and older", () => {
+    expect(shouldSendIndependentAgentEmail("1990-12-10", true, today)).toBe(true);
+    expect(shouldSendIndependentAgentEmail("1990-12-11", true, today)).toBe(false);
+    expect(shouldSendIndependentAgentEmail("1990-12-10", false, today)).toBe(false);
+    expect(shouldSendIndependentAgentEmail("1990-12-10", null, today)).toBe(false);
   });
   it("routes unlicensed applicants aged 36 and older directly to the course", () => {
     expect(applicantExternalDestination("1990-12-10", false, today)).toBe("https://getlicensed.insuracloud.ai/vantage");

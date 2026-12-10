@@ -10,6 +10,12 @@ export function applicantExternalDestination(birthDate: string, licensed: boolea
   return licensed ? INDEPENDENT_PAGE_PATH : INSURACLOUD_COURSE_URL;
 }
 
+/** Licensed applicants routed to the independent welcome page get the same
+ * welcome email as applicants moved to that stage by a recruiter. */
+export function shouldSendIndependentAgentEmail(birthDate: string, licensed: boolean | null, today = new Date()): boolean {
+  return licensed === true && routesToInsuraCloud(birthDate, today);
+}
+
 export function routesToInsuraCloud(birthDate: string, today = new Date()): boolean {
   const age = applicantAge(birthDate, today);
   return age !== null && age >= 36;

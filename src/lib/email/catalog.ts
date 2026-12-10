@@ -85,7 +85,7 @@ const applicantTemplates: EmailTemplateDef[] = [
     label: "Hired as independent agent (InsuraCloud)",
     audience: "applicant",
     category: "recruiting",
-    trigger: "A recruiter sets the applicant's stage to Independent Agent (InsuraCloud)",
+    trigger: "A recruiter selects Independent Agent (InsuraCloud), or a licensed applicant aged 36+ submits the application",
     subject: "Welcome aboard — you're hired as an independent agent",
     body: {
       title: "You're hired as an independent agent",

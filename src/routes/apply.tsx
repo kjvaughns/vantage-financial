@@ -11,6 +11,7 @@ import { StateCombobox } from "@/components/vantage/state-combobox";
 import { RecruiterCombobox, type RecruiterSelection } from "@/components/vantage/recruiter-combobox";
 import {
   submitApplication,
+  submitIndependentApplication,
   getRecruiterBySlug,
 } from "@/lib/applications.functions";
 import { getOverviewSlots } from "@/lib/calendly.functions";
@@ -83,6 +84,7 @@ function ApplyPage() {
   const { ref } = Route.useSearch();
   const navigate = useNavigate();
   const submit = useServerFn(submitApplication);
+  const submitIndependent = useServerFn(submitIndependentApplication);
   const resolveRecruiter = useServerFn(getRecruiterBySlug);
   const fetchSlots = useServerFn(getOverviewSlots);
 
@@ -145,11 +147,6 @@ function ApplyPage() {
   }
 
   async function onSubmit() {
-    if (insuraCloud) {
-      if (externalDestination) window.location.assign(externalDestination);
-      else setErrors(["whether you have your life insurance license"]);
-      return;
-    }
     const errs: string[] = [];
     if (!form.first_name.trim()) errs.push("first name");
     if (!form.last_name.trim()) errs.push("last name");
@@ -158,24 +155,52 @@ function ApplyPage() {
     if (!isValidUsPhone(form.phone)) errs.push("phone");
     if (!form.state) errs.push("your state");
     if (!birthDateValid) errs.push("a valid date of birth");
-    if (form.us_citizen === null) errs.push("your citizenship status");
+    if (!insuraCloud && form.us_citizen === null) errs.push("your citizenship status");
     if (form.licensed === null) errs.push("whether you have your life insurance license");
-    if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a time for your interview" : "a time for your 1:1 call");
-    if (!recruiter) errs.push("who you talked to");
-
-    if (!form.why_text.trim() || form.why_text.trim().length < 10)
-      errs.push("a short reason (min 10 chars)");
-    if (!form.consent_contact) errs.push("consent to be contacted");
-    // Non-citizens are ineligible for insurance licensing — hard-stop before submit.
-    if (form.us_citizen === false) {
-      setErrors(["this opportunity requires US citizenship or work authorization"]);
-      return;
+    if (!insuraCloud) {
+      if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a time for your interview" : "a time for your 1:1 call");
+      if (!recruiter) errs.push("who you talked to");
+      if (!form.why_text.trim() || form.why_text.trim().length < 10)
+        errs.push("a short reason (min 10 chars)");
+      if (!form.consent_contact) errs.push("consent to be contacted");
+      // Non-citizens are ineligible for insurance licensing — hard-stop before submit.
+      if (form.us_citizen === false) {
+        setErrors(["this opportunity requires US citizenship or work authorization"]);
+        return;
+      }
     }
     if (errs.length) {
       setErrors(errs);
       return;
     }
     setErrors([]);
+
+    if (insuraCloud) {
+      if (!externalDestination) return;
+      if (!form.licensed) {
+        window.location.assign(externalDestination);
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await submitIndependent({
+          data: {
+            first_name: form.first_name.trim(),
+            last_name: form.last_name.trim(),
+            email: form.email.trim(),
+            date_of_birth: form.date_of_birth,
+            licensed: true,
+          },
+        });
+        window.location.assign(res.redirect_url);
+      } catch (e) {
+        setErrors([(e as Error).message || "Something went wrong. Try again."]);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setSubmitting(true);
 
     const referral_source: "referral_link" | "manual" | "self" = recruiter?.self
@@ -443,7 +468,7 @@ function ApplyPage() {
 
           {insuraCloud ? (
             form.licensed !== null && <div className="text-[14px] leading-relaxed text-vantage-muted">
-              {form.licensed ? "You'll be set up as an independent agent with Vantage, with everything you need through InsuraCloud." : "Get started with your life insurance licensing course."}
+              {form.licensed ? "You'll be set up as an independent agent with Vantage, with everything you need through InsuraCloud. We'll email you these next steps too." : "Get started with your life insurance licensing course."}
             </div>
           ) : <>
 
@@ -522,9 +547,7 @@ function ApplyPage() {
             disabled={submitting || (insuraCloud ? form.licensed === null : form.us_citizen === false)}
             className="vantage-btn-primary mt-2 w-full px-6 py-4 text-[16px] disabled:opacity-60"
           >
-            {insuraCloud ? (form.licensed === null ? "Select your license status" : form.licensed ? "Continue to my welcome page →" : "Get licensed →") : submitting ? (
-              "Submitting…"
-            ) : (
+            {submitting ? "Sending…" : insuraCloud ? (form.licensed === null ? "Select your license status" : form.licensed ? "Continue to my welcome page →" : "Get licensed →") : (
               <>
                 Submit Application <span>→</span>
               </>

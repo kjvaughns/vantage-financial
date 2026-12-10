@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { queueEmail, sendAgentNewApplicant } from "@/lib/emails/send";
 import { scheduleLabel } from "@/lib/recruit-alert";
-import { applicantAge, applicantExternalDestination } from "@/lib/applicant-birth-date";
+import { applicantAge, applicantExternalDestination, shouldSendIndependentAgentEmail } from "@/lib/applicant-birth-date";
 
 function serverClient() {
   const url = process.env.SUPABASE_URL!;
@@ -85,6 +85,41 @@ const applicationSchema = z
       (typeof d.referred_by_name === "string" && d.referred_by_name.length > 0),
     { message: "Provide a recruiter", path: ["referred_by_profile_id"] },
   );
+
+const independentApplicationSchema = z.object({
+  first_name: z.string().trim().min(1).max(80),
+  last_name: z.string().trim().min(1).max(80),
+  email: z.string().trim().email().max(200),
+  date_of_birth: z.string().refine((value) => applicantAge(value) !== null, "Enter a valid date of birth"),
+  licensed: z.literal(true),
+});
+
+/** The 36+ licensed path does not create an interview or a team application.
+ * It delivers the same fixed independent-agent welcome as the recruiting stage,
+ * then sends the applicant to the matching public welcome page. */
+export const submitIndependentApplication = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => independentApplicationSchema.parse(data))
+  .handler(async ({ data }) => {
+    const redirectUrl = applicantExternalDestination(data.date_of_birth, data.licensed);
+    if (!redirectUrl || !shouldSendIndependentAgentEmail(data.date_of_birth, data.licensed)) {
+      throw new Error("The independent welcome is for licensed applicants aged 36 and older.");
+    }
+    const email = data.email.trim().toLowerCase();
+    const toName = `${data.first_name} ${data.last_name}`.trim();
+    const { sendEmail } = await import("@/lib/email/dispatch.server");
+    await sendEmail({
+      template: "independent-agent-hired",
+      to: email,
+      toName,
+      sendKey: `application:${email}`,
+      context: {
+        first_name: data.first_name,
+        full_name: toName,
+        email,
+      },
+    });
+    return { redirect_url: redirectUrl };
+  });
 
 export const submitApplication = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => applicationSchema.parse(data))
