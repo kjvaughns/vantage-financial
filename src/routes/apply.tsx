@@ -16,6 +16,7 @@ import {
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
 import { getReferral } from "@/lib/referral";
+import { applicantAge, INSURACLOUD_AGENT_URL, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
 
 const searchSchema = z.object({
@@ -52,6 +53,7 @@ type Form = {
   email: string;
   phone: string;
   state: string;
+  date_of_birth: string;
   us_citizen: boolean | null;
   licensed: boolean | null;
   has_downlines: boolean;
@@ -67,6 +69,7 @@ const initial: Form = {
   email: "",
   phone: "",
   state: "",
+  date_of_birth: "",
   us_citizen: null,
   licensed: null,
   has_downlines: false,
@@ -90,10 +93,13 @@ function ApplyPage() {
   const recruiterId = recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : undefined;
   // Availability stays hidden until the applicant answers the license question: unlicensed applicants may be routed to the group session.
   const licensedAnswer = form.licensed;
-  const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary", licensedAnswer], queryFn: () => fetchSlots({ data: { recruiterId, licensed: licensedAnswer ?? undefined } }), enabled: licensedAnswer !== null, retry: false, staleTime: 300000 });
-  const slots = slotsQuery.data?.slots ?? [];
+  const birthDateValid = applicantAge(form.date_of_birth) !== null;
+  const insuraCloud = routesToInsuraCloud(form.date_of_birth);
+  const canBookInterview = birthDateValid && !insuraCloud;
+  const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary", licensedAnswer], queryFn: () => fetchSlots({ data: { recruiterId, licensed: licensedAnswer ?? undefined } }), enabled: licensedAnswer !== null && canBookInterview, retry: false, staleTime: 300000 });
+  const slots = canBookInterview ? slotsQuery.data?.slots ?? [] : [];
   const isGroup = slotsQuery.data?.format === "group";
-  useEffect(() => { setForm((f) => ({ ...f, overview_slot: "" })); }, [recruiterId, licensedAnswer]);
+  useEffect(() => { setForm((f) => ({ ...f, overview_slot: "" })); }, [recruiterId, licensedAnswer, canBookInterview]);
   const [originalReferral, setOriginalReferral] = useState<RecruiterSelection | null>(null);
   const [referralSlug, setReferralSlug] = useState("");
   const [invalidSlug, setInvalidSlug] = useState("");
@@ -138,6 +144,10 @@ function ApplyPage() {
   }
 
   async function onSubmit() {
+    if (insuraCloud) {
+      window.location.assign(INSURACLOUD_AGENT_URL);
+      return;
+    }
     const errs: string[] = [];
     if (!form.first_name.trim()) errs.push("first name");
     if (!form.last_name.trim()) errs.push("last name");
@@ -145,6 +155,7 @@ function ApplyPage() {
       errs.push("a valid email");
     if (!isValidUsPhone(form.phone)) errs.push("phone");
     if (!form.state) errs.push("your state");
+    if (!birthDateValid) errs.push("a valid date of birth");
     if (form.us_citizen === null) errs.push("your citizenship status");
     if (form.licensed === null) errs.push("whether you have your life insurance license");
     if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a time for your interview" : "a time for your 1:1 call");
@@ -179,6 +190,7 @@ function ApplyPage() {
           email: form.email.trim(),
           phone: form.phone.trim(),
           state: form.state,
+          date_of_birth: form.date_of_birth,
           licensed: form.licensed === true,
           has_downlines: form.licensed === true && form.has_downlines,
           instagram_handle: form.instagram_handle.trim(),
@@ -196,6 +208,10 @@ function ApplyPage() {
           interview_calendar_id: slotsQuery.data?.calendarId ?? null,
         },
       });
+      if ("redirect_url" in res && typeof res.redirect_url === "string") {
+        window.location.assign(res.redirect_url);
+        return;
+      }
 
       // Meta Pixel conversion fires on the success page (reliable on load,
       // not cut off by this redirect) — see src/lib/meta-pixel.ts.
@@ -294,9 +310,19 @@ function ApplyPage() {
               <p className="mt-1.5 text-[12px] text-destructive">Enter a valid 10-digit US mobile number.</p>
             )}
           </Field>
-          <Field label="State *">
-            <StateCombobox value={form.state} onChange={(v) => set("state", v)} />
-          </Field>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2 [&>*]:min-w-0">
+            <Field label="State *">
+              <StateCombobox value={form.state} onChange={(v) => set("state", v)} />
+            </Field>
+            <Field label="Date of birth *">
+              <input type="date" aria-label="Date of birth" className="vantage-input" value={form.date_of_birth}
+                onChange={(e) => set("date_of_birth", e.target.value)} />
+              {form.date_of_birth && !birthDateValid && <p className="mt-1.5 text-[12px] text-destructive">Enter a valid date of birth that is not in the future.</p>}
+            </Field>
+          </div>
+          {insuraCloud ? (
+            <div className="text-[14px] leading-relaxed text-vantage-muted">Continue your agent application with InsuraCloud.</div>
+          ) : <>
           <Field label="Are you a US citizen? *">
             <div className="grid grid-cols-2 gap-3">
               {(
@@ -414,7 +440,7 @@ function ApplyPage() {
             )}
           </Field>
 
-          {form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
+          {canBookInterview && form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
             <Field label={isGroup ? "Book your interview call *" : "Book your 1:1 interview call *"}>
               <InterviewSlotPicker key={`${recruiterId ?? "primary"}-${String(form.licensed)}`} format={slotsQuery.data?.format}
                 slots={slots}
@@ -476,6 +502,7 @@ function ApplyPage() {
             I agree to be contacted by Vantage Financial about agent opportunities and confirm my
             information is accurate. *
           </label>
+          </>}
 
           {errors.length > 0 && (
             <div className="rounded-[10px] border border-red-500/30 bg-red-500/10 p-3.5 text-[13.5px] text-red-200">
@@ -485,10 +512,10 @@ function ApplyPage() {
 
           <button
             onClick={onSubmit}
-            disabled={submitting || form.us_citizen === false}
+            disabled={submitting || (!insuraCloud && form.us_citizen === false)}
             className="vantage-btn-primary mt-2 w-full px-6 py-4 text-[16px] disabled:opacity-60"
           >
-            {submitting ? (
+            {insuraCloud ? "Continue to InsuraCloud →" : submitting ? (
               "Submitting…"
             ) : (
               <>

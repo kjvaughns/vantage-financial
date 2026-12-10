@@ -1,4 +1,9 @@
 # Completed roleplay recovery
+# Application date of birth and referral
+- [x] Add and save Date of birth beside State on the agent application.
+- [x] Route applicants aged 36 and older to InsuraCloud without showing interview times.
+- [x] Verify birth-date validation and application behavior: 35 tests passed; phone/desktop age-36 redirect and age-35 normal form checked without creating applicants or bookings.
+
 - [x] Wait up to 20 seconds for provider history and recheck delayed hangups during saving; genuine disconnects remain practice-only.
 - [x] Recover Noel's two completed calls; both scorecards show 81/100 in the signed-in portal. The revised Wednesday Intermediate rule now accepts their difficulty.
 - [x] 21 focused tests passed; latest app compilation clean. A new 20-minute live call was not exercised.

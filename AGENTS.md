@@ -48,3 +48,4 @@
 - Mirror homeworkDifficulty in DB checks so all submission paths agree.
 - Enforce recurring interview exclusions through the shared interview rule in availability, booking and rescheduling; filtering alone cannot prevent stale or direct booking requests.
 - Verify Cal.com Seats are enabled with multiple seats when connecting group events; a portal group label does not create group capacity.
+- Share applicant-age routing in applicant-birth-date.ts and enforce it before server booking, so hidden slots cannot be bypassed; keep agency applications separate.

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { queueEmail, sendAgentNewApplicant } from "@/lib/emails/send";
 import { scheduleLabel } from "@/lib/recruit-alert";
+import { applicantAge, INSURACLOUD_AGENT_URL, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
 function serverClient() {
   const url = process.env.SUPABASE_URL!;
@@ -31,6 +32,7 @@ const applicationSchema = z
     email: z.string().trim().email().max(200),
     phone: z.string().trim().min(7).max(40),
     state: z.string().trim().length(2),
+    date_of_birth: z.string().refine((value) => applicantAge(value) !== null, "Enter a valid date of birth").optional(),
     licensed: z.boolean(),
     has_downlines: z.boolean().optional(),
     instagram_handle: z.string().trim().max(80).optional().or(z.literal("")),
@@ -87,6 +89,11 @@ const applicationSchema = z
 export const submitApplication = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => applicationSchema.parse(data))
   .handler(async ({ data }) => {
+    // The external path never resolves calendars, creates bookings, or sends Vantage recruiting emails.
+    if (!data.agency && data.date_of_birth && routesToInsuraCloud(data.date_of_birth)) {
+      return { redirect_url: INSURACLOUD_AGENT_URL, token: "", booked_at: null, success_page_type: data.licensed ? "licensed" as const : "unlicensed" as const };
+    }
+    if (!data.agency && !data.date_of_birth) throw new Error("Enter your date of birth");
     const supabase = serverClient();
     const { agency: rawAgency, interview_calendar_id: shownCalendar, ...payload } = data;
     const { calendarForApplicant } = await import("@/lib/interview/calendar.server");
@@ -110,6 +117,12 @@ export const submitApplication = createServerFn({ method: "POST" })
       success_page_type: "licensed" | "unlicensed";
       recruiter_id: string | null;
     };
+    if (data.date_of_birth) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { error: birthDateError } = await supabaseAdmin.from("applicants")
+        .update({ date_of_birth: data.date_of_birth }).eq("id", res.id).eq("confirmation_token", res.token);
+      if (birthDateError) throw new Error("Your application was received, but your date of birth could not be saved. Please contact your recruiter.");
+    }
     // Pin the resolved calendar before booking so later hierarchy changes cannot move the interview.
     if (calendar.id) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
