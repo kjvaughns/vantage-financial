@@ -18,6 +18,7 @@ import { formatPhone } from "@/lib/phone";
 import { instagramLabel, instagramUrl } from "@/lib/instagram";
 
 import { isLicensedApplicant } from "@/lib/applicant-license";
+import { isClosedRecruitingStatus, recruitingStatusLabel, recruitingStatusTone } from "@/lib/recruiting";
 import {
   PageHeader,
   PageBody,
@@ -531,7 +532,7 @@ function ListView({
                     </button>
                   ) : null}
                   <Badge tone={licensed ? "green" : "amber"}>{licensed ? "Licensed" : "Unlicensed"}</Badge>
-                  {a.hired_at && <Badge tone="green">Hired</Badge>}
+                  {isClosedRecruitingStatus(a.recruiting_status) ? <Badge tone={recruitingStatusTone(a.recruiting_status)}>{recruitingStatusLabel(a.recruiting_status)}</Badge> : a.hired_at && <Badge tone="green">Hired</Badge>}
                   {!a.hired_at && a.evaluation_completed_at && <Badge>Evaluated</Badge>}
                   {a.calendly_scheduled_at && <Badge>Scheduled</Badge>}
                   {a.discord_confirmed && <Badge tone="green" dot>Discord</Badge>}
@@ -679,7 +680,7 @@ function ListView({
                         <Badge tone={licensed ? "green" : "amber"}>
                           {licensed ? "Licensed" : "Unlicensed"}
                         </Badge>
-                        {a.hired_at && <Badge tone="green">Hired</Badge>}
+                        {isClosedRecruitingStatus(a.recruiting_status) ? <Badge tone={recruitingStatusTone(a.recruiting_status)}>{recruitingStatusLabel(a.recruiting_status)}</Badge> : a.hired_at && <Badge tone="green">Hired</Badge>}
                         {!a.hired_at && a.evaluation_completed_at && <Badge>Evaluated</Badge>}
                         {a.calendly_scheduled_at && <Badge>Scheduled</Badge>}
                         {a.discord_confirmed && <Badge tone="green" dot>Discord</Badge>}

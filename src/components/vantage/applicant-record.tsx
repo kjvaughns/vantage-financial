@@ -46,6 +46,7 @@ import {
   RECRUITING_STATUS_LABELS,
   recruitingStatusLabel,
   recruitingStatusTone,
+  isClosedRecruitingStatus,
 } from "@/lib/recruiting";
 import {
   Panel,
@@ -284,6 +285,11 @@ export function ApplicantRecord({
           <Badge tone={recruitingStatusTone(a.recruiting_status)}>
             {recruitingStatusLabel(a.recruiting_status)}
           </Badge>
+          <EditSelectField label="Hiring status" value={a.recruiting_status ?? "pending"} onChange={(v) => save({ recruiting_status: v })}>
+            {RECRUITING_STATUSES.map((s) => (
+              <option key={s} value={s}>{RECRUITING_STATUS_LABELS[s]}</option>
+            ))}
+          </EditSelectField>
         </div>
 
         {/* At-a-glance summary */}
@@ -294,6 +300,7 @@ export function ApplicantRecord({
           <div className="min-w-0"><div className="p-label mb-0.5">In this stage</div><div className="truncate font-medium">{a.stage_entered_at ? `${Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000))} days` : "—"}</div></div>
         </div>
         {(() => {
+          if (isClosedRecruitingStatus(a.recruiting_status)) return null;
           const next = !a.overview_scheduled_at && !a.overview_completed_at
             ? "Book their interview or overview meeting."
             : !a.overview_completed_at
@@ -401,11 +408,6 @@ export function ApplicantRecord({
                 <span className="p-body text-[var(--p-muted)]">Not yet</span>
               )}
             </div>
-            <EditSelectField label="Status" value={a.recruiting_status ?? "pending"} onChange={(v) => save({ recruiting_status: v })}>
-              {RECRUITING_STATUSES.map((s) => (
-                <option key={s} value={s}>{RECRUITING_STATUS_LABELS[s]}</option>
-              ))}
-            </EditSelectField>
             <EditSelectField label="Stage" value={a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
               {(data?.stages ?? []).map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>

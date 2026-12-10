@@ -4,7 +4,7 @@ import { z } from "zod";
 import { writeAudit } from "@/lib/audit";
 import { queueEmail, firstNameFrom } from "@/lib/emails/send";
 import { ONBOARDING_STEP_ORDER } from "@/lib/onboarding";
-import { RECRUITING_STATUSES } from "@/lib/recruiting";
+import { RECRUITING_STATUSES, isClosedRecruitingStatus } from "@/lib/recruiting";
 import { effectiveApplicantScope } from "@/lib/applicant-scope";
 import { examFields } from "@/lib/applicant-exam";
 
@@ -1174,11 +1174,7 @@ export const updateApplicant = createServerFn({ method: "POST" })
             {},
             userId,
           );
-        } else if (
-          ["not_interested", "not_qualified", "declined", "terminated", "inactive"].includes(
-            data.recruiting_status,
-          )
-        ) {
+        } else if (isClosedRecruitingStatus(data.recruiting_status)) {
           await engine.stopAllSequences(id, `status:${data.recruiting_status}`);
         }
       } catch (e) {

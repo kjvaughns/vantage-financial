@@ -26,7 +26,7 @@ export const RECRUITING_STATUS_LABELS: Record<RecruitingStatus, string> = {
   no_show: "No Show",
   not_interested: "Not Interested",
   not_qualified: "Not Qualified",
-  declined: "Declined",
+  declined: "Not Hired / Declined",
   inactive: "Inactive",
   terminated: "Terminated",
 };
@@ -56,6 +56,13 @@ export function recruitingStatusTone(value: string | null | undefined): BadgeTon
     return RECRUITING_STATUS_TONE[value as RecruitingStatus];
   }
   return "neutral";
+}
+
+/** Closed hiring decisions stop recruiting follow-ups without changing stages. */
+export function isClosedRecruitingStatus(value: string | null | undefined): boolean {
+  return ["not_interested", "not_qualified", "declined", "terminated", "inactive"].some(
+    (status) => status === value,
+  );
 }
 
 /**
