@@ -49,3 +49,4 @@
 - Enforce recurring interview exclusions through the shared interview rule in availability, booking and rescheduling; filtering alone cannot prevent stale or direct booking requests.
 - Verify Cal.com Seats are enabled with multiple seats when connecting group events; a portal group label does not create group capacity.
 - Share applicant-age routing in applicant-birth-date.ts and enforce it before server booking, so hidden slots cannot be bypassed; keep agency applications separate.
+- Applicants page aggregates (summary chips, stage aging, sort, CSV, bulk-confirm rules) live in browser-safe applicant-pipeline.ts (tested); board/bulk moves reuse moveToStage so outcome emails and stage-engine checks stay on one path. listApplicants exposes only an age_routed flag, never birth dates.

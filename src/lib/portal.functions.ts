@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { routesToInsuraCloud } from "./applicant-birth-date";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { writeAudit } from "@/lib/audit";
@@ -549,7 +550,7 @@ export const listApplicants = createServerFn({ method: "POST" })
     let query = supabase
       .from("applicants")
       .select(
-        "id, first_name, last_name, email, phone, instagram_handle, state, city, priority, status, recruiting_status, current_stage_id, assigned_recruiter_id, referred_by_profile_id, original_recruiter_id, referred_by_name_snapshot, licensing_status, evaluation_completed_at, calendly_scheduled_at, overview_scheduled_at, overview_completed_at, licensed, hired_at, discord_confirmed, last_contacted_at, last_follow_up_at, onboarding_steps, created_at, updated_at, stage_entered_at, assigned_agentlink_link_id, applicant_type, agency_track, exam_date, exam_format, exam_provider, exam_result, npn, resident_state",
+        "id, first_name, last_name, email, phone, instagram_handle, state, city, priority, status, recruiting_status, current_stage_id, assigned_recruiter_id, referred_by_profile_id, original_recruiter_id, referred_by_name_snapshot, licensing_status, evaluation_completed_at, calendly_scheduled_at, overview_scheduled_at, overview_completed_at, licensed, hired_at, discord_confirmed, last_contacted_at, last_follow_up_at, onboarding_steps, created_at, updated_at, stage_entered_at, assigned_agentlink_link_id, applicant_type, agency_track, exam_date, exam_format, exam_provider, exam_result, npn, resident_state, next_follow_up_at, date_of_birth",
       )
       .is("archived_at", null)
       .limit(data.limit);
@@ -639,8 +640,11 @@ export const listApplicants = createServerFn({ method: "POST" })
       }
     }
 
-    const withRecruiter = applicants.map((a) => ({
+    const today = new Date();
+    const withRecruiter = applicants.map(({ date_of_birth, ...a }) => ({
       ...a,
+      // Only the 36+ routing flag leaves the server; the list never exposes birth dates.
+      age_routed: typeof date_of_birth === "string" && routesToInsuraCloud(date_of_birth, today),
       referring_recruiter_name:
         nameById[a.referred_by_profile_id || a.original_recruiter_id || a.assigned_recruiter_id] ||
         ((a as any).referred_by_name_snapshot as string | null) ||
