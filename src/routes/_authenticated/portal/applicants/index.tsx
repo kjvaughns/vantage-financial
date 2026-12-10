@@ -7,7 +7,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { ApplicantRecord } from "@/components/vantage/applicant-record";
 import { ExamBadges } from "@/components/vantage/exam-badges";
-import { listApplicants, listReferrerOptions, updateApplicantStage } from "@/lib/portal.functions";
+import { listApplicants, listReferrerOptions, updateApplicant, updateApplicantStage } from "@/lib/portal.functions";
 import { AssignContractingLinkModal } from "@/components/vantage/assign-contracting-link-modal";
 import { AddApplicantModal } from "@/components/vantage/add-applicant-modal";
 import { PossibleDuplicatesPanel } from "@/components/vantage/possible-duplicates";
@@ -131,6 +131,7 @@ function ApplicantsPage() {
 
   const fn = useServerFn(listApplicants);
   const changeStage = useServerFn(updateApplicantStage);
+  const saveApplicant = useServerFn(updateApplicant);
 
   // Shared query drives both tabs. The List tab additionally applies q/stage/view.
   const applicantsQ = useQuery({
@@ -140,7 +141,7 @@ function ApplicantsPage() {
         data:
           activeTab === "pipeline"
             ? { scope, limit: 1000, q: "", stage: "", view: "all", type: type ?? "", referrer: referrer ?? "" }
-            : { q, scope, stage, view, type: type ?? "", referrer: referrer ?? "", limit: 1000 },
+            : { q, scope, stage: stage === "declined" ? "" : stage, view, type: type ?? "", referrer: referrer ?? "", limit: 1000 },
       }),
   });
   const { data, isLoading } = applicantsQ;
@@ -183,10 +184,22 @@ function ApplicantsPage() {
   }
   async function moveToStage(a: any, stageId: string) {
     if (!stageId) return;
-    await changeStage({ data: { id: a.id, stage_id: stageId } });
-    qc.invalidateQueries({ queryKey: ["applicants"] });
-    qc.invalidateQueries({ queryKey: ["dashboard"] });
-    maybePromptLink(a, stageId);
+    try {
+      if (stageId === "declined") {
+        await saveApplicant({ data: { id: a.id, recruiting_status: "declined" } });
+      } else {
+        await changeStage({ data: { id: a.id, stage_id: stageId } });
+        if (a.recruiting_status === "declined") {
+          await saveApplicant({ data: { id: a.id, recruiting_status: "pending" } });
+        }
+        maybePromptLink(a, stageId);
+      }
+      qc.invalidateQueries({ queryKey: ["applicants"] });
+      qc.invalidateQueries({ queryKey: ["applicant", a.id] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch {
+      notify.error("Couldn't move them to that stage", "Please try again in a moment.");
+    }
   }
 
   function setTab(t: "list" | "pipeline") {
@@ -348,14 +361,16 @@ function ListView({
   const referrerFn = useServerFn(listReferrerOptions);
   const referrersQ = useQuery({ queryKey: ["referrer-options"], queryFn: () => referrerFn(), staleTime: 300000 });
   const rows = useMemo(() => {
-    const all = data?.applicants ?? [];
+    const all = (data?.applicants ?? []).filter((a: any) =>
+      stage === "declined" ? a.recruiting_status === "declined" : !stage || a.recruiting_status !== "declined",
+    );
     if (license === "all") return all;
     return all.filter((a: any) =>
       license === "licensed"
         ? isLicensedApplicant(a, stageMap)
         : !isLicensedApplicant(a, stageMap),
     );
-  }, [data, license, stageMap]);
+  }, [data, license, stageMap, stage]);
 
   const emptyState =
     view === "pre_licensing" ? (
@@ -401,6 +416,7 @@ function ListView({
         {view === "all" && (
           <Select
             className="w-auto max-w-[200px]"
+            aria-label="Filter by stage"
             value={stage}
             onChange={(e) => setStage(e.target.value)}
           >
@@ -410,6 +426,7 @@ function ListView({
                 {s.name}
               </option>
             ))}
+            <option value="declined">Not Hired / Declined</option>
           </Select>
         )}
         {view === "all" && (
@@ -502,7 +519,7 @@ function ListView({
                       {a.state ? `, ${a.state}` : ""}
                     </div>
                   </button>
-                  {s ? <StageChip stage={s} /> : null}
+                  {a.recruiting_status === "declined" ? <Badge tone="red">Not Hired / Declined</Badge> : s ? <StageChip stage={s} /> : null}
                 </div>
 
                 <div className="p-muted mt-2 truncate text-[12.5px]">
@@ -646,7 +663,7 @@ function ListView({
                       {/* Inline stage change — no need to open the record. */}
                       <Select
                         aria-label={`Stage for ${a.first_name} ${a.last_name}`}
-                        value={a.current_stage_id ?? ""}
+                        value={a.recruiting_status === "declined" ? "declined" : a.current_stage_id ?? ""}
                         onChange={(e) => moveToStage(a, e.target.value)}
                         className="h-8 w-auto max-w-[180px] py-0 text-[12.5px]"
                       >
@@ -656,6 +673,7 @@ function ListView({
                             {st.name}
                           </option>
                         ))}
+                        <option value="declined">Not Hired / Declined</option>
                       </Select>
                     </TD>
                     <TD>
