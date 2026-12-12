@@ -26,6 +26,9 @@ import {
   daysBetween,
   matchesChip,
   sortApplicants,
+  PRIORITIES,
+  PRIORITY_LABELS,
+  priorityOf,
   stageAgingTone,
   type SortKey,
   type SummaryChip,
@@ -62,10 +65,11 @@ const searchSchema = z.object({
   open: z.string().uuid().optional(),
   type: z.enum(["agent", "builder", "owner"]).optional(),
   referrer: z.string().uuid().optional(),
-  sort: z.enum(["applied", "active", "follow_up", "recruiter"]).optional().catch(undefined),
+  sort: z.enum(["applied", "active", "follow_up", "recruiter", "priority"]).optional().catch(undefined),
   dir: z.enum(["asc", "desc"]).optional().catch(undefined),
   chip: z.enum(["active", "interviews", "stalled", "no_link", "independent"]).optional().catch(undefined),
   closed: z.boolean().optional().catch(undefined),
+  priority: z.enum(["hot", "warm", "cold"]).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authenticated/portal/applicants/")({
@@ -419,7 +423,7 @@ function ListView({
   onOpen,
   onAdd,
 }: any) {
-  const { type, referrer, chip, sort, dir } = Route.useSearch();
+  const { type, referrer, chip, sort, dir, priority } = Route.useSearch();
   const navigateList = useNavigate();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -444,8 +448,9 @@ function ListView({
       all = all.filter((a: any) =>
         license === "licensed" ? isLicensedApplicant(a, stageMap) : !isLicensedApplicant(a, stageMap),
       );
+    if (priority) all = all.filter((a: any) => priorityOf(a.priority) === priority);
     return sort ? sortApplicants(all, sort, dir ?? "desc") : all;
-  }, [data, license, stageMap, stage, chip, sort, dir, onboardingStageIds]);
+  }, [data, license, stageMap, stage, chip, sort, dir, priority, onboardingStageIds]);
 
   const selectedRows = rows.filter((a: any) => selected.has(a.id));
   const allSelected = rows.length > 0 && selectedRows.length === rows.length;
@@ -628,6 +633,16 @@ function ListView({
           <option value="active">Sort: Last active</option>
           <option value="follow_up">Sort: Follow-up due</option>
           <option value="recruiter">Sort: Recruiter</option>
+          <option value="priority">Sort: Priority</option>
+        </Select>
+        <Select
+          className="w-auto max-w-[160px]"
+          aria-label="Priority filter"
+          value={priority ?? ""}
+          onChange={(e) => setFilter({ priority: e.target.value })}
+        >
+          <option value="">Priority: any</option>
+          {PRIORITIES.map((p) => <option key={p} value={p}>Priority: {PRIORITY_LABELS[p]}</option>)}
         </Select>
         {sort && (
           <IconButton
@@ -789,7 +804,7 @@ function ListView({
                   <StageAge a={a} stageMap={stageMap} />
                   <QuickContact a={a} />
                 </div>
-                {a.age_routed && <Badge tone="blue" className="mt-2">36+ · Independent route</Badge>}
+                <PriorityDot value={a.priority} />{a.age_routed && <Badge tone="blue" className="mt-2">36+ · Independent route</Badge>}
                 {view === "pre_licensing" &&
                   (() => {
                     const days = a.last_follow_up_at ? daysSince(a.last_follow_up_at) : null;
@@ -887,7 +902,7 @@ function ListView({
                             Agency{(a as any).agency_track ? ` – ${({ launch_pad: "Legacy Launch Pad", builder: "Builder", owner: "Owner" } as Record<string, string>)[(a as any).agency_track]}` : ""}
                           </Badge>
                         )}
-                        {a.age_routed && <Badge tone="blue" className="mt-1">36+ · Independent route</Badge>}
+                        <PriorityDot value={a.priority} />{a.age_routed && <Badge tone="blue" className="mt-1">36+ · Independent route</Badge>}
                         <div className="p-muted truncate">
                           {a.city || "—"}
                           {a.state ? `, ${a.state}` : ""}
@@ -1240,7 +1255,7 @@ function PipelineView({
                             Agency{a.agency_track ? ` – ${({ launch_pad: "Legacy Launch Pad", builder: "Builder", owner: "Owner" } as Record<string, string>)[a.agency_track]}` : ""}
                           </Badge>
                         )}
-                        {a.age_routed && <Badge tone="blue" className="mt-1">36+ · Independent route</Badge>}
+                        <PriorityDot value={a.priority} />{a.age_routed && <Badge tone="blue" className="mt-1">36+ · Independent route</Badge>}
                         <div className="p-muted truncate">
                           {a.city ?? ""}
                           {a.state ? `, ${a.state}` : ""}
@@ -1314,4 +1329,11 @@ function StageChip({ stage }: { stage: { name: string; color: string } }) {
       {stage.name}
     </span>
   );
+}
+
+function PriorityDot({ value }: { value?: string | null }) {
+  const p = priorityOf(value);
+  if (!p) return null;
+  const tone = p === "hot" ? "red" : p === "warm" ? "amber" : "blue";
+  return <Badge tone={tone} className="mr-1 mt-1">{PRIORITY_LABELS[p]}</Badge>;
 }

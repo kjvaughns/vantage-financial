@@ -657,6 +657,20 @@ export const listApplicants = createServerFn({ method: "POST" })
     return { applicants: withRecruiter, stages: stagesRes.data ?? [] };
   });
 
+/** Quick Call/Text/Email on the profile: stamp last contact without a timeline entry. */
+export const markApplicantContacted = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ context, data }) => {
+    const now = new Date().toISOString();
+    const { error } = await context.supabase
+      .from("applicants")
+      .update({ last_contacted_at: now } as never)
+      .eq("id", data.id);
+    if (error) throw new Error("Could not update last contact");
+    return { last_contacted_at: now };
+  });
+
 export const getApplicant = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
@@ -1119,6 +1133,7 @@ export const updateApplicant = createServerFn({ method: "POST" })
         phone: z.string().trim().max(40).nullable().optional(),
         city: z.string().trim().max(120).nullable().optional(),
         state: z.string().trim().max(60).nullable().optional(),
+        priority: z.enum(["hot", "warm", "cold", "normal"]).optional(),
         address: z.string().trim().max(200).nullable().optional(),
         zip: z.string().trim().max(20).nullable().optional(),
         date_of_birth: z

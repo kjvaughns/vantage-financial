@@ -46,3 +46,20 @@ describe("sorting and export", () => {
     expect(bulkMoveNeedsConfirm("some-stage-id")).toBe(false);
   });
 });
+
+import { adjacentStageId as adj, priorityOf as pri, sortApplicants as sortA } from "./applicant-pipeline";
+describe("priority and stage steps", () => {
+  it("treats legacy normal as no priority and sorts hot first, blanks last", () => {
+    expect(pri("normal")).toBeNull();
+    const rows = [{ id: "c", priority: "cold" }, { id: "n", priority: "normal" }, { id: "h", priority: "hot" }, { id: "w", priority: "warm" }];
+    expect(sortA(rows, "priority", "desc").map((r) => r.id)).toEqual(["h", "w", "c", "n"]);
+  });
+  it("steps between open stages by position and stops at the ends", () => {
+    const stages = [{ id: "b", position: 2 }, { id: "a", position: 1 }, { id: "c", position: 3 }];
+    expect(adj(stages, "b", "next")).toBe("c");
+    expect(adj(stages, "b", "previous")).toBe("a");
+    expect(adj(stages, "c", "next")).toBeNull();
+    expect(adj(stages, "a", "previous")).toBeNull();
+    expect(adj(stages, "independent", "next")).toBeNull();
+  });
+});

@@ -130,6 +130,7 @@ function AgencyApply() {
         data: {
           first_name: f.first_name.trim(), last_name: f.last_name.trim(), email: f.email.trim(),
           phone: f.phone.trim(), state: f.state, licensed: f.licensed === true,
+          work_authorized: f.us_citizen === true ? true : undefined,
           has_downlines: Number(f.team_size) > 0,
           why_text: (track === "builder"
             ? `[Agency – ${label}] Looking for: ${f.builder_priorities.map((p) => PRIORITY_LABELS[p as keyof typeof PRIORITY_LABELS] ?? p).join(", ")}${f.builder_other.trim() ? ` — ${f.builder_other.trim()}` : ""}`

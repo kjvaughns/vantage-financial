@@ -227,6 +227,7 @@ function ApplyPage() {
           state: form.state,
           date_of_birth: form.date_of_birth,
           licensed: form.licensed === true,
+          work_authorized: form.us_citizen === true ? true : undefined,
           has_downlines: form.licensed === true && form.has_downlines,
           instagram_handle: form.instagram_handle.trim(),
           why_text: form.why_text.trim(),

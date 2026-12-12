@@ -67,7 +67,29 @@ export function matchesChip(
   }
 }
 
-export const SORT_KEYS = ["applied", "active", "follow_up", "recruiter"] as const;
+export const PRIORITIES = ["hot", "warm", "cold"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const PRIORITY_LABELS: Record<Priority, string> = { hot: "Hot", warm: "Warm", cold: "Cold" };
+/** Older rows carry "normal", which means no priority picked yet. */
+export function priorityOf(value: string | null | undefined): Priority | null {
+  return (PRIORITIES as readonly string[]).includes(value ?? "") ? (value as Priority) : null;
+}
+const PRIORITY_RANK: Record<Priority, string> = { hot: "3", warm: "2", cold: "1" };
+
+/** Neighbouring open pipeline stage; closed outcomes are never reached this way. */
+export function adjacentStageId(
+  stages: { id: string; position?: number | null }[],
+  currentId: string | null | undefined,
+  direction: "next" | "previous",
+): string | null {
+  const ordered = [...stages].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const i = ordered.findIndex((s) => s.id === currentId);
+  if (i === -1) return null;
+  const target = ordered[direction === "next" ? i + 1 : i - 1];
+  return target?.id ?? null;
+}
+
+export const SORT_KEYS = ["applied", "active", "follow_up", "recruiter", "priority"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 type Sortable = {
@@ -75,6 +97,7 @@ type Sortable = {
   updated_at?: string | null;
   next_follow_up_at?: string | null;
   referring_recruiter_name?: string | null;
+  priority?: string | null;
 };
 
 export function sortApplicants<T extends Sortable>(rows: T[], key: SortKey, dir: "asc" | "desc"): T[] {
@@ -85,7 +108,9 @@ export function sortApplicants<T extends Sortable>(rows: T[], key: SortKey, dir:
         ? r.updated_at ?? null
         : key === "follow_up"
           ? r.next_follow_up_at ?? null
-          : r.referring_recruiter_name?.toLowerCase() ?? null;
+          : key === "priority"
+            ? (priorityOf(r.priority) ? PRIORITY_RANK[priorityOf(r.priority)!] : null)
+            : r.referring_recruiter_name?.toLowerCase() ?? null;
   const sign = dir === "asc" ? 1 : -1;
   return [...rows].sort((x, y) => {
     const a = val(x);

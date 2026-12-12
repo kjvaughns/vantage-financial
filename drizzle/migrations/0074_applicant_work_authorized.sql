@@ -1,0 +1,2 @@
+ALTER TABLE public.applicants ADD COLUMN IF NOT EXISTS work_authorized boolean;
+COMMENT ON COLUMN public.applicants.work_authorized IS 'Answer to "US citizen or authorized to work in the US" on the application; null for older applicants.';

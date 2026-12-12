@@ -519,6 +519,13 @@
       "when": 1796841289519,
       "tag": "0073_compliance_checklist_vantage_script",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797042473444,
+      "tag": "0074_applicant_work_authorized",
+      "breakpoints": true
     }
   ]
 }

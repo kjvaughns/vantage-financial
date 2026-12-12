@@ -9,7 +9,7 @@ import { instagramLabel, instagramUrl } from "@/lib/instagram";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, Mail, X, MessageSquare, Phone, ClipboardList } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Mail, X, MessageSquare, Phone, ClipboardList } from "lucide-react";
 import {
   getApplicant,
   updateApplicant,
@@ -26,7 +26,9 @@ import {
   setApplicantExam,
   markExamResult,
   startApplicantFollowUp,
+  markApplicantContacted,
 } from "@/lib/portal.functions";
+import { adjacentStageId, PRIORITIES, PRIORITY_LABELS, priorityOf } from "@/lib/applicant-pipeline";
 import { fillTemplate } from "@/lib/emails/catalog";
 import { composerTemplates } from "@/lib/email/catalog";
 import { listEmailHistory } from "@/lib/email.functions";
@@ -142,6 +144,8 @@ export function ApplicantRecord({
   const fetchOne = useServerFn(getApplicant);
   const saveFn = useServerFn(updateApplicant);
   const changeStage = useServerFn(updateApplicantStage);
+  const markContactedFn = useServerFn(markApplicantContacted);
+  const markContacted = () => { markContactedFn({ data: { id: applicantId } }).then(invalidate).catch(() => {}); };
   const addNote = useServerFn(addApplicantNote);
   const setOverview = useServerFn(setOverviewStatus);
   const usersFn = useServerFn(listAssignableUsers);
@@ -298,6 +302,29 @@ export function ApplicantRecord({
           <Badge tone={recruitingStatusTone(a.recruiting_status)}>
             {recruitingStatusLabel(a.recruiting_status)}
           </Badge>
+          {!isClosedRecruitingStatus(a.recruiting_status) && (() => {
+            const prev = adjacentStageId(data?.stages ?? [], a.current_stage_id, "previous");
+            const next = adjacentStageId(data?.stages ?? [], a.current_stage_id, "next");
+            return (
+              <span className="inline-flex gap-1">
+                <Button variant="ghost" size="sm" disabled={!prev} onClick={() => prev && onStage(prev)} aria-label="Previous stage">
+                  <ChevronLeft size={14} aria-hidden /> Previous stage
+                </Button>
+                <Button variant="ghost" size="sm" disabled={!next} onClick={() => next && onStage(next)} aria-label="Next stage">
+                  Next stage <ChevronRight size={14} aria-hidden />
+                </Button>
+              </span>
+            );
+          })()}
+          <Select
+            className="ml-auto w-auto"
+            aria-label="Priority"
+            value={priorityOf(a.priority) ?? ""}
+            onChange={(e) => save({ priority: e.target.value || "normal" })}
+          >
+            <option value="">Priority: not set</option>
+            {PRIORITIES.map((p) => <option key={p} value={p}>Priority: {PRIORITY_LABELS[p]}</option>)}
+          </Select>
         </div>
 
         {/* At-a-glance summary */}
@@ -329,14 +356,21 @@ export function ApplicantRecord({
 
         {/* Quick actions */}
         <div className="flex flex-wrap gap-1.5">
-          <QuickAction href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />
-          <QuickAction href={phoneHref(a.phone) ? `sms:${phoneHref(a.phone)}` : undefined} label="Text" icon={<MessageSquare size={14} aria-hidden />} />
-          <Button variant="secondary" size="sm" onClick={() => setEmailOpen(true)} disabled={!a.email}>
+          <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />
+          <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `sms:${phoneHref(a.phone)}` : undefined} label="Text" icon={<MessageSquare size={14} aria-hidden />} />
+          <Button variant="secondary" size="sm" onClick={() => { markContacted(); setEmailOpen(true); }} disabled={!a.email}>
             <Mail size={14} aria-hidden /> Email
           </Button>
           <Button variant="secondary" size="sm" onClick={() => setLogOpen(true)}>
             <ClipboardList size={14} aria-hidden /> Log activity
           </Button>
+          {a.phone && <CopyButton value={formatPhone(a.phone)} label="Copy phone" />}
+          {a.email && <CopyButton value={a.email} label="Copy email" />}
+        </div>
+        <div className="p-muted -mt-2 text-[12.5px]">
+          {a.last_contacted_at
+            ? (() => { const d = Math.max(0, Math.floor((Date.now() - new Date(a.last_contacted_at).getTime()) / 86400000)); return d === 0 ? "Last contacted today" : `Last contacted ${d} day${d === 1 ? "" : "s"} ago`; })()
+            : "Never contacted"}
         </div>
 
         <Tabs
@@ -354,6 +388,47 @@ export function ApplicantRecord({
 
         {tab === "overview" && (
         <div className="space-y-4">
+        <Panel title="Interview">
+          {a.scheduled_event_start || a.overview_scheduled_at ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[13.5px]">
+              <div className="min-w-0">
+                <div className="font-medium">{new Date(a.scheduled_event_start ?? a.overview_scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+                {a.overview_completed_at && <div className="p-muted text-[12.5px]">Completed {new Date(a.overview_completed_at).toLocaleDateString()}</div>}
+              </div>
+              {a.confirmation_token && !a.overview_completed_at && (
+                <a className="p-focus rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
+                  <Button variant="secondary" size="sm" tabIndex={-1}>Reschedule</Button>
+                </a>
+              )}
+            </div>
+          ) : (
+            <p className="p-body p-muted">No interview booked.</p>
+          )}
+        </Panel>
+        {(data?.activities ?? []).length > 0 && (
+          <Panel title="Recent activity" actions={<Button variant="ghost" size="sm" onClick={() => setTab("activity")}>See all</Button>}>
+            <ul className="space-y-2 text-[13px]">
+              {(data?.activities ?? []).slice(0, 3).map((act: any) => (
+                <li key={act.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                  <span className="min-w-0 truncate"><span className="font-medium">{eventLabel(act.event_type)}</span>{act.summary ? ` — ${act.summary}` : ""}</span>
+                  <span className="p-muted shrink-0">{new Date(act.created_at).toLocaleDateString()}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+        <Panel title="Application">
+          <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
+            <div><div className="p-label mb-1">US citizen or work authorized</div>{a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : "—"}</div>
+            <div><div className="p-label mb-1">Licensed</div>{a.licensed ? "Yes" : "No"}</div>
+            <div><div className="p-label mb-1">Date of birth</div>{a.date_of_birth ? `${new Date(`${a.date_of_birth}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${applicantAge(a.date_of_birth) !== null ? ` (age ${applicantAge(a.date_of_birth)})` : ""}` : "—"}</div>
+            <div><div className="p-label mb-1">How they found us</div>{({ referral_link: "Referral link", manual: "Named a recruiter", self: "On their own" } as Record<string, string>)[a.referral_source] ?? a.referral_source ?? "—"}</div>
+            <div><div className="p-label mb-1">Referred by</div>{data?.referringRecruiterName ?? a.referred_by_name ?? "—"}</div>
+            <div><div className="p-label mb-1">Watched video</div>{a.vsl_watched_at ? new Date(a.vsl_watched_at).toLocaleDateString() : "Not yet"}</div>
+            {a.referral_landing_url && <div className="min-w-0 sm:col-span-2"><div className="p-label mb-1">Landing page</div><span className="block truncate">{a.referral_landing_url}</span></div>}
+            <div><div className="p-label mb-1">Applied</div>{new Date(a.created_at).toLocaleDateString()}</div>
+          </div>
+        </Panel>
         {(a as any).applicant_type === "agency" && (
           <Panel title="Agency application">
             <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
@@ -864,7 +939,23 @@ function EditDateTimeField({
   );
 }
 
-function QuickAction({ href, label, icon }: { href?: string; label: string; icon?: React.ReactNode }) {
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+        catch { notify.error("Couldn't copy", "Copy it manually instead."); }
+      }}
+    >
+      {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} {copied ? "Copied" : label}
+    </Button>
+  );
+}
+
+function QuickAction({ href, label, icon, onClick }: { href?: string; label: string; icon?: React.ReactNode; onClick?: () => void }) {
   if (!href) {
     return (
       <Button variant="secondary" size="sm" disabled title={`No phone number on file`}>
@@ -874,7 +965,7 @@ function QuickAction({ href, label, icon }: { href?: string; label: string; icon
     );
   }
   return (
-    <a href={href} className="p-focus rounded-[10px]">
+    <a href={href} onClick={onClick} className="p-focus rounded-[10px]">
       <Button variant="secondary" size="sm" tabIndex={-1}>
         {icon}
         {label}

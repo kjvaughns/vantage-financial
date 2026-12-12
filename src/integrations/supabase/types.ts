@@ -588,6 +588,7 @@ export type Database = {
           vsl_watched_at: string | null
           wants_one_on_one: boolean
           why_text: string | null
+          work_authorized: boolean | null
           zip: string | null
         }
         ComputedFields: never
@@ -694,6 +695,7 @@ export type Database = {
           vsl_watched_at?: string | null
           wants_one_on_one?: boolean
           why_text?: string | null
+          work_authorized?: boolean | null
           zip?: string | null
         }
         Update: {
@@ -799,6 +801,7 @@ export type Database = {
           vsl_watched_at?: string | null
           wants_one_on_one?: boolean
           why_text?: string | null
+          work_authorized?: boolean | null
           zip?: string | null
         }
         Relationships: [

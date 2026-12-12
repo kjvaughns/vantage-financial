@@ -34,6 +34,7 @@ const applicationSchema = z
     state: z.string().trim().length(2),
     date_of_birth: z.string().refine((value) => applicantAge(value) !== null, "Enter a valid date of birth").optional(),
     licensed: z.boolean(),
+    work_authorized: z.boolean().optional(),
     has_downlines: z.boolean().optional(),
     instagram_handle: z.string().trim().max(80).optional().or(z.literal("")),
     why_text: z.string().trim().min(10).max(2000),
@@ -248,6 +249,11 @@ export const submitApplication = createServerFn({ method: "POST" })
       success_page_type: "licensed" | "unlicensed";
       recruiter_id: string | null;
     };
+    if (data.work_authorized !== undefined) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("applicants")
+        .update({ work_authorized: data.work_authorized } as never).eq("id", res.id).eq("confirmation_token", res.token);
+    }
     if (data.date_of_birth) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: birthDateError } = await supabaseAdmin.from("applicants")
