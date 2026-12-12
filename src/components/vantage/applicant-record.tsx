@@ -9,7 +9,7 @@ import { instagramLabel, instagramUrl } from "@/lib/instagram";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronLeft, ChevronRight, Copy, Mail, X, MessageSquare, Phone, ClipboardList } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Mail, X, MessageSquare, Phone, ClipboardList, MoreHorizontal, StickyNote } from "lucide-react";
 import {
   getApplicant,
   updateApplicant,
@@ -186,6 +186,8 @@ export function ApplicantRecord({
   const [logOpen, setLogOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [linkPromptOpen, setLinkPromptOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState<null | "edit" | "assign" | "interview" | "exam" | "followup">(null);
 
   async function onStage(stageId: string) {
     try {
@@ -263,162 +265,132 @@ export function ApplicantRecord({
 
   const fullName = `${a.first_name ?? ""} ${a.last_name ?? ""}`.trim() || "Applicant";
   const followUp = a.next_follow_up_at ? new Date(a.next_follow_up_at) : null;
+  const closed = isClosedRecruitingStatus(a.recruiting_status);
+  const initials = `${(a.first_name ?? "").charAt(0)}${(a.last_name ?? "").charAt(0)}`.toUpperCase() || "?";
+  const residentState = a.resident_state ?? a.state ?? null;
+  const daysInStage = a.stage_entered_at ? Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000)) : null;
+  const interviewAt = a.scheduled_event_start ?? a.overview_scheduled_at ?? null;
+  const recruiterName = (usersQ.data?.users ?? []).find((u) => u.id === a.assigned_recruiter_id)?.name ?? null;
+  const uplineId = a.upline_override_id ?? a.assigned_manager_id;
+  const uplineName = hierarchyQ.data?.leaders?.find((l) => l.id === uplineId)?.name
+    ?? leadersQ.data?.users.find((u) => u.id === uplineId)?.name ?? null;
+  const sourceLabel = ({ referral_link: "Referral link", manual: "Named a recruiter", self: "On their own" } as Record<string, string>)[a.referral_source] ?? a.referral_source ?? null;
+  const lastContacted = a.last_contacted_at
+    ? (() => { const d = Math.max(0, Math.floor((Date.now() - new Date(a.last_contacted_at).getTime()) / 86400000)); return d === 0 ? "Today" : `${d} day${d === 1 ? "" : "s"} ago`; })()
+    : "Never";
+  const priority = priorityOf(a.priority);
+  const age = a.date_of_birth ? applicantAge(a.date_of_birth) : null;
+  const showExam = !a.licensed && !closed;
+
+  // The single most relevant next action for the stage card.
+  const action: { text: string; button?: { label: string; onClick: () => void } } = closed
+    ? { text: a.recruiting_status === "independent" ? "Hired as an independent agent through InsuraCloud." : "This applicant is closed. Change the stage to reopen them." }
+    : !interviewAt && !a.overview_completed_at
+      ? { text: "Book their interview.", button: { label: "Mark interview scheduled", onClick: () => onOverview("scheduled", true) } }
+      : !a.overview_completed_at
+        ? { text: "Interview is booked. Mark it complete once it happens.", button: { label: "Mark interview complete", onClick: () => onOverview("completed", true) } }
+        : !a.portal_profile_id
+          ? { text: a.promoted_to_agent_at ? "Their portal invitation is pending." : "Promote them to agent to start onboarding.", button: a.promoted_to_agent_at ? undefined : { label: "Promote to Agent", onClick: () => setPromoteOpen(true) } }
+          : !a.assigned_agentlink_link_id
+            ? { text: "Assign their AgentLink contracting link.", button: { label: "Assign contracting link", onClick: () => setLinkPromptOpen(true) } }
+            : showExam && !a.exam_date
+              ? { text: "Help them schedule their state exam." }
+              : { text: "Follow their onboarding and training progress.", button: { label: "Open training", onClick: () => setTab("training") } };
+
+  const menuItems: { label: string; onClick: () => void }[] = [
+    { label: "Edit applicant info", onClick: () => setAdminOpen("edit") },
+    { label: "Recruiter, upline & priority", onClick: () => setAdminOpen("assign") },
+    { label: a.assigned_agentlink_link_id ? "Change contracting link" : "Assign contracting link", onClick: () => setLinkPromptOpen(true) },
+    ...(!a.portal_profile_id && !a.promoted_to_agent_at ? [{ label: "Promote to Agent", onClick: () => setPromoteOpen(true) }] : []),
+    { label: "Interview status", onClick: () => setAdminOpen("interview") },
+    ...(a.licensed ? [{ label: "State exam", onClick: () => setAdminOpen("exam") }] : []),
+    { label: "Send pre-licensing follow-up", onClick: () => setAdminOpen("followup") },
+    { label: "Log activity", onClick: () => setLogOpen(true) },
+  ];
 
   return (
-    <Wrapper
-      onClose={onClose}
-      title={fullName}
-      headerRight={
-        <>
-          {a.portal_profile_id ? (
-            <Badge tone="green">Portal active</Badge>
-          ) : (
-            <Button variant="primary" size="sm" onClick={() => setPromoteOpen(true)}>
-              {a.promoted_to_agent_at ? "Invitation pending" : "Promote to Agent"}
-            </Button>
-          )}
-        </>
-      }
-    >
+    <Wrapper onClose={onClose} title={fullName}>
       <div className="space-y-4">
-        {/* Stage + status header */}
-        <div className="flex flex-wrap items-center gap-2">
-          {currentStage && a.recruiting_status !== "declined" && a.recruiting_status !== "independent" && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-semibold"
-              style={{
-                background: `color-mix(in oklab, ${currentStage.color || "var(--p-gold)"} 14%, transparent)`,
-                color: currentStage.color || "var(--p-gold)",
-              }}
-            >
-              <span
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: currentStage.color || "var(--p-gold)" }}
-                aria-hidden
-              />
-              {currentStage.name}
-            </span>
+        {/* 1. Compact header */}
+        <div className="space-y-3">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[14px] font-semibold" style={{ background: "var(--p-gold-soft)", color: "var(--p-gold-hi)" }} aria-hidden>
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <div className="p-muted truncate text-[12.5px]">
+                {[residentState, `Applied ${new Date(a.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`].filter(Boolean).join(" · ")}
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge tone={a.licensed ? "green" : "neutral"}>{a.licensed ? "Licensed" : "Not licensed"}</Badge>
+                {closed ? (
+                  <Badge tone={recruitingStatusTone(a.recruiting_status)}>{recruitingStatusLabel(a.recruiting_status)}</Badge>
+                ) : currentStage ? (
+                  <Badge tone="gold">{currentStage.name}</Badge>
+                ) : null}
+                {priority && <Badge tone={priority === "hot" ? "red" : priority === "warm" ? "amber" : "blue"}>{PRIORITY_LABELS[priority]}</Badge>}
+                {a.portal_profile_id && <Badge tone="green">Portal active</Badge>}
+              </div>
+            </div>
+            <MoreMenu items={menuItems} />
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />
+            <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `sms:${phoneHref(a.phone)}` : undefined} label="Text" icon={<MessageSquare size={14} aria-hidden />} />
+            <Button className="w-full" variant="secondary" size="sm" onClick={() => { markContacted(); setEmailOpen(true); }} disabled={!a.email}>
+              <Mail size={14} aria-hidden /> Email
+            </Button>
+            <Button className="w-full" variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
+              <StickyNote size={14} aria-hidden /> Add note
+            </Button>
+          </div>
+        </div>
+
+        {/* 2. Current stage and next action */}
+        <section className="p-panel space-y-3 px-4 py-3.5" style={{ borderColor: closed ? undefined : "color-mix(in oklab, var(--p-gold) 45%, var(--p-border))" }}>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+            <div className="min-w-0">
+              <div className="p-label mb-1">Current stage</div>
+              <Select aria-label="Stage" value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""} onChange={(e) => onStage(e.target.value)}>
+                {(data?.stages ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+                <option value="declined">Not Hired / Declined</option>
+                <option value="independent">Hired – Independent (InsuraCloud)</option>
+              </Select>
+            </div>
+            <div className="p-muted shrink-0 pb-2 text-[12.5px]">{daysInStage === null ? "" : `${daysInStage} day${daysInStage === 1 ? "" : "s"} in stage`}</div>
+          </div>
+
+          {!closed && interviewAt && (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px]" style={{ background: "var(--p-raised)" }}>
+              <div className="min-w-0">
+                <div className="p-label mb-0.5">{a.overview_completed_at ? "Interview completed" : "Interview"}</div>
+                <div className="truncate font-medium">{new Date(interviewAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+              </div>
+              {a.confirmation_token && !a.overview_completed_at && (
+                <a className="p-focus shrink-0 rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
+                  <Button variant="ghost" size="sm" tabIndex={-1}>Reschedule</Button>
+                </a>
+              )}
+            </div>
           )}
-          <Badge tone={recruitingStatusTone(a.recruiting_status)}>
-            {recruitingStatusLabel(a.recruiting_status)}
-          </Badge>
-          {!isClosedRecruitingStatus(a.recruiting_status) && (() => {
-            const prev = adjacentStageId(data?.stages ?? [], a.current_stage_id, "previous");
-            const next = adjacentStageId(data?.stages ?? [], a.current_stage_id, "next");
-            return (
-              <span className="inline-flex gap-1">
-                <Button variant="ghost" size="sm" disabled={!prev} onClick={() => prev && onStage(prev)} aria-label="Previous stage">
-                  <ChevronLeft size={14} aria-hidden /> Previous stage
-                </Button>
-                <Button variant="ghost" size="sm" disabled={!next} onClick={() => next && onStage(next)} aria-label="Next stage">
-                  Next stage <ChevronRight size={14} aria-hidden />
-                </Button>
-              </span>
-            );
-          })()}
-          <div className="w-auto">
-            <Select className="w-auto" aria-label="Stage" value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""} onChange={(e) => onStage(e.target.value)}>
-              {(data?.stages ?? []).map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-              <option value="declined">Not Hired / Declined</option>
-              <option value="independent">Hired – Independent (InsuraCloud)</option>
-            </Select>
-          </div>
-          <Select
-            className="ml-auto w-auto"
-            aria-label="Priority"
-            value={priorityOf(a.priority) ?? ""}
-            onChange={(e) => save({ priority: e.target.value || "normal" })}
-          >
-            <option value="">Priority: not set</option>
-            {PRIORITIES.map((p) => <option key={p} value={p}>Priority: {PRIORITY_LABELS[p]}</option>)}
-          </Select>
-        </div>
 
-        {/* At-a-glance summary */}
-        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-4">
-          <div className="min-w-0"><div className="p-label mb-0.5">License</div><div className="truncate font-medium">{a.licensed ? "Licensed" : "Not licensed yet"}</div></div>
-          <div className="min-w-0">
-            <EditSelectField
-              label="Recruiter"
-              value={a.assigned_recruiter_id ?? ""}
-              onChange={(v) => save({ assigned_recruiter_id: v || null })}
-            >
-              <option value="">— none —</option>
-              {(usersQ.data?.users ?? []).map((u) => (
-                <option key={u.id} value={u.id}>{u.name}</option>
-              ))}
-            </EditSelectField>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <div className="min-w-0 text-[13.5px]"><span className="p-label mr-2" style={{ color: "var(--p-gold-hi)" }}>Next</span>{action.text}</div>
+            {action.button && <Button className="shrink-0" variant="primary" size="sm" onClick={action.button.onClick}>{action.button.label}</Button>}
           </div>
-          <div className="min-w-0">
-              <div className="p-label mb-1">Upline</div>
-              {hierarchyQ.data?.canManage ? <Select
-                value={a.upline_override_id ?? ""}
-                onChange={async (e) => {
-                  try {
-                    await changeUplineFn({ data: { id: applicantId, kind: "applicant", upline_id: e.target.value || null } });
-                    invalidate();
-                    qc.invalidateQueries({ queryKey: ["org"] });
-                    qc.invalidateQueries({ queryKey: ["agentlink"] });
-                    notify.success("Upline updated");
-                  } catch (error) { notify.error("Could not change upline", error instanceof Error ? error.message : "Please try again."); }
-                }}>
-                <option value="">Automatic — {leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "nearest leader"}</option>
-                {hierarchyQ.data.leaders.map((leader) => <option key={leader.id} value={leader.id}>{leader.name}</option>)}
-              </Select> : <span className="p-body">
-                {leadersQ.isPending ? "Loading…" :
-                  leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "— none —"}
-              </span>}
-            </div>
-          <div className="min-w-0"><div className="p-label mb-0.5">In this stage</div><div className="truncate font-medium">{a.stage_entered_at ? `${Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000))} days` : "—"}</div></div>
-        </div>
-        {(() => {
-          if (isClosedRecruitingStatus(a.recruiting_status)) return null;
-          const next = !a.overview_scheduled_at && !a.overview_completed_at
-            ? "Book their interview or overview meeting."
-            : !a.overview_completed_at
-              ? "Mark the overview meeting complete once it happens."
-              : !a.portal_profile_id
-                ? "Promote them to agent to start onboarding."
-                : !a.assigned_agentlink_link_id
-                  ? "Assign an AgentLink contracting link."
-                  : "Follow their onboarding and training progress.";
-          return (
-            <div className="flex items-center gap-3 rounded-[10px] border px-4 py-3 text-[13.5px]" style={{ borderColor: "var(--p-gold)", background: "var(--p-gold-soft)" }}>
-              <span className="p-label shrink-0" style={{ color: "var(--p-gold-hi)" }}>Next step</span>
-              <span className="min-w-0">{next}</span>
-            </div>
-          );
-        })()}
+        </section>
 
-        {/* Contact strip */}
-        <div className="p-panel space-y-3 px-4 py-3.5">
-          <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
-            <div className="min-w-0"><div className="p-label mb-0.5">Phone</div><div className="truncate font-medium">{a.phone ? formatPhone(a.phone) : "—"}</div></div>
-            <div className="min-w-0"><div className="p-label mb-0.5">Email</div><div className="truncate font-medium">{a.email ?? "—"}</div></div>
-            <div className="min-w-0"><div className="p-label mb-0.5">Location</div><div className="truncate font-medium">{[a.city, a.resident_state ?? a.state].filter(Boolean).join(", ") || "—"}</div></div>
-            <div className="min-w-0"><div className="p-label mb-0.5">Licensing</div><div className="truncate font-medium">{a.licensing_status || (a.licensed ? "Licensed" : "Not licensed yet")}</div></div>
-          </div>
-        <div className="flex flex-wrap gap-1.5">
-          <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />
-          <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `sms:${phoneHref(a.phone)}` : undefined} label="Text" icon={<MessageSquare size={14} aria-hidden />} />
-          <Button variant="secondary" size="sm" onClick={() => { markContacted(); setEmailOpen(true); }} disabled={!a.email}>
-            <Mail size={14} aria-hidden /> Email
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setLogOpen(true)}>
-            <ClipboardList size={14} aria-hidden /> Log activity
-          </Button>
-          {a.phone && <CopyButton value={formatPhone(a.phone)} label="Copy phone" />}
-          {a.email && <CopyButton value={a.email} label="Copy email" />}
-        </div>
-          <div className="p-muted text-[12.5px]">
-          {a.last_contacted_at
-            ? (() => { const d = Math.max(0, Math.floor((Date.now() - new Date(a.last_contacted_at).getTime()) / 86400000)); return d === 0 ? "Last contacted today" : `Last contacted ${d} day${d === 1 ? "" : "s"} ago`; })()
-            : "Never contacted"}
-          </div>
-        </div>
+        {/* Stage-specific tools, only when relevant */}
+        {showExam && (a.overview_completed_at || a.hired_at || a.exam_date) && <StateExamCard applicant={a} onDone={invalidate} />}
+        {currentStage?.slug === "onboarding" && <OnboardingProgressCard steps={a.onboarding_steps} applicantId={a.id} />}
+        {!a.licensed && (a.hired_at || a.course_confirmed_at || a.recruiting_status === "hired") && (
+          <CourseEnrollmentCard applicantId={applicantId} confirmedAt={a.course_confirmed_at ?? null} onChange={invalidate} />
+        )}
+        {!a.licensed && a.hired_at && <DiscordCard applicantId={applicantId} confirmed={!!a.discord_confirmed} onChange={invalidate} />}
 
+        {/* 3. Tabs */}
         <Tabs
           value={tab}
           onChange={setTab}
@@ -427,242 +399,88 @@ export function ApplicantRecord({
             { value: "activity", label: "Activity", count: (data?.activities ?? []).length },
             { value: "emails", label: "Emails" },
             { value: "training", label: "Training" },
-            ...(a.portal_profile_id ? [{ value: "contracts" as const, label: "Contracts" }] : []),
             { value: "evaluation", label: "Evaluation", count: (data?.evaluations ?? []).length },
           ]}
         />
 
+        {/* 4. Overview */}
         {tab === "overview" && (
-        <div className="@container"><div className="grid items-start gap-4 @lg:grid-cols-2">
-        <div className="order-2 min-w-0 space-y-4 @lg:order-1">
-        <Panel title="Application & background">
-          <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
-            <div><div className="p-label mb-1">US citizen or work authorized</div>{a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : "—"}</div>
-            <div><div className="p-label mb-1">Licensed</div>{a.licensed ? "Yes" : "No"}</div>
-            <div key={a.updated_at}>
-              <EditText label="Date of birth" type="date" defaultValue={a.date_of_birth ?? ""} onSave={(v) => save({ date_of_birth: v || null })} />
-              <div className="p-muted mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px]">
-                {a.date_of_birth && applicantAge(a.date_of_birth) !== null ? <span>{applicantAge(a.date_of_birth)} years old</span> : <span>Age unknown</span>}
-                {a.date_of_birth && routesToInsuraCloud(a.date_of_birth) && <Badge tone="amber">36+ · Independent route</Badge>}
-              </div>
-            </div>
-            <div><div className="p-label mb-1">How they found us</div>{({ referral_link: "Referral link", manual: "Named a recruiter", self: "On their own" } as Record<string, string>)[a.referral_source] ?? a.referral_source ?? "—"}</div>
-            <div><div className="p-label mb-1">Referred by</div>{data?.referringRecruiterName ?? a.referred_by_name ?? "—"}</div>
-            <div><div className="p-label mb-1">Watched video</div>{a.vsl_watched_at ? new Date(a.vsl_watched_at).toLocaleDateString() : "Not yet"}</div>
-            {a.referral_landing_url && <div className="min-w-0 sm:col-span-2"><div className="p-label mb-1">Landing page</div><span className="block truncate">{a.referral_landing_url}</span></div>}
-            <div><div className="p-label mb-1">Applied</div>{new Date(a.created_at).toLocaleDateString()}</div>
-          </div>
-          {a.why_text && (
-            <div className="mt-4">
-              <div className="p-label mb-1">Why Vantage</div>
-              <p className="p-body leading-relaxed whitespace-pre-wrap">{a.why_text}</p>
-            </div>
-          )}
-        </Panel>
-        {(a as any).applicant_type === "agency" && (
-          <Panel title="Agency application">
-            <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
-              <div><div className="p-label mb-1">Track</div>{({ launch_pad: "Legacy Launch Pad", builder: "Builder", owner: "Owner" } as Record<string, string>)[(a as any).agency_track] ?? "—"}</div>
-              {(a as any).agency_track === "builder" ? <>
-                <div><div className="p-label mb-1">Current downlines</div>{(a as any).team_size ?? "—"}</div>
-                <div><div className="p-label mb-1">Monthly team production</div>{(a as any).monthly_production ?? "—"}</div>
-                <div className="sm:col-span-2"><div className="p-label mb-1">Looking for</div>{[...((a as any).builder_priorities ?? []), (a as any).builder_priority_other].filter(Boolean).join(", ") || "—"}</div>
-              </> : (a as any).agency_track === "owner" ? <>
-                <div><div className="p-label mb-1">Agency name</div>{(a as any).agency_name ?? "—"}</div>
-                <div><div className="p-label mb-1">Downlines / writers</div>{(a as any).team_size ?? "—"}</div>
-                <div><div className="p-label mb-1">Monthly team production</div>{(a as any).monthly_production ?? "—"}</div>
-                <div className="sm:col-span-2"><div className="p-label mb-1">Current bottleneck</div>{(a as any).agency_bottleneck ?? "—"}</div>
-                <div className="sm:col-span-2"><div className="p-label mb-1">Needs help with</div>{(a as any).agency_help_needed ?? "—"}</div>
-              </> : <>
-                <div><div className="p-label mb-1">Team size</div>{(a as any).team_size ?? "—"}</div>
-                <div><div className="p-label mb-1">Monthly production</div>{(a as any).monthly_production ?? "—"}</div>
-                <div><div className="p-label mb-1">Current agency / IMO</div>{(a as any).current_imo ?? "—"}</div>
-                <div className="sm:col-span-2"><div className="p-label mb-1">Goals</div>{(a as any).agency_goals ?? "—"}</div>
-              </>}
-              {agencyDetailLines((a as any).agency_track, (a as any).agency_details).map((line) => {
-                const i = line.indexOf(": ");
-                return <div key={line} className="sm:col-span-2"><div className="p-label mb-1">{line.slice(0, i)}</div>{line.slice(i + 2)}</div>;
-              })}
-            </div>
-          </Panel>
-        )}
-        {/* Editable contact + licensing */}
-        <Panel title="Contact details">
-          <div key={a.updated_at} className="grid gap-3 sm:grid-cols-2">
-            <EditText label="First name" defaultValue={a.first_name ?? ""} onSave={(v) => save({ first_name: v })} />
-            <EditText label="Last name" defaultValue={a.last_name ?? ""} onSave={(v) => save({ last_name: v })} />
-            <EditText label="Email" type="email" defaultValue={a.email ?? ""} onSave={(v) => save({ email: v })} />
-            <EditText label="Phone" defaultValue={formatPhone(a.phone)} onSave={(v) => save({ phone: v ? formatPhone(v) : null })} />
-            <EditText label="Street address" defaultValue={a.address ?? ""} onSave={(v) => save({ address: v || null })} />
-            <EditText label="ZIP" defaultValue={a.zip ?? ""} onSave={(v) => save({ zip: v || null })} />
-            <EditText label="City" defaultValue={a.city ?? ""} onSave={(v) => save({ city: v || null })} />
-            <EditText label="Resident state" defaultValue={a.resident_state ?? a.state ?? ""} onSave={(v) => save({ resident_state: v || null })} />
-            <EditText label="NPN" defaultValue={a.npn ?? ""} onSave={(v) => save({ npn: v || null })} />
-            <EditText label="Licensing status" defaultValue={a.licensing_status ?? ""} onSave={(v) => save({ licensing_status: v || null })} />
-            <div>
-              <div className="p-label mb-1">Instagram</div>
-              {a.instagram_handle ? (
-                <a
-                  href={instagramUrl(a.instagram_handle)}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="p-body text-[var(--p-gold)] hover:underline"
-                >
-                  {instagramLabel(a.instagram_handle)}
-                </a>
-              ) : (
-                <span className="p-body text-[var(--p-muted)]">—</span>
+          <div className="p-panel divide-y" style={{ borderColor: "var(--p-border)" }}>
+            <InfoSection title="Contact">
+              <InfoRow label="Phone" value={a.phone ? formatPhone(a.phone) : null} />
+              <InfoRow label="Email" value={a.email} />
+              <InfoRow label="Location" value={[a.city, residentState].filter(Boolean).join(", ") || null} />
+              {a.npn && <InfoRow label="NPN" value={a.npn} />}
+              {a.instagram_handle && (
+                <InfoRow label="Instagram" value={<a href={instagramUrl(a.instagram_handle)} target="_blank" rel="noreferrer noopener" className="text-[var(--p-gold)] hover:underline">{instagramLabel(a.instagram_handle)}</a>} />
               )}
-            </div>
-          </div>
-        </Panel>
-
-        </div>
-        <div className="order-1 min-w-0 space-y-4 @lg:order-2">
-        <Panel title="Interview">
-          {a.scheduled_event_start || a.overview_scheduled_at ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[13.5px]">
-              <div className="min-w-0">
-                <div className="font-medium">{new Date(a.scheduled_event_start ?? a.overview_scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
-                {a.overview_completed_at && <div className="p-muted text-[12.5px]">Completed {new Date(a.overview_completed_at).toLocaleDateString()}</div>}
-              </div>
-              {a.confirmation_token && !a.overview_completed_at && (
-                <a className="p-focus rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
-                  <Button variant="secondary" size="sm" tabIndex={-1}>Reschedule</Button>
-                </a>
-              )}
-            </div>
-          ) : (
-            <p className="p-body p-muted">No interview booked.</p>
-          )}
-        </Panel>
-        {/* Upcoming follow-up */}
-        <Panel title="Follow-up">
-          <div key={a.updated_at} className="space-y-3">
-          <EditDateTimeField
-              label="Next follow-up"
-              defaultValue={isoToLocalInput(a.next_follow_up_at)}
-              onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })}
-            />
-          {followUp && (
-            <div className="flex items-center gap-2">
-              <Badge tone={followUp.getTime() < Date.now() ? "red" : "amber"}>
-                {followUp.getTime() < Date.now() ? "Overdue" : "Scheduled"}
-              </Badge>
-              <span className="p-body">{followUp.toLocaleString()}</span>
-            </div>
-          )}
-          </div>
-        </Panel>
-
-        {/* State exam */}
-        <StateExamCard applicant={a} onDone={invalidate} />
-
-        {/* AgentLink contracting link — assign or change from the profile card at any time */}
-        <Panel
-          title="AgentLink contracting"
-          description="The upline's contracting link this recruit uses for step 1 of onboarding."
-        >
-          {data?.assignedLink ? (
-            <div className="space-y-2">
-              <div
-                className="rounded-[10px] border p-3"
-                style={{ borderColor: "var(--p-border)", background: "var(--p-raised)" }}
-              >
-                <div className="text-[13.5px] font-semibold" style={{ color: "var(--p-text)" }}>
-                  {data.assignedLink.label}
-                </div>
-                <div className="p-muted truncate text-[12px]">{data.assignedLink.url}</div>
-                {data.assignedLink.ownerName && (
-                  <div className="p-muted mt-1 text-[11.5px]">
-                    From upline: {data.assignedLink.ownerName}
+            </InfoSection>
+            <InfoSection title="Recruiting" action={<button type="button" className="p-focus rounded text-[12px] text-[var(--p-gold)] hover:underline" onClick={() => setAdminOpen("assign")}>Edit</button>}>
+              <InfoRow label="Recruiter" value={recruiterName} />
+              <InfoRow label="Upline" value={uplineName ? `${uplineName}${a.upline_override_id ? "" : " (automatic)"}` : null} />
+              <InfoRow label="Source" value={[sourceLabel, data?.referringRecruiterName ?? a.referred_by_name].filter(Boolean).join(" · ") || null} />
+              <InfoRow label="Last contacted" value={lastContacted} />
+              <InfoRow label="Next follow-up" value={followUp ? <span className="inline-flex flex-wrap items-center gap-1.5">{followUp.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}{followUp.getTime() < Date.now() && <Badge tone="red">Overdue</Badge>}</span> : null} />
+            </InfoSection>
+            <details className="group">
+              <summary className="p-focus flex cursor-pointer list-none items-center justify-between px-4 py-3 text-[13px] font-semibold">
+                Application details
+                <ChevronRight size={15} className="transition-transform group-open:rotate-90" aria-hidden />
+              </summary>
+              <div className="space-y-2 px-4 pb-4">
+                <InfoRow label="Date of birth" value={a.date_of_birth ? <span className="inline-flex flex-wrap items-center gap-1.5">{new Date(`${a.date_of_birth}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}{age !== null && ` (age ${age})`}{routesToInsuraCloud(a.date_of_birth) && <Badge tone="amber">36+ · Independent route</Badge>}</span> : null} />
+                <InfoRow label="Address" value={[a.address, a.city, residentState, a.zip].filter(Boolean).join(", ") || null} />
+                <InfoRow label="Work authorized" value={a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : null} />
+                <InfoRow label="Licensing status" value={a.licensing_status || (a.licensed ? "Licensed" : "Not licensed yet")} />
+                <InfoRow label="Watched video" value={a.vsl_watched_at ? new Date(a.vsl_watched_at).toLocaleDateString() : "Not yet"} />
+                {a.referral_landing_url && <InfoRow label="Landing page" value={<span className="block truncate">{a.referral_landing_url}</span>} />}
+                {(a as any).applicant_type === "agency" && <>
+                  <InfoRow label="Agency track" value={({ launch_pad: "Legacy Launch Pad", builder: "Builder", owner: "Owner" } as Record<string, string>)[(a as any).agency_track] ?? null} />
+                  {(a as any).agency_name && <InfoRow label="Agency name" value={(a as any).agency_name} />}
+                  {(a as any).team_size && <InfoRow label="Team size" value={(a as any).team_size} />}
+                  {(a as any).monthly_production && <InfoRow label="Monthly production" value={(a as any).monthly_production} />}
+                  {(a as any).agency_track === "builder" && <InfoRow label="Looking for" value={[...((a as any).builder_priorities ?? []), (a as any).builder_priority_other].filter(Boolean).join(", ") || null} />}
+                  {(a as any).current_imo && <InfoRow label="Current agency / IMO" value={(a as any).current_imo} />}
+                  {(a as any).agency_bottleneck && <InfoRow label="Current bottleneck" value={(a as any).agency_bottleneck} />}
+                  {(a as any).agency_help_needed && <InfoRow label="Needs help with" value={(a as any).agency_help_needed} />}
+                  {(a as any).agency_goals && <InfoRow label="Goals" value={(a as any).agency_goals} />}
+                  {agencyDetailLines((a as any).agency_track, (a as any).agency_details).map((line) => {
+                    const i = line.indexOf(": ");
+                    return <InfoRow key={line} label={line.slice(0, i)} value={line.slice(i + 2)} />;
+                  })}
+                </>}
+                {a.why_text && (
+                  <div className="pt-1">
+                    <div className="p-label mb-1">Why Vantage</div>
+                    <p className="p-body leading-relaxed whitespace-pre-wrap">{a.why_text}</p>
                   </div>
                 )}
               </div>
-              <Button size="sm" variant="secondary" onClick={() => setLinkPromptOpen(true)}>
-                Change contracting link
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="p-secondary">
-                No contracting link assigned yet.
-                {currentStage?.slug === "onboarding"
-                  ? " Assign one so step 1 of their checklist works."
-                  : " Assign one from their upline whenever you're ready."}
-              </p>
-              <Button size="sm" variant="primary" onClick={() => setLinkPromptOpen(true)}>
-                Assign contracting link
-              </Button>
-            </div>
-          )}
-        </Panel>
-
-        {/* Onboarding progress */}
-        {currentStage?.slug === "onboarding" && (
-          <OnboardingProgressCard steps={a.onboarding_steps} applicantId={a.id} />
-        )}
-
-        {/* Overview meeting */}
-        <Panel
-          title="Overview meeting"
-          description="Booking through Calendly updates this automatically; use these toggles for a manual booking."
-        >
-          <div className="flex flex-wrap gap-2">
-            <OverviewToggle label="Scheduled" active={!!a.overview_scheduled_at} onToggle={(v) => onOverview("scheduled", v)} />
-            <OverviewToggle label="Completed" active={!!a.overview_completed_at} onToggle={(v) => onOverview("completed", v)} />
+            </details>
+            <InfoSection title="Recent activity" action={(data?.activities ?? []).length > 0 ? <button type="button" className="p-focus rounded text-[12px] text-[var(--p-gold)] hover:underline" onClick={() => setTab("activity")}>View all</button> : undefined}>
+              {(data?.activities ?? []).length === 0 ? (
+                <p className="p-muted text-[13px]">No activity yet.</p>
+              ) : (
+                <ul className="space-y-2 text-[13px]">
+                  {(data?.activities ?? []).slice(0, 3).map((act: any) => (
+                    <li key={act.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                      <span className="min-w-0 truncate"><span className="font-medium">{eventLabel(act.event_type)}</span>{act.summary ? <span className="p-muted"> — {act.summary}</span> : ""}</span>
+                      <span className="p-muted shrink-0">{new Date(act.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </InfoSection>
           </div>
-        </Panel>
-
-        {!a.licensed && (a.hired_at || a.course_confirmed_at || a.recruiting_status === "hired") && (
-          <CourseEnrollmentCard applicantId={applicantId} confirmedAt={a.course_confirmed_at ?? null} onChange={invalidate} />
         )}
 
-        {!a.licensed && a.hired_at && (
-          <DiscordCard applicantId={applicantId} confirmed={!!a.discord_confirmed} onChange={invalidate} />
-        )}
-
-        <FollowUpCard applicantId={applicantId} onSent={invalidate} />
-
-        {(data?.activities ?? []).length > 0 && (
-          <Panel title="Recent activity" actions={<Button variant="ghost" size="sm" onClick={() => setTab("activity")}>See all</Button>}>
-            <ul className="space-y-2 text-[13px]">
-              {(data?.activities ?? []).slice(0, 3).map((act: any) => (
-                <li key={act.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                  <span className="min-w-0 truncate"><span className="font-medium">{eventLabel(act.event_type)}</span>{act.summary ? ` — ${act.summary}` : ""}</span>
-                  <span className="p-muted shrink-0">{new Date(act.created_at).toLocaleDateString()}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        )}
-        {/* Add note */}
-        <Panel title="Add a note">
-          <Textarea
-            rows={3}
-            placeholder="What happened on the last touchpoint?"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button
-            variant="primary"
-            className="mt-3 w-full"
-            onClick={onAddNote}
-            loading={savingNote}
-            disabled={!note.trim()}
-          >
-            Add note
-          </Button>
-        </Panel>
-        </div>
-        </div>
-        </div>
-        )}
-
-        {/* Evaluation results (View Evaluation) */}
         {tab === "emails" && <ApplicantEmailHistory applicantId={applicantId} />}
-        {tab === "training" && <ApplicantTrainingPanel applicantId={applicantId} />}
-        {tab === "contracts" && a.portal_profile_id && <AgentContractsPanel profileId={a.portal_profile_id} />}
+        {tab === "training" && (
+          <div className="space-y-4">
+            <ApplicantTrainingPanel applicantId={applicantId} />
+            {a.portal_profile_id && <AgentContractsPanel profileId={a.portal_profile_id} />}
+          </div>
+        )}
 
         {tab === "evaluation" && (
         <div className="space-y-4">
@@ -752,6 +570,89 @@ export function ApplicantRecord({
         )}
       </div>
 
+      {noteOpen && (
+        <Modal
+          title="Add a note"
+          onClose={() => setNoteOpen(false)}
+          footer={<>
+            <Button variant="ghost" onClick={() => setNoteOpen(false)}>Cancel</Button>
+            <Button variant="primary" loading={savingNote} disabled={!note.trim()} onClick={async () => { await onAddNote(); setNoteOpen(false); }}>Save note</Button>
+          </>}
+        >
+          <Textarea rows={4} autoFocus placeholder="What happened on the last touchpoint?" value={note} onChange={(e) => setNote(e.target.value)} />
+        </Modal>
+      )}
+      {adminOpen === "edit" && (
+        <Modal title="Edit applicant info" onClose={() => setAdminOpen(null)} width={620}>
+          <div key={a.updated_at} className="grid gap-3 sm:grid-cols-2">
+            <EditText label="First name" defaultValue={a.first_name ?? ""} onSave={(v) => save({ first_name: v })} />
+            <EditText label="Last name" defaultValue={a.last_name ?? ""} onSave={(v) => save({ last_name: v })} />
+            <EditText label="Email" type="email" defaultValue={a.email ?? ""} onSave={(v) => save({ email: v })} />
+            <EditText label="Phone" defaultValue={formatPhone(a.phone)} onSave={(v) => save({ phone: v ? formatPhone(v) : null })} />
+            <EditText label="Date of birth" type="date" defaultValue={a.date_of_birth ?? ""} onSave={(v) => save({ date_of_birth: v || null })} />
+            <EditText label="NPN" defaultValue={a.npn ?? ""} onSave={(v) => save({ npn: v || null })} />
+            <EditText label="Street address" defaultValue={a.address ?? ""} onSave={(v) => save({ address: v || null })} />
+            <EditText label="City" defaultValue={a.city ?? ""} onSave={(v) => save({ city: v || null })} />
+            <EditText label="Resident state" defaultValue={a.resident_state ?? a.state ?? ""} onSave={(v) => save({ resident_state: v || null })} />
+            <EditText label="ZIP" defaultValue={a.zip ?? ""} onSave={(v) => save({ zip: v || null })} />
+            <EditText label="Licensing status" defaultValue={a.licensing_status ?? ""} onSave={(v) => save({ licensing_status: v || null })} />
+            <EditDateTimeField label="Next follow-up" defaultValue={isoToLocalInput(a.next_follow_up_at)} onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })} />
+          </div>
+          <p className="p-muted mt-3 text-[12px]">Changes save when you leave each field.</p>
+        </Modal>
+      )}
+      {adminOpen === "assign" && (
+        <Modal title="Recruiter, upline & priority" onClose={() => setAdminOpen(null)}>
+          <div className="space-y-3">
+            <EditSelectField label="Priority" value={priority ?? ""} onChange={(v) => save({ priority: v || "normal" })}>
+              <option value="">Not set</option>
+              {PRIORITIES.map((p) => <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>)}
+            </EditSelectField>
+            <EditSelectField label="Recruiter" value={a.assigned_recruiter_id ?? ""} onChange={(v) => save({ assigned_recruiter_id: v || null })}>
+              <option value="">— none —</option>
+              {(usersQ.data?.users ?? []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </EditSelectField>
+            {hierarchyQ.data?.canManage ? (
+              <EditSelectField
+                label="Upline"
+                value={a.upline_override_id ?? ""}
+                onChange={async (v) => {
+                  try {
+                    await changeUplineFn({ data: { id: applicantId, kind: "applicant", upline_id: v || null } });
+                    invalidate();
+                    qc.invalidateQueries({ queryKey: ["org"] });
+                    qc.invalidateQueries({ queryKey: ["agentlink"] });
+                    notify.success("Upline updated");
+                  } catch (error) { notify.error("Could not change upline", error instanceof Error ? error.message : "Please try again."); }
+                }}
+              >
+                <option value="">Automatic — {leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "nearest leader"}</option>
+                {hierarchyQ.data.leaders.map((leader) => <option key={leader.id} value={leader.id}>{leader.name}</option>)}
+              </EditSelectField>
+            ) : (
+              <div><div className="p-label mb-1">Upline</div><span className="p-body">{uplineName ?? "— none —"}</span></div>
+            )}
+          </div>
+        </Modal>
+      )}
+      {adminOpen === "interview" && (
+        <Modal title="Interview status" description="Booking through the calendar updates this automatically; use these for a manual booking." onClose={() => setAdminOpen(null)}>
+          <div className="flex flex-wrap gap-2">
+            <OverviewToggle label="Scheduled" active={!!a.overview_scheduled_at} onToggle={(v) => onOverview("scheduled", v)} />
+            <OverviewToggle label="Completed" active={!!a.overview_completed_at} onToggle={(v) => onOverview("completed", v)} />
+          </div>
+        </Modal>
+      )}
+      {adminOpen === "exam" && (
+        <Modal title="State exam" onClose={() => setAdminOpen(null)} width={620}>
+          <StateExamCard applicant={a} onDone={invalidate} />
+        </Modal>
+      )}
+      {adminOpen === "followup" && (
+        <Modal title="Pre-licensing follow-up" onClose={() => setAdminOpen(null)}>
+          <FollowUpCard applicantId={applicantId} onSent={invalidate} />
+        </Modal>
+      )}
       {promoteOpen && (
         <PromoteModal applicant={a} onClose={() => setPromoteOpen(false)} onDone={invalidate} />
       )}
@@ -962,18 +863,74 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
+function InfoSection({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="px-4 py-3.5">
+      <div className="mb-2.5 flex items-center justify-between gap-3">
+        <h3 className="text-[13px] font-semibold">{title}</h3>
+        {action}
+      </div>
+      <div className="space-y-2">{children}</div>
+    </section>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-[13px]">
+      <div className="p-muted">{label}</div>
+      <div className="min-w-0 break-words">{value === null || value === undefined || value === "" ? <span className="p-muted">—</span> : value}</div>
+    </div>
+  );
+}
+
+function MoreMenu({ items }: { items: { label: string; onClick: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+  return (
+    <div className="relative shrink-0">
+      <Button variant="ghost" size="sm" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <MoreHorizontal size={16} aria-hidden />
+      </Button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden />
+          <div role="menu" className="p-panel absolute right-0 z-20 mt-1 w-60 py-1 shadow-lg">
+            {items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                className="p-focus block w-full px-3 py-2 text-left text-[13px] hover:bg-[var(--p-hover)]"
+                onClick={() => { setOpen(false); it.onClick(); }}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function QuickAction({ href, label, icon, onClick }: { href?: string; label: string; icon?: React.ReactNode; onClick?: () => void }) {
   if (!href) {
     return (
-      <Button variant="secondary" size="sm" disabled title={`No phone number on file`}>
+      <Button className="w-full" variant="secondary" size="sm" disabled title={`No phone number on file`}>
         {icon}
         {label}
       </Button>
     );
   }
   return (
-    <a href={href} onClick={onClick} className="p-focus rounded-[10px]">
-      <Button variant="secondary" size="sm" tabIndex={-1}>
+    <a href={href} onClick={onClick} className="p-focus block rounded-[10px]">
+      <Button className="w-full" variant="secondary" size="sm" tabIndex={-1}>
         {icon}
         {label}
       </Button>
