@@ -316,6 +316,15 @@ export function ApplicantRecord({
               </span>
             );
           })()}
+          <div className="w-auto">
+            <Select className="w-auto" aria-label="Stage" value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""} onChange={(e) => onStage(e.target.value)}>
+              {(data?.stages ?? []).map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+              <option value="declined">Not Hired / Declined</option>
+              <option value="independent">Hired – Independent (InsuraCloud)</option>
+            </Select>
+          </div>
           <Select
             className="ml-auto w-auto"
             aria-label="Priority"
@@ -328,11 +337,40 @@ export function ApplicantRecord({
         </div>
 
         {/* At-a-glance summary */}
-        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-5">
+        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-4">
           <div className="min-w-0"><div className="p-label mb-0.5">License</div><div className="truncate font-medium">{a.licensed ? "Licensed" : "Not licensed yet"}</div></div>
-          <div className="min-w-0"><div className="p-label mb-0.5">Recruiter</div><div className="truncate font-medium">{usersQ.data?.users.find((u) => u.id === a.assigned_recruiter_id)?.name ?? "—"}</div></div>
-          <div className="min-w-0"><div className="p-label mb-0.5">Upline</div><div className="truncate font-medium">{leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "—"}</div></div>
-          <div className="min-w-0"><div className="p-label mb-0.5">Age</div><div className="truncate font-medium">{a.date_of_birth && applicantAge(a.date_of_birth) !== null ? `${applicantAge(a.date_of_birth)}${routesToInsuraCloud(a.date_of_birth) ? " · Independent route" : ""}` : "—"}</div></div>
+          <div className="min-w-0">
+            <EditSelectField
+              label="Recruiter"
+              value={a.assigned_recruiter_id ?? ""}
+              onChange={(v) => save({ assigned_recruiter_id: v || null })}
+            >
+              <option value="">— none —</option>
+              {(usersQ.data?.users ?? []).map((u) => (
+                <option key={u.id} value={u.id}>{u.name}</option>
+              ))}
+            </EditSelectField>
+          </div>
+          <div className="min-w-0">
+              <div className="p-label mb-1">Upline</div>
+              {hierarchyQ.data?.canManage ? <Select
+                value={a.upline_override_id ?? ""}
+                onChange={async (e) => {
+                  try {
+                    await changeUplineFn({ data: { id: applicantId, kind: "applicant", upline_id: e.target.value || null } });
+                    invalidate();
+                    qc.invalidateQueries({ queryKey: ["org"] });
+                    qc.invalidateQueries({ queryKey: ["agentlink"] });
+                    notify.success("Upline updated");
+                  } catch (error) { notify.error("Could not change upline", error instanceof Error ? error.message : "Please try again."); }
+                }}>
+                <option value="">Automatic — {leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "nearest leader"}</option>
+                {hierarchyQ.data.leaders.map((leader) => <option key={leader.id} value={leader.id}>{leader.name}</option>)}
+              </Select> : <span className="p-body">
+                {leadersQ.isPending ? "Loading…" :
+                  leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "— none —"}
+              </span>}
+            </div>
           <div className="min-w-0"><div className="p-label mb-0.5">In this stage</div><div className="truncate font-medium">{a.stage_entered_at ? `${Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000))} days` : "—"}</div></div>
         </div>
         {(() => {
@@ -354,7 +392,14 @@ export function ApplicantRecord({
           );
         })()}
 
-        {/* Quick actions */}
+        {/* Contact strip */}
+        <div className="p-panel space-y-3 px-4 py-3.5">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
+            <div className="min-w-0"><div className="p-label mb-0.5">Phone</div><div className="truncate font-medium">{a.phone ? formatPhone(a.phone) : "—"}</div></div>
+            <div className="min-w-0"><div className="p-label mb-0.5">Email</div><div className="truncate font-medium">{a.email ?? "—"}</div></div>
+            <div className="min-w-0"><div className="p-label mb-0.5">Location</div><div className="truncate font-medium">{[a.city, a.resident_state ?? a.state].filter(Boolean).join(", ") || "—"}</div></div>
+            <div className="min-w-0"><div className="p-label mb-0.5">Licensing</div><div className="truncate font-medium">{a.licensing_status || (a.licensed ? "Licensed" : "Not licensed yet")}</div></div>
+          </div>
         <div className="flex flex-wrap gap-1.5">
           <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `tel:${phoneHref(a.phone)}` : undefined} label="Call" icon={<Phone size={14} aria-hidden />} />
           <QuickAction onClick={markContacted} href={phoneHref(a.phone) ? `sms:${phoneHref(a.phone)}` : undefined} label="Text" icon={<MessageSquare size={14} aria-hidden />} />
@@ -367,10 +412,11 @@ export function ApplicantRecord({
           {a.phone && <CopyButton value={formatPhone(a.phone)} label="Copy phone" />}
           {a.email && <CopyButton value={a.email} label="Copy email" />}
         </div>
-        <div className="p-muted -mt-2 text-[12.5px]">
+          <div className="p-muted text-[12.5px]">
           {a.last_contacted_at
             ? (() => { const d = Math.max(0, Math.floor((Date.now() - new Date(a.last_contacted_at).getTime()) / 86400000)); return d === 0 ? "Last contacted today" : `Last contacted ${d} day${d === 1 ? "" : "s"} ago`; })()
             : "Never contacted"}
+          </div>
         </div>
 
         <Tabs
@@ -387,47 +433,31 @@ export function ApplicantRecord({
         />
 
         {tab === "overview" && (
-        <div className="space-y-4">
-        <Panel title="Interview">
-          {a.scheduled_event_start || a.overview_scheduled_at ? (
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[13.5px]">
-              <div className="min-w-0">
-                <div className="font-medium">{new Date(a.scheduled_event_start ?? a.overview_scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
-                {a.overview_completed_at && <div className="p-muted text-[12.5px]">Completed {new Date(a.overview_completed_at).toLocaleDateString()}</div>}
-              </div>
-              {a.confirmation_token && !a.overview_completed_at && (
-                <a className="p-focus rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
-                  <Button variant="secondary" size="sm" tabIndex={-1}>Reschedule</Button>
-                </a>
-              )}
-            </div>
-          ) : (
-            <p className="p-body p-muted">No interview booked.</p>
-          )}
-        </Panel>
-        {(data?.activities ?? []).length > 0 && (
-          <Panel title="Recent activity" actions={<Button variant="ghost" size="sm" onClick={() => setTab("activity")}>See all</Button>}>
-            <ul className="space-y-2 text-[13px]">
-              {(data?.activities ?? []).slice(0, 3).map((act: any) => (
-                <li key={act.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                  <span className="min-w-0 truncate"><span className="font-medium">{eventLabel(act.event_type)}</span>{act.summary ? ` — ${act.summary}` : ""}</span>
-                  <span className="p-muted shrink-0">{new Date(act.created_at).toLocaleDateString()}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
-        )}
-        <Panel title="Application">
+        <div className={variant === "page" ? "grid items-start gap-4 lg:grid-cols-2" : "grid gap-4"}>
+        <div className="order-2 min-w-0 space-y-4 lg:order-1">
+        <Panel title="Application & background">
           <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
             <div><div className="p-label mb-1">US citizen or work authorized</div>{a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : "—"}</div>
             <div><div className="p-label mb-1">Licensed</div>{a.licensed ? "Yes" : "No"}</div>
-            <div><div className="p-label mb-1">Date of birth</div>{a.date_of_birth ? `${new Date(`${a.date_of_birth}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${applicantAge(a.date_of_birth) !== null ? ` (age ${applicantAge(a.date_of_birth)})` : ""}` : "—"}</div>
+            <div key={a.updated_at}>
+              <EditText label="Date of birth" type="date" defaultValue={a.date_of_birth ?? ""} onSave={(v) => save({ date_of_birth: v || null })} />
+              <div className="p-muted mt-1 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+                {a.date_of_birth && applicantAge(a.date_of_birth) !== null ? <span>{applicantAge(a.date_of_birth)} years old</span> : <span>Age unknown</span>}
+                {a.date_of_birth && routesToInsuraCloud(a.date_of_birth) && <Badge tone="amber">36+ · Independent route</Badge>}
+              </div>
+            </div>
             <div><div className="p-label mb-1">How they found us</div>{({ referral_link: "Referral link", manual: "Named a recruiter", self: "On their own" } as Record<string, string>)[a.referral_source] ?? a.referral_source ?? "—"}</div>
             <div><div className="p-label mb-1">Referred by</div>{data?.referringRecruiterName ?? a.referred_by_name ?? "—"}</div>
             <div><div className="p-label mb-1">Watched video</div>{a.vsl_watched_at ? new Date(a.vsl_watched_at).toLocaleDateString() : "Not yet"}</div>
             {a.referral_landing_url && <div className="min-w-0 sm:col-span-2"><div className="p-label mb-1">Landing page</div><span className="block truncate">{a.referral_landing_url}</span></div>}
             <div><div className="p-label mb-1">Applied</div>{new Date(a.created_at).toLocaleDateString()}</div>
           </div>
+          {a.why_text && (
+            <div className="mt-4">
+              <div className="p-label mb-1">Why Vantage</div>
+              <p className="p-body leading-relaxed whitespace-pre-wrap">{a.why_text}</p>
+            </div>
+          )}
         </Panel>
         {(a as any).applicant_type === "agency" && (
           <Panel title="Agency application">
@@ -457,17 +487,12 @@ export function ApplicantRecord({
           </Panel>
         )}
         {/* Editable contact + licensing */}
-        <Panel title="Contact & licensing">
+        <Panel title="Contact details">
           <div key={a.updated_at} className="grid gap-3 sm:grid-cols-2">
             <EditText label="First name" defaultValue={a.first_name ?? ""} onSave={(v) => save({ first_name: v })} />
             <EditText label="Last name" defaultValue={a.last_name ?? ""} onSave={(v) => save({ last_name: v })} />
             <EditText label="Email" type="email" defaultValue={a.email ?? ""} onSave={(v) => save({ email: v })} />
             <EditText label="Phone" defaultValue={formatPhone(a.phone)} onSave={(v) => save({ phone: v ? formatPhone(v) : null })} />
-            <EditText label="Date of birth" type="date" defaultValue={a.date_of_birth ?? ""} onSave={(v) => save({ date_of_birth: v || null })} />
-            <div>
-              <div className="p-label mb-1">Age</div>
-              <span className="p-body">{a.date_of_birth && applicantAge(a.date_of_birth) !== null ? `${applicantAge(a.date_of_birth)} years old` : "—"}</span>
-            </div>
             <EditText label="Street address" defaultValue={a.address ?? ""} onSave={(v) => save({ address: v || null })} />
             <EditText label="ZIP" defaultValue={a.zip ?? ""} onSave={(v) => save({ zip: v || null })} />
             <EditText label="City" defaultValue={a.city ?? ""} onSave={(v) => save({ city: v || null })} />
@@ -489,78 +514,46 @@ export function ApplicantRecord({
                 <span className="p-body text-[var(--p-muted)]">—</span>
               )}
             </div>
-            <div>
-              <div className="p-label mb-1">Watched VSL</div>
-              {(a as { vsl_watched_at?: string | null }).vsl_watched_at ? (
-                <span className="p-body text-[var(--p-gold)]">
-                  ✓ {new Date((a as { vsl_watched_at: string }).vsl_watched_at).toLocaleDateString()}
-                </span>
-              ) : (
-                <span className="p-body text-[var(--p-muted)]">Not yet</span>
+          </div>
+        </Panel>
+
+        </div>
+        <div className="order-1 min-w-0 space-y-4 lg:order-2">
+        <Panel title="Interview">
+          {a.scheduled_event_start || a.overview_scheduled_at ? (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[13.5px]">
+              <div className="min-w-0">
+                <div className="font-medium">{new Date(a.scheduled_event_start ?? a.overview_scheduled_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
+                {a.overview_completed_at && <div className="p-muted text-[12.5px]">Completed {new Date(a.overview_completed_at).toLocaleDateString()}</div>}
+              </div>
+              {a.confirmation_token && !a.overview_completed_at && (
+                <a className="p-focus rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
+                  <Button variant="secondary" size="sm" tabIndex={-1}>Reschedule</Button>
+                </a>
               )}
             </div>
-            <EditSelectField label="Stage" value={a.recruiting_status === "declined" || a.recruiting_status === "independent" ? a.recruiting_status : a.current_stage_id ?? ""} onChange={(v) => onStage(v)}>
-              {(data?.stages ?? []).map((s) => (
-                <option key={s.id} value={s.id}>{s.name}</option>
-              ))}
-              <option value="declined">Not Hired / Declined</option>
-              <option value="independent">Hired – Independent (InsuraCloud)</option>
-            </EditSelectField>
-            <EditSelectField
-              label="Recruiter"
-              value={a.assigned_recruiter_id ?? ""}
-              onChange={(v) => save({ assigned_recruiter_id: v || null })}
-            >
-              <option value="">— none —</option>
-              {(usersQ.data?.users ?? []).map((u) => (
-                <option key={u.id} value={u.id}>{u.name}</option>
-              ))}
-            </EditSelectField>
-            <div>
-              <div className="p-label mb-1">Upline</div>
-              {hierarchyQ.data?.canManage ? <Select
-                value={a.upline_override_id ?? ""}
-                onChange={async (e) => {
-                  try {
-                    await changeUplineFn({ data: { id: applicantId, kind: "applicant", upline_id: e.target.value || null } });
-                    invalidate();
-                    qc.invalidateQueries({ queryKey: ["org"] });
-                    qc.invalidateQueries({ queryKey: ["agentlink"] });
-                    notify.success("Upline updated");
-                  } catch (error) { notify.error("Could not change upline", error instanceof Error ? error.message : "Please try again."); }
-                }}>
-                <option value="">Automatic — {leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "nearest leader"}</option>
-                {hierarchyQ.data.leaders.map((leader) => <option key={leader.id} value={leader.id}>{leader.name}</option>)}
-              </Select> : <span className="p-body">
-                {leadersQ.isPending ? "Loading…" :
-                  leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "— none —"}
-              </span>}
-            </div>
-            <EditDateTimeField
+          ) : (
+            <p className="p-body p-muted">No interview booked.</p>
+          )}
+        </Panel>
+        {/* Upcoming follow-up */}
+        <Panel title="Follow-up">
+          <div key={a.updated_at} className="space-y-3">
+          <EditDateTimeField
               label="Next follow-up"
               defaultValue={isoToLocalInput(a.next_follow_up_at)}
               onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })}
             />
-          </div>
-          {a.why_text && (
-            <div className="mt-4">
-              <div className="p-label mb-1">Why Vantage</div>
-              <p className="p-body leading-relaxed whitespace-pre-wrap">{a.why_text}</p>
-            </div>
-          )}
-        </Panel>
-
-        {/* Upcoming follow-up */}
-        {followUp && (
-          <Panel title="Upcoming follow-up">
+          {followUp && (
             <div className="flex items-center gap-2">
               <Badge tone={followUp.getTime() < Date.now() ? "red" : "amber"}>
                 {followUp.getTime() < Date.now() ? "Overdue" : "Scheduled"}
               </Badge>
               <span className="p-body">{followUp.toLocaleString()}</span>
             </div>
-          </Panel>
-        )}
+          )}
+          </div>
+        </Panel>
 
         {/* State exam */}
         <StateExamCard applicant={a} onDone={invalidate} />
@@ -631,6 +624,18 @@ export function ApplicantRecord({
 
         <FollowUpCard applicantId={applicantId} onSent={invalidate} />
 
+        {(data?.activities ?? []).length > 0 && (
+          <Panel title="Recent activity" actions={<Button variant="ghost" size="sm" onClick={() => setTab("activity")}>See all</Button>}>
+            <ul className="space-y-2 text-[13px]">
+              {(data?.activities ?? []).slice(0, 3).map((act: any) => (
+                <li key={act.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                  <span className="min-w-0 truncate"><span className="font-medium">{eventLabel(act.event_type)}</span>{act.summary ? ` — ${act.summary}` : ""}</span>
+                  <span className="p-muted shrink-0">{new Date(act.created_at).toLocaleDateString()}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
         {/* Add note */}
         <Panel title="Add a note">
           <Textarea
@@ -649,6 +654,7 @@ export function ApplicantRecord({
             Add note
           </Button>
         </Panel>
+        </div>
         </div>
         )}
 
