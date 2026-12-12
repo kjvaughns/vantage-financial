@@ -4,6 +4,7 @@ import { changeUpline, getHierarchyOptions } from "@/lib/hierarchy.functions";
 import { agencyDetailLines } from "@/lib/agency-questions";
 import { Link } from "@tanstack/react-router";
 import { formatPhone, phoneHref } from "@/lib/phone";
+import { applicantAge, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 import { instagramLabel, instagramUrl } from "@/lib/instagram";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -300,10 +301,11 @@ export function ApplicantRecord({
         </div>
 
         {/* At-a-glance summary */}
-        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-4">
+        <div className="p-panel grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3.5 text-[13px] sm:grid-cols-5">
           <div className="min-w-0"><div className="p-label mb-0.5">License</div><div className="truncate font-medium">{a.licensed ? "Licensed" : "Not licensed yet"}</div></div>
           <div className="min-w-0"><div className="p-label mb-0.5">Recruiter</div><div className="truncate font-medium">{usersQ.data?.users.find((u) => u.id === a.assigned_recruiter_id)?.name ?? "—"}</div></div>
           <div className="min-w-0"><div className="p-label mb-0.5">Upline</div><div className="truncate font-medium">{leadersQ.data?.users.find((u) => u.id === a.assigned_manager_id)?.name ?? "—"}</div></div>
+          <div className="min-w-0"><div className="p-label mb-0.5">Age</div><div className="truncate font-medium">{a.date_of_birth && applicantAge(a.date_of_birth) !== null ? `${applicantAge(a.date_of_birth)}${routesToInsuraCloud(a.date_of_birth) ? " · Independent route" : ""}` : "—"}</div></div>
           <div className="min-w-0"><div className="p-label mb-0.5">In this stage</div><div className="truncate font-medium">{a.stage_entered_at ? `${Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000))} days` : "—"}</div></div>
         </div>
         {(() => {
@@ -386,6 +388,13 @@ export function ApplicantRecord({
             <EditText label="Last name" defaultValue={a.last_name ?? ""} onSave={(v) => save({ last_name: v })} />
             <EditText label="Email" type="email" defaultValue={a.email ?? ""} onSave={(v) => save({ email: v })} />
             <EditText label="Phone" defaultValue={formatPhone(a.phone)} onSave={(v) => save({ phone: v ? formatPhone(v) : null })} />
+            <EditText label="Date of birth" type="date" defaultValue={a.date_of_birth ?? ""} onSave={(v) => save({ date_of_birth: v || null })} />
+            <div>
+              <div className="p-label mb-1">Age</div>
+              <span className="p-body">{a.date_of_birth && applicantAge(a.date_of_birth) !== null ? `${applicantAge(a.date_of_birth)} years old` : "—"}</span>
+            </div>
+            <EditText label="Street address" defaultValue={a.address ?? ""} onSave={(v) => save({ address: v || null })} />
+            <EditText label="ZIP" defaultValue={a.zip ?? ""} onSave={(v) => save({ zip: v || null })} />
             <EditText label="City" defaultValue={a.city ?? ""} onSave={(v) => save({ city: v || null })} />
             <EditText label="Resident state" defaultValue={a.resident_state ?? a.state ?? ""} onSave={(v) => save({ resident_state: v || null })} />
             <EditText label="NPN" defaultValue={a.npn ?? ""} onSave={(v) => save({ npn: v || null })} />

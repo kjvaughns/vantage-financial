@@ -1,3 +1,4 @@
+import { applicantAge } from "@/lib/applicant-birth-date";
 import { createServerFn } from "@tanstack/react-start";
 import { routesToInsuraCloud } from "./applicant-birth-date";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -1118,6 +1119,14 @@ export const updateApplicant = createServerFn({ method: "POST" })
         phone: z.string().trim().max(40).nullable().optional(),
         city: z.string().trim().max(120).nullable().optional(),
         state: z.string().trim().max(60).nullable().optional(),
+        address: z.string().trim().max(200).nullable().optional(),
+        zip: z.string().trim().max(20).nullable().optional(),
+        date_of_birth: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .refine((v) => applicantAge(v) !== null, "Enter a valid date of birth")
+          .nullable()
+          .optional(),
         ...examFields,
         licensing_status: z.string().trim().max(60).nullable().optional(),
         recruiting_status: z.enum(RECRUITING_STATUSES).optional(),
