@@ -433,8 +433,8 @@ export function ApplicantRecord({
         />
 
         {tab === "overview" && (
-        <div className={variant === "page" ? "grid items-start gap-4 lg:grid-cols-2" : "grid gap-4"}>
-        <div className="order-2 min-w-0 space-y-4 lg:order-1">
+        <div className="@container"><div className="grid items-start gap-4 @lg:grid-cols-2">
+        <div className="order-2 min-w-0 space-y-4 @lg:order-1">
         <Panel title="Application & background">
           <div className="grid gap-3 text-[13.5px] sm:grid-cols-2">
             <div><div className="p-label mb-1">US citizen or work authorized</div>{a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : "—"}</div>
@@ -518,7 +518,7 @@ export function ApplicantRecord({
         </Panel>
 
         </div>
-        <div className="order-1 min-w-0 space-y-4 lg:order-2">
+        <div className="order-1 min-w-0 space-y-4 @lg:order-2">
         <Panel title="Interview">
           {a.scheduled_event_start || a.overview_scheduled_at ? (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 text-[13.5px]">
@@ -654,6 +654,7 @@ export function ApplicantRecord({
             Add note
           </Button>
         </Panel>
+        </div>
         </div>
         </div>
         )}
