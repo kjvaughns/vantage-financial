@@ -101,7 +101,7 @@ const applicantTemplates: EmailTemplateDef[] = [
       ctaLabel: "Start my InsuraCloud setup",
       ctaUrl: "https://insuracloud.ai/join/agency/0c079786a91cf4fc40cd282bc09fda48",
       secondaryCtaLabel: "Join the InsuraCloud Discord",
-      secondaryCtaUrl: "https://discord.gg/nsHqr2PEun",
+      secondaryCtaUrl: "https://discord.gg/VF6FWTRn7h",
       note: "Questions? Just reply to this email.",
     },
   }),
