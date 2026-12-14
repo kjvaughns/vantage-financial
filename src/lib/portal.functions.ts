@@ -1144,6 +1144,7 @@ export const updateApplicant = createServerFn({ method: "POST" })
           .optional(),
         ...examFields,
         licensing_status: z.string().trim().max(60).nullable().optional(),
+        licensed: z.boolean().optional(),
         recruiting_status: z.enum(RECRUITING_STATUSES).optional(),
         assigned_recruiter_id: z.string().uuid().nullable().optional(),
         referred_by_profile_id: z.string().uuid().nullable().optional(),

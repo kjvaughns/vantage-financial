@@ -595,7 +595,15 @@ export function ApplicantRecord({
             <EditText label="City" defaultValue={a.city ?? ""} onSave={(v) => save({ city: v || null })} />
             <EditText label="Resident state" defaultValue={a.resident_state ?? a.state ?? ""} onSave={(v) => save({ resident_state: v || null })} />
             <EditText label="ZIP" defaultValue={a.zip ?? ""} onSave={(v) => save({ zip: v || null })} />
-            <EditText label="Licensing status" defaultValue={a.licensing_status ?? ""} onSave={(v) => save({ licensing_status: v || null })} />
+            <EditSelectField
+              label="Licensing status"
+              value={a.licensing_status || (a.licensed ? "licensed" : "")}
+              onChange={(v) => save({ licensing_status: v || null, licensed: v === "licensed" })}
+            >
+              <option value="">Not set</option>
+              <option value="unlicensed">Unlicensed</option>
+              <option value="licensed">Licensed</option>
+            </EditSelectField>
             <EditDateTimeField label="Next follow-up" defaultValue={isoToLocalInput(a.next_follow_up_at)} onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })} />
           </div>
           <p className="p-muted mt-3 text-[12px]">Changes save when you leave each field.</p>
