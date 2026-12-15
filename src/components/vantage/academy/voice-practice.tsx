@@ -95,12 +95,11 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     }
     if (event.type === "app.closed") void qc.invalidateQueries({ queryKey: ["voice-practice"] });
   };
-  const voice = useLiveVoice({ onEvent: handleEvent, onStreams: (mic: MediaStream, playback: MediaStream) => recording.capture(mic, playback, session.current?.attemptId ?? null) });
+  const voice = useLiveVoice({ onEvent: handleEvent, onStream: (stream: MediaStream) => recording.capture(stream, session.current?.attemptId ?? null) });
   const active = ["connecting", "connected", "stopping"].includes(voice.status);
   useEffect(() => {
     if (client) clientCard.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, [client]);
-  useEffect(() => { if (recording.error && active) voice.stop(); }, [recording.error, active, voice.stop]);
   useEffect(() => {
     if (voice.status !== "connected") return;
     const started = Date.now();

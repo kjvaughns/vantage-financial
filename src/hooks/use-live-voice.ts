@@ -7,19 +7,28 @@ type VoiceState = { status: "idle" | "connecting" | "connected" | "stopping" | "
 const initial: VoiceState = { status: "idle", error: null, hasConnected: false, finalized: null, muted: false, playbackBlocked: false };
 
 // Pinned ElevenLabs browser SDK exposes processed input/output controllers at runtime.
-// Tap their analysers rather than re-decoding PCM or recording speaker output twice.
-function captureStreams(conversation: Conversation): { microphone: MediaStream; playback: MediaStream; release: () => void } {
+// Mix in the SDK's existing output context: a third AudioContext can be interrupted by mobile browsers mid-call.
+export function captureStreams(conversation: Conversation): { stream: MediaStream; release: () => void } {
   const controllers = conversation as unknown as { input?: { getAnalyser(): AnalyserNode | undefined }; output?: { getAnalyser(): AnalyserNode | undefined } };
   const input = controllers.input?.getAnalyser();
   const output = controllers.output?.getAnalyser();
   if (!input || !output) throw new Error("This browser couldn't capture both voices. Try Chrome or Safari.");
-  const micDestination = (input.context as AudioContext).createMediaStreamDestination();
-  const prospectDestination = (output.context as AudioContext).createMediaStreamDestination();
-  input.connect(micDestination); output.connect(prospectDestination);
-  return { microphone: micDestination.stream, playback: prospectDestination.stream, release: () => { try { input.disconnect(micDestination); output.disconnect(prospectDestination); } catch { /* SDK may already have closed its contexts. */ } micDestination.stream.getTracks().forEach(t => t.stop()); prospectDestination.stream.getTracks().forEach(t => t.stop()); } };
+  const inputContext = input.context as AudioContext;
+  const outputContext = output.context as AudioContext;
+  const micDestination = inputContext.createMediaStreamDestination();
+  const mixedDestination = outputContext.createMediaStreamDestination();
+  const microphoneSource = outputContext.createMediaStreamSource(micDestination.stream);
+  input.connect(micDestination);
+  microphoneSource.connect(mixedDestination);
+  output.connect(mixedDestination);
+  return { stream: mixedDestination.stream, release: () => {
+    try { input.disconnect(micDestination); microphoneSource.disconnect(); output.disconnect(mixedDestination); } catch { /* SDK may already have closed its contexts. */ }
+    micDestination.stream.getTracks().forEach(t => t.stop());
+    mixedDestination.stream.getTracks().forEach(t => t.stop());
+  } };
 }
 
-export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?: (event: LiveEvent) => void | Promise<void>; onStreams?: (microphone: MediaStream, playback: MediaStream) => void } = {}) {
+export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?: (event: LiveEvent) => void | Promise<void>; onStream?: (recording: MediaStream) => void } = {}) {
   const latest = useRef(options); latest.current = options;
   const mounted = useRef(true);
   const session = useRef<Conversation | null>(null);
@@ -72,8 +81,8 @@ export function useLiveVoice(options: { url?: string; ticket?: string; onEvent?:
           signedUrl: url.href, connectionType: "websocket", dynamicVariables: { vantage_ticket: ticket ?? latest.current.ticket ?? "" },
           onConversationCreated: current => {
             session.current = current;
-            const streams = captureStreams(current); cleanup.current = streams.release;
-            latest.current.onStreams?.(streams.microphone, streams.playback);
+            const captured = captureStreams(current); cleanup.current = captured.release;
+            latest.current.onStream?.(captured.stream);
           },
           onConnect: () => {
             if (!mounted.current || stopping.current) return;
