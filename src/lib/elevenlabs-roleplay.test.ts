@@ -36,11 +36,44 @@ describe("ElevenLabs prospect roleplay", () => {
       const sc = createProspectScenario({ difficulty: "advanced" } as never);
       expect(ADVANCED_INTRO_REACTIONS).toContain(sc.introReaction);
       expect(ADVANCED_PERSONALITIES).toContain(sc.personality);
-      expect(["confused", "scam_wary", "burned_before"]).toContain(sc.advancedDisposition);
+      expect(sc.advancedDisposition).toBe(sc.storyline.id);
       if (sc.advancedDisposition) dispositions.add(sc.advancedDisposition);
       expect(publicProspectClient(sc)).not.toHaveProperty("advancedDisposition");
     }
-    expect(dispositions.size).toBe(3);
+    expect(dispositions.size).toBe(8);
+  });
+  it("draws a different storyline, objections and twist for every difficulty", () => {
+    for (const difficulty of ["beginner", "intermediate", "advanced"] as const) {
+      const storylines = new Set<string>();
+      const plans = new Set<string>();
+      for (let i = 0; i < 200; i++) {
+        const sc = createProspectScenario({ difficulty } as never);
+        storylines.add(sc.storyline.id);
+        plans.add(sc.objectionPlan.join("|"));
+        expect(new Set(sc.objectionPlan).size).toBe(sc.objectionPlan.length);
+        expect(sc.twist).toBeTruthy();
+      }
+      expect(storylines.size).toBeGreaterThanOrEqual(6);
+      expect(plans.size).toBeGreaterThan(100);
+    }
+  });
+  it("never repeats a storyline the trainee just played", () => {
+    for (let i = 0; i < 100; i++) {
+      const sc = createProspectScenario({ difficulty: "advanced" } as never, new Date(), { avoidStorylines: ["confused", "scam_wary", "burned_before"] });
+      expect(["confused", "scam_wary", "burned_before"]).not.toContain(sc.storyline.id);
+    }
+  });
+  it("makes Advanced the hardest: most objections, rude throughout and a short fuse", async () => {
+    const { getProspectBehaviorInstructions } = await import("./prospect-rules.server");
+    const count = (difficulty: "beginner" | "intermediate" | "advanced") => createProspectScenario({ difficulty } as never).objectionPlan.length;
+    expect(count("advanced")).toBeGreaterThan(count("intermediate"));
+    expect(count("intermediate")).toBeGreaterThan(count("beginner"));
+    expect(count("advanced")).toBeGreaterThanOrEqual(10);
+    const advanced = getProspectBehaviorInstructions("advanced");
+    expect(advanced).toMatch(/RUDE, SNAPPY and IMPATIENT from the first word to the last/);
+    expect(advanced).toMatch(/You never turn friendly/);
+    expect(advanced).toMatch(/handles two objections in a row badly/);
+    expect(advanced).not.toMatch(/Your terrible attitude comes from CONFUSION/);
   });
   it("enables provider-native end_call for real hangups", () => {
     expect(prospectModelConfig().built_in_tools.end_call.params.system_tool_type).toBe("end_call");

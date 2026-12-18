@@ -22,6 +22,18 @@ export async function assertRoleplayAccess(client: SupabaseClient<Database>, pro
   return day;
 }
 
+/** Storylines from this trainee's latest calls at the same difficulty, so the next call draws a different one. */
+async function recentStorylines(admin: SupabaseClient<Database>, profileId: string, difficulty: string): Promise<string[]> {
+  const { data: attempts } = await admin.from("training_roleplay_attempts").select("id").eq("profile_id", profileId).eq("difficulty", difficulty).order("created_at", { ascending: false }).limit(4);
+  const ids = (attempts ?? []).map(row => row.id);
+  if (!ids.length) return [];
+  const { data: tickets } = await admin.from("training_voice_tickets").select("persona").in("attempt_id", ids);
+  return (tickets ?? []).flatMap(row => {
+    const id = (row.persona as { storyline?: { id?: unknown } } | null)?.storyline?.id;
+    return typeof id === "string" ? [id] : [];
+  });
+}
+
 export async function prepareRoleplay(client: SupabaseClient<Database>, profileId: string, raw: unknown) {
   const data = roleplaySetupSchema.parse(raw);
   const day = await assertRoleplayAccess(client, profileId, data.dayId, data.practiceOnly);
@@ -29,7 +41,7 @@ export async function prepareRoleplay(client: SupabaseClient<Database>, profileI
   const { loadProspectLearning } = await import("./prospect-learning.server");
   const learningGuidance = await loadProspectLearning(client);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const scenario = createProspectScenario(data);
+  const scenario = createProspectScenario(data, new Date(), { avoidStorylines: await recentStorylines(supabaseAdmin, profileId, data.difficulty) });
   const ticket = crypto.randomUUID() + crypto.randomUUID();
   const { data: attempt, error } = await supabaseAdmin.from("training_roleplay_attempts").insert({ profile_id: profileId, day_id: data.dayId, practice_only: data.practiceOnly, lead_type: data.leadType, difficulty: data.difficulty, coverage: scenario.coverage }).select("id").single();
   if (error) throw new Error("Couldn't prepare voice practice.");
