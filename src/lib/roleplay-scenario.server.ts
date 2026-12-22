@@ -154,7 +154,7 @@ export function createProspectScenario(setup: RoleplaySetup, now = new Date(), o
     ...familyProfile,
     coverage,
     coverageRecall,
-    existingCoverage,
+    existingCoverage: { ...existingCoverage, ...(coverage === "with" && difficulty === "advanced" ? { policyAgeMonths: pick([8, 18, 24, 36, 72, 108]) } : {}) },
     ...medical,
     ...finances,
     leadRecall: difficulty === "advanced" ? pick(["Does not remember submitting anything", "Vaguely remembers clicking something online but denies it at first", "Remembers a form but thought it was for free VA information"]) : pick(["Remembers requesting veteran benefit information online", "Vaguely remembers a benefit information form", "Does not remember submitting information; is willing to listen"]),

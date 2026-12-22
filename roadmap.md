@@ -44,3 +44,8 @@
 - [x] Authorized leaders and admins can mark an agent's carrier terminated, preserving team-only permissions and the contract record.
 - [x] Team Coverage now refreshes automatically every 30 seconds, on window focus, and through a Refresh button.
 - [x] Five focused tests passed; signed-in admin verification confirmed imported carrier data, terminated status persistence after refresh, retained writing number, and no browser errors without changing a real agent's contract.
+
+# Advanced Needs Analysis Social gate
+- [x] Derive private expectations from the Needs Analysis drill’s actual correct need/pivot answers.
+- [x] Require accurate discovery before Advanced Social digits; align shared instructions and real end-call action.
+- [x] Rubric, composed prompt and relay checks passed; signed-in Advanced selection verified. Spoken correct/incorrect discovery calls were not exercised, so actual audible hangup behavior remains unverified.
