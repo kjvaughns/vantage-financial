@@ -46,6 +46,8 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [replaceId, setReplaceId] = useState("");
+  // Bumped on every new call and saved recording so the history jumps back to the newest attempts.
+  const [historyReset, setHistoryReset] = useState(0);
   const full = pending.length >= MAX_HOMEWORK_VERSIONS;
   const replacing = pending.some((s) => s.id === replaceId);
   const session = useRef<{ attemptId: string; profileId: string } | null>(null);
@@ -81,7 +83,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
         try { await finishFn({ data: { attemptId: current.attemptId, mime: blob.type } }); completed = true; break; }
         catch (e) { if (!(e instanceof Error) || !e.message.includes("still closing") || i === 15) throw e; await new Promise(resolve => setTimeout(resolve, 2000)); }
       }
-      if (completed) { retained.current = null; void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
+      if (completed) { retained.current = null; if (mounted.current) setHistoryReset(n => n + 1); void qc.invalidateQueries({ queryKey: ["voice-practice"] }); }
     } catch (e) { if (mounted.current) setSaveError(e instanceof Error ? e.message : "Couldn't save the recording."); }
     finally { if (mounted.current) setSaving(false); }
   };
@@ -109,6 +111,7 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   const start = async () => {
     voice.prepareAudio();
     cancelled.current = false;
+    setHistoryReset(n => n + 1);
     setPreparing(true); setClient(null); setCaptions([]); setUsage(null); setElapsed(0); setSaveError(null); retained.current = null;
     try {
       recording.prepare();
@@ -155,13 +158,12 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
     {!!captions.length && active && <details><summary className="cursor-pointer text-xs text-muted-foreground">Live transcript</summary><div className="mt-2 max-h-48 overflow-y-auto space-y-2 text-sm">{captions.map((c, i) => <p key={i}><span className="font-medium text-primary">{c.speaker}: </span>{c.text}</p>)}</div></details>}
     {saveError && <div className="space-y-2"><p role="alert" className="text-sm text-destructive">{saveError}</p><Button disabled={saving} onClick={() => { if (retained.current) void saveRecording(retained.current, session.current?.attemptId ?? null); }}><RotateCcw size={14} /> Retry saving</Button>{downloadUrl && <a href={downloadUrl} download="vantage-roleplay.webm" className={btnClass("ghost", "sm")}><Download size={14} /> Download recording</a>}</div>}
     {!practiceOnly && <div className="space-y-2 border-t border-border pt-5"><h3 className="font-semibold">04 / {isRelease ? "Submit for release review" : "Submit for homework"}</h3><p className="text-sm text-muted-foreground">Submit up to two {difficultyLabel} recordings: one If Yes (the client has coverage) and one If No (the client has no coverage). Choose the matching coverage scenario before starting each call. Practice as many times as you want and replace either submitted version while it is waiting for review.</p><Badge tone={full ? "amber" : "neutral"}>{pending.length} of 2 versions awaiting review</Badge></div>}
-    <PracticeHistory requiredDifficulty={requiredDifficulty} dayId={practiceOnly ? undefined : dayId} practiceOnly={practiceOnly} canSubmit={canSubmit && !practiceOnly} picked={picked} onSelect={setPicked} showHeading={practiceOnly} />
+    <PracticeHistory requiredDifficulty={requiredDifficulty} dayId={practiceOnly ? undefined : dayId} practiceOnly={practiceOnly} canSubmit={canSubmit && !practiceOnly} picked={picked} onSelect={setPicked} showHeading={practiceOnly} resetSignal={historyReset} />
     {picked && canSubmit && <div className="space-y-3 rounded-md border border-primary p-4">{!!pending.length && <Field label="Homework version"><Select aria-label="Homework version" value={replaceId} onChange={e => setReplaceId(e.target.value)}><option value="">{full ? "Choose a waiting version to replace" : "Add a second version"}</option>{pending.map((s, i) => <option key={s.id} value={s.id}>Replace version {i + 1} · {new Date(s.created_at).toLocaleString()}</option>)}</Select></Field>}<p className="text-sm text-muted-foreground">{replacing ? "Only this waiting version will be replaced. Your other version stays available for review." : full ? "Two versions are already waiting. Choose one to replace." : "This recording will be sent to your trainer. Unsubmitted attempts stay in your practice history."}</p><Field label="Note for your trainer (optional)"><Textarea rows={2} maxLength={2000} value={note} onChange={e => setNote(e.target.value)} /></Field><Button variant="primary" loading={submit.isPending} disabled={active || saving || (full && !replacing)} onClick={() => submit.mutate()}><Check size={14} /> {replacing ? "Replace this version" : isRelease ? "Submit for release review" : "Submit for homework"}</Button></div>}
   </section>;
 }
 
-function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, onChange, requiredDifficulty }: { requiredDifficulty: string; attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void; onChange: () => void }) {
-  useReviewPolling(attempt.review_id ?? "", attempt.review?.status ?? "done", onChange);
+function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, requiredDifficulty }: { requiredDifficulty: string; attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void }) {
   const eligible = canSubmitRoleplay({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
   const issue = roleplaySubmissionIssue({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
   const segments = attempt.transcript.map(row => ({ start: row.start, end: row.end, text: row.text, speaker: row.speaker }));
@@ -174,10 +176,24 @@ function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, o
   </article>;
 }
 
-export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked = null, onSelect = () => {}, showHeading = true, profileId, requiredDifficulty = "intermediate" }: { requiredDifficulty?: string; profileId?: string; dayId?: string | undefined; practiceOnly?: boolean | undefined; canSubmit?: boolean; picked?: string | null; onSelect?: (id: string) => void; showHeading?: boolean }) {
+function PendingAnalysis({ id, onChange, onSettled }: { id: string; onChange: () => void; onSettled: () => void }) {
+  useReviewPolling(id, "queued", onChange, onSettled);
+  return null;
+}
+
+export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked = null, onSelect = () => {}, showHeading = true, profileId, requiredDifficulty = "intermediate", resetSignal = 0 }: { resetSignal?: number; requiredDifficulty?: string; profileId?: string; dayId?: string | undefined; practiceOnly?: boolean | undefined; canSubmit?: boolean; picked?: string | null; onSelect?: (id: string) => void; showHeading?: boolean }) {
   const listFn = useServerFn(listVoicePractice);
   const [page, setPage] = useState(0);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  // A new call or saved recording always lands on the first page; staying on an older page would hide it.
+  useEffect(() => { setPage(0); }, [resetSignal]);
+  // Analyses seen on any page keep advancing after the visitor pages away, so a recording never waits unscored.
+  const [watching, setWatching] = useState<string[]>([]);
   const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page, profileId ?? "me"], queryFn: () => listFn({ data: { ...(profileId ? { profileId } : {}), ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
-  return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history">{showHeading && <h3 className="font-semibold">Practice attempts</h3>}{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts on this page.</p> : q.data.map((attempt, index) => <PracticeAttempt requiredDifficulty={requiredDifficulty} key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} onChange={() => { void q.refetch(); }} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
+  const waiting = (q.data ?? []).flatMap(a => a.review_id && a.review && a.review.status !== "done" && a.review.status !== "failed" ? [a.review_id] : []).join(",");
+  useEffect(() => {
+    const ids = waiting ? waiting.split(",") : [];
+    if (ids.length) setWatching(w => { const add = ids.filter(id => !w.includes(id)); return add.length ? [...w, ...add] : w; });
+  }, [waiting]);
+  return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history">{watching.map(id => <PendingAnalysis key={id} id={id} onChange={() => { void q.refetch(); }} onSettled={() => setWatching(w => w.filter(x => x !== id))} />)}{showHeading && <h3 className="font-semibold">Practice attempts</h3>}{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts on this page.</p> : q.data.map((attempt, index) => <PracticeAttempt requiredDifficulty={requiredDifficulty} key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
 }

@@ -62,23 +62,29 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 /** Keeps advancing a review while it's processing. */
-export function useReviewPolling(id: string | undefined, status: string | undefined, onChange: () => void) {
+export function useReviewPolling(id: string | undefined, status: string | undefined, onChange: () => void, onSettled?: () => void) {
   const advance = useServerFn(advanceReview);
   const last = useRef(status);
   useEffect(() => {
     if (!id || !status || status === "done" || status === "failed") return;
     let stop = false;
     const tick = async () => {
+      let settled = false;
       try {
         const r = await advance({ data: { id } });
         if (r.status !== last.current) {
           last.current = r.status;
           onChange();
         }
+        // Finished analyses need no further polling, even when the caller's list no longer shows them.
+        if (!stop && (r.status === "done" || r.status === "failed")) {
+          settled = true;
+          onSettled?.();
+        }
       } catch {
         /* next tick */
       }
-      if (!stop) timer = setTimeout(tick, 5000);
+      if (!stop && !settled) timer = setTimeout(tick, 5000);
     };
     let timer = setTimeout(tick, 500);
     return () => {
