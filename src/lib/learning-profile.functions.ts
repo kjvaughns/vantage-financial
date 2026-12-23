@@ -68,5 +68,13 @@ export const getLearningHistory = createServerFn({ method: "GET" }).middleware([
     }
     const result = await s.from("call_reviews").select("id,title,created_at,status,overall,summary,source", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
     if (result.error) throw new Error("Couldn't load call history.");
-    return { kind: "calls" as const, rows: result.data ?? [], count: result.count ?? 0 };
+    const reviews = result.data ?? [];
+    const labels = reviews.length ? await s.from("training_roleplay_attempts").select("review_id,starred,custom_name").eq("profile_id", owner).in("review_id", reviews.map(r => r.id)).limit(20) : { data: [], error: null };
+    if (labels.error) throw new Error("Couldn't load saved recording names and stars.");
+    const byReview = new Map((labels.data ?? []).map(a => [a.review_id, a]));
+    const rows = reviews.map(r => {
+      const label = byReview.get(r.id);
+      return { ...r, starred: label?.starred ?? false, custom_name: label?.custom_name ?? null };
+    });
+    return { kind: "calls" as const, rows, count: result.count ?? 0 };
   });
