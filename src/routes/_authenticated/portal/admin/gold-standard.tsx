@@ -188,8 +188,9 @@ function Scoring({ settings }: { settings: any }) {
   const [weights, setWeights] = useState<Record<string, number>>(() => Object.fromEntries(PILLARS.map((p) => [p.key, settings.weights?.[p.key] ?? DEFAULT_WEIGHTS[p.key]])));
   const [notes, setNotes] = useState<Record<string, string>>(() => Object.fromEntries(PILLARS.map((p) => [p.key, settings.rubric_notes?.[p.key] ?? ""])));
   const [minScore, setMinScore] = useState<string>(settings.min_score_for_approval?.toString() ?? "");
+  const [tone, setTone] = useState<string>(settings.tone_benchmark ?? "");
   const m = useMutation({
-    mutationFn: () => save({ data: { weights, rubricNotes: notes, minScore: minScore.trim() ? Math.max(0, Math.min(100, Number(minScore))) : null } }),
+    mutationFn: () => save({ data: { weights, rubricNotes: notes, minScore: minScore.trim() ? Math.max(0, Math.min(100, Number(minScore))) : null, toneBenchmark: tone } }),
     onSuccess: () => { notify.success("Scoring saved"); qc.invalidateQueries({ queryKey: KEY }); },
     onError: (e: Error) => notify.error("Couldn't save", e.message),
   });
@@ -205,6 +206,9 @@ function Scoring({ settings }: { settings: any }) {
         ))}
         <Field label="Suggested minimum Coach score for homework approval (optional)" hint="Shown to reviewers as a guide. Nothing is approved automatically.">
           <Input type="number" min={0} max={100} value={minScore} onChange={(e) => setMinScore(e.target.value)} placeholder="e.g. 70" />
+        </Field>
+        <Field label="Tone benchmark" hint="How your voice sounds in the Intro and Needs Analysis of your model calls. The coach listens to each agent's recording and compares their voice to this. Tags: (authoritative) (assertive) (concerned) (confused) (playful). Leave empty to judge tone from the words only.">
+          <Textarea rows={16} maxLength={8000} value={tone} onChange={(e) => setTone(e.target.value)} className="text-[13px]" />
         </Field>
         <div className="flex items-center gap-2"><Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Save scoring</Button><Badge>Overall = weighted average × 10</Badge></div>
       </div>

@@ -196,16 +196,39 @@ async function runScoring(sb: any, row: any) {
     difficulty: attempt?.difficulty ?? null,
     expectedPillars: expectedPillarsForReview({ source: row.source, title: row.title, dayLabel, practiceOnly: !!attempt?.practice_only }),
   });
-  const overall = overallScore(result.pillars, (settings?.weights ?? {}) as Record<string, number>);
+  // Listen to the agent's voice in the Intro and Needs Analysis only; any problem keeps the text-based Tonality.
+  let pillars = result.pillars;
+  let tone: { window_ms: number; moments: unknown[] } | null = null;
+  const benchmark = String((settings as any)?.tone_benchmark ?? "").trim();
+  const lastSeg = segs[segs.length - 1] as { start: number; end?: number } | undefined;
+  if (benchmark && row.media_path && lastSeg) {
+    try {
+      await sb.from("call_reviews").update({ updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "analyzing");
+      const { listenWindowMs, applyListenedTone } = await import("@/lib/tone-listening");
+      const { fetchListenAudio, listenToTone } = await import("@/lib/tone-listening.server");
+      const durationMs = (lastSeg.end ?? lastSeg.start) + 3000;
+      const windowMs = listenWindowMs(result.sections, durationMs);
+      const { data: signed } = await sb.storage.from("call-recordings").createSignedUrl(row.media_path, 600);
+      const audio = signed?.signedUrl ? await fetchListenAudio(signed.signedUrl, windowMs, durationMs) : null;
+      const heard = audio ? await listenToTone({ audio, transcript: timedTranscript(segs.filter((s) => s.start <= windowMs)), benchmark, windowMs, advanced: attempt?.difficulty === "advanced" }) : null;
+      if (heard) {
+        pillars = applyListenedTone(result.pillars, heard);
+        if (pillars !== result.pillars) tone = { window_ms: windowMs, moments: heard.moments };
+      }
+    } catch (e) {
+      console.error("[coach] tone listening skipped", e);
+    }
+  }
+  const overall = overallScore(pillars, (settings?.weights ?? {}) as Record<string, number>);
   await sb
     .from("call_reviews")
     .update({
       status: "done",
-      pillar_scores: result.pillars,
+      pillar_scores: pillars,
       overall,
       summary: result.summary,
       improvements: result.improvements,
-      transcript: { segments: segs, sections: result.sections },
+      transcript: { segments: segs, sections: result.sections, ...(tone ? { tone } : {}) },
       error: null,
       updated_at: new Date().toISOString(),
     })
@@ -500,6 +523,7 @@ export const saveCoachSettings = createServerFn({ method: "POST" })
         weights: z.record(z.string(), z.number().min(0).max(5)),
         rubricNotes: z.record(z.string(), z.string().max(1000)),
         minScore: z.number().int().min(0).max(100).nullable(),
+        toneBenchmark: z.string().max(8000).optional(),
       })
       .parse(d),
   )
@@ -507,7 +531,7 @@ export const saveCoachSettings = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { error } = await context.supabase
       .from("coach_settings")
-      .upsert({ id: true, weights: data.weights, rubric_notes: data.rubricNotes, min_score_for_approval: data.minScore, updated_at: new Date().toISOString() });
+      .upsert({ id: true, weights: data.weights, rubric_notes: data.rubricNotes, min_score_for_approval: data.minScore, ...(data.toneBenchmark !== undefined ? { tone_benchmark: data.toneBenchmark.trim() || null } : {}), updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
     return { ok: true };
   });

@@ -9,6 +9,7 @@ import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, TextSkeleton, Textarea, notify } from "@/components/portal/ui";
 import { CallFeedback, PillarBars, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
+import type { ToneMoment } from "@/lib/tone-listening";
 import { addReviewComment, getReview, reanalyzeReview, retryReview } from "@/lib/coach.functions";
 
 export const Route = createFileRoute("/_authenticated/portal/coach/$id")({
@@ -92,6 +93,7 @@ function Scorecard({ review: r, audioUrl, driveFileId }: { review: any; audioUrl
   const scores = r.pillar_scores ?? {};
   const segments: any[] = r.transcript?.segments ?? [];
   const sections: { pillar: string; start_ms: number }[] = r.transcript?.sections ?? [];
+  const toneMoments: ToneMoment[] = Array.isArray(r.transcript?.tone?.moments) ? r.transcript.tone.moments : [];
   const [open, setOpen] = useState<string | null>(null);
   const driveUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : null;
   return (
@@ -144,6 +146,7 @@ function Scorecard({ review: r, audioUrl, driveFileId }: { review: any; audioUrl
                   {s.went_well && <div><div className="p-label mb-1">What went well</div>{s.went_well}</div>}
                   {s.to_fix && <div><div className="p-label mb-1">What to fix</div>{s.to_fix}</div>}
                   {s.better_line && <div className="rounded-md border border-primary/30 bg-primary/5 p-3"><div className="p-label mb-1 text-primary">Say it like the script</div>“{s.better_line}”</div>}
+                  {p.key === "tonality" && toneMoments.length > 0 && <ToneMoments moments={toneMoments} />}
                 </div>
               )}
             </div>
@@ -176,5 +179,32 @@ function Comments({ id, comments }: { id: string; comments: any[] }) {
         <Button size="sm" variant="primary" disabled={!body.trim()} loading={m.isPending} onClick={() => m.mutate()}>Post note</Button>
       </div>
     </Panel>
+  );
+}
+
+const clock = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+/** Moments the coach listened to in the Intro and Needs Analysis, with the tone that fit and the tone it heard. */
+function ToneMoments({ moments }: { moments: ToneMoment[] }) {
+  return (
+    <div>
+      <div className="p-label mb-2">What your voice sounded like</div>
+      <ul className="space-y-2">
+        {moments.map((m, i) => {
+          const hit = m.heard === m.expected;
+          return (
+            <li key={i} className="rounded-md border border-border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] tabular-nums text-muted-foreground">{clock(m.time_ms)}</span>
+                <Badge tone={hit ? "green" : "amber"}>({m.expected})</Badge>
+                {!hit && <span className="text-[12.5px] text-muted-foreground">you sounded {m.heard}</span>}
+              </div>
+              {m.line && <p className="mt-1.5 text-[13.5px]">“{m.line}”</p>}
+              <p className="mt-1 text-[13.5px] text-muted-foreground">{m.note}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

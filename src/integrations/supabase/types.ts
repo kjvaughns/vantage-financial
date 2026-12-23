@@ -1238,6 +1238,7 @@ export type Database = {
           id: boolean
           min_score_for_approval: number | null
           rubric_notes: NonNullable<Json>
+          tone_benchmark: string | null
           updated_at: string
           weights: NonNullable<Json>
         }
@@ -1246,6 +1247,7 @@ export type Database = {
           id?: boolean
           min_score_for_approval?: number | null
           rubric_notes?: NonNullable<Json>
+          tone_benchmark?: string | null
           updated_at?: string
           weights?: NonNullable<Json>
         }
@@ -1253,6 +1255,7 @@ export type Database = {
           id?: boolean
           min_score_for_approval?: number | null
           rubric_notes?: NonNullable<Json>
+          tone_benchmark?: string | null
           updated_at?: string
           weights?: NonNullable<Json>
         }

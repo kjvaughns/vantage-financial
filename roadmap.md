@@ -1,3 +1,8 @@
+# Listened tone for Intro and Needs Analysis
+- [x] Listen to KJ's three model calls and save a tone benchmark with emotion tags (editable under Gold Standard > Scoring).
+- [x] Score Tonality by listening to each recording's Intro and Needs Analysis only, with a words-only fallback.
+- [x] Show the tagged voice moments under Tonality on the scorecard.
+- [x] 310 tests passed; a temporary copy of a real practice call was scored end to end in the signed-in preview (voice moments shown on desktop and phone, benchmark visible under Gold Standard) and then removed. KJ's own call scored 9/10 for both sections against the benchmark. Existing scorecards are unchanged until re-analyzed.
 # Completed roleplay recovery
 # Stricter Advanced intros and scoring
 - [x] Tighten opening objections, varied emotions and one-warning hangups on Advanced only.

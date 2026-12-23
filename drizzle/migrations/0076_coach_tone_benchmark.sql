@@ -1,0 +1,1 @@
+ALTER TABLE public.coach_settings ADD COLUMN IF NOT EXISTS tone_benchmark text;
