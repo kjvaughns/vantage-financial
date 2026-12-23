@@ -3491,6 +3491,7 @@ export type Database = {
         Row: {
           coverage: string
           created_at: string
+          custom_name: string | null
           day_id: string
           difficulty: string
           duration_seconds: number
@@ -3499,11 +3500,13 @@ export type Database = {
           id: string
           lead_type: string
           media_path: string | null
+          need_feedback: Json | null
           practice_only: boolean
           profile_id: string
           review_id: string | null
           run_id: string | null
           session_id: string | null
+          starred: boolean
           status: string
           submission_id: string | null
           transcript: NonNullable<Json>
@@ -3512,6 +3515,7 @@ export type Database = {
         Insert: {
           coverage: string
           created_at?: string
+          custom_name?: string | null
           day_id: string
           difficulty: string
           duration_seconds?: number
@@ -3520,11 +3524,13 @@ export type Database = {
           id?: string
           lead_type: string
           media_path?: string | null
+          need_feedback?: Json | null
           practice_only?: boolean
           profile_id: string
           review_id?: string | null
           run_id?: string | null
           session_id?: string | null
+          starred?: boolean
           status?: string
           submission_id?: string | null
           transcript?: NonNullable<Json>
@@ -3532,6 +3538,7 @@ export type Database = {
         Update: {
           coverage?: string
           created_at?: string
+          custom_name?: string | null
           day_id?: string
           difficulty?: string
           duration_seconds?: number
@@ -3540,11 +3547,13 @@ export type Database = {
           id?: string
           lead_type?: string
           media_path?: string | null
+          need_feedback?: Json | null
           practice_only?: boolean
           profile_id?: string
           review_id?: string | null
           run_id?: string | null
           session_id?: string | null
+          starred?: boolean
           status?: string
           submission_id?: string | null
           transcript?: NonNullable<Json>

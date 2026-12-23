@@ -10,7 +10,7 @@
         "@dnd-kit/utilities": "3.2.2",
         "@elevenlabs/client": "1.38.0",
         "@hookform/resolvers": "^5.2.2",
-        "@lovable.dev/ai-gateway": "0.3.7",
+        "@lovable.dev/ai-gateway": "^0.3.8",
         "@lovable.dev/email-js": "0.20.0",
         "@lovable.dev/mcp-js": "^3.1.1",
         "@lovable.dev/webhooks-js": "^0.0.1",
@@ -271,7 +271,7 @@
 
     "@livekit/protocol": ["@livekit/protocol@1.53.0", "", { "dependencies": { "@bufbuild/protobuf": "^1.10.0" } }, "sha512-dM562Q7sEQbJ9ZghjIpcVuRxRApGNwJW/JfXRub+dJT8J1cC2Tep0SyYkDzOawix7+0x969fnjXt0qEZOxkjbQ=="],
 
-    "@lovable.dev/ai-gateway": ["@lovable.dev/ai-gateway@0.3.7", "", { "dependencies": { "ws": "^8.18.3" }, "bin": { "ai-gateway": "./dist/cli/index.js" } }, "sha512-s5I61gOhcav4K7eF9zuPvihd0lXljrbd+8x9qc5LqgHq8JlmjInk63bkqRjj6EwdYsAFNjoIxAvh/WRyE+BAVA=="],
+    "@lovable.dev/ai-gateway": ["@lovable.dev/ai-gateway@0.3.8", "", { "dependencies": { "ws": "^8.18.3" }, "bin": { "ai-gateway": "./dist/cli/index.js" } }, "sha512-uHJNP13trMtlwbHdIE+v/Fp01NiUWrJb6etedTlt9tqMuImGDZVh37s30rTu0CL8xkjXWwH5/CYnmDhi89Lv5A=="],
 
     "@lovable.dev/email-js": ["@lovable.dev/email-js@0.20.0", "", { "dependencies": { "@lovable.dev/webhooks-js": "0.0.3" }, "peerDependencies": { "@react-email/render": ">=1.0.0", "react": ">=18", "react-dom": ">=18" }, "optionalPeers": ["@react-email/render", "react", "react-dom"] }, "sha512-p+wTleWkVAw4vOZi4xeWpMmO1EaJboQ6y0Pplhvcx4a2WIwQvngUjWTTzihKIR4LxSKkmq2msOm+z1zcAMBovA=="],
 

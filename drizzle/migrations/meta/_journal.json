@@ -526,6 +526,13 @@
       "when": 1797042473444,
       "tag": "0074_applicant_work_authorized",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798042523896,
+      "tag": "0075_roleplay_attempt_star_name_need_feedback",
+      "breakpoints": true
     }
   ]
 }

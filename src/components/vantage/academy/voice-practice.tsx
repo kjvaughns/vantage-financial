@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AudioLines, Check, Download, Mic, MicOff, Phone, PhoneOff, Play, RotateCcw } from "lucide-react";
-import { Badge, Button, Field, IconButton, Select, Textarea, btnClass, notify } from "@/components/portal/ui";
+import { AudioLines, Check, Download, Mic, MicOff, Pencil, Phone, PhoneOff, Play, RotateCcw, Star, X } from "lucide-react";
+import { Badge, Button, Field, IconButton, Input, Select, Textarea, btnClass, notify } from "@/components/portal/ui";
 import { useLiveVoice, type LiveEvent } from "@/hooks/use-live-voice";
 import { usePracticeRecording } from "@/hooks/use-practice-recording";
-import { discardVoicePractice, finishVoicePractice, getHomeworkDifficulties, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
+import { discardVoicePractice, explainVoicePracticeNeed, finishVoicePractice, labelVoicePractice, getHomeworkDifficulties, listVoicePractice, prepareVoicePractice } from "@/lib/roleplay.functions";
 import { RESTART_WINDOW_SECONDS, allowedRoleplayDifficulties, appendRoleplayTranscript, canSubmitRoleplay, homeworkDifficulty, roleplaySubmissionIssue, MAX_ROLEPLAY_BYTES, recordingExtension, type RoleplaySetup, type RoleplayTranscript } from "@/lib/roleplay";
 import { supabase } from "@/integrations/supabase/client";
 import { submitHomework, type TrainingSubmission } from "@/lib/training.functions";
@@ -163,17 +163,48 @@ export function VoicePractice({ dayId, canSubmit, isRelease, dayLabel, daySlug, 
   </section>;
 }
 
-function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, requiredDifficulty }: { requiredDifficulty: string; attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void }) {
+function PracticeAttempt({ attempt, number, selected, open, onOpen, canSubmit, onSelect, requiredDifficulty, editable, onChanged }: { editable: boolean; onChanged: () => void; requiredDifficulty: string; attempt: Attempt; number: number; selected: boolean; open: boolean; onOpen: () => void; canSubmit: boolean; onSelect: () => void }) {
   const eligible = canSubmitRoleplay({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
   const issue = roleplaySubmissionIssue({ difficulty: attempt.difficulty, status: attempt.status, reviewStatus: attempt.review?.status ?? null, submissionId: attempt.submission_id, practiceOnly: attempt.practice_only }, requiredDifficulty);
+  const labelFn = useServerFn(labelVoicePractice);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState("");
+  const label = useMutation({ mutationFn: (change: { starred?: boolean; name?: string }) => labelFn({ data: { attemptId: attempt.id, ...change } }), onSuccess: () => { setRenaming(false); onChanged(); }, onError: (e: Error) => notify.error("Couldn't update this recording", e.message) });
+  const kind = attempt.practice_only ? "On demand" : "Daily training";
   const segments = attempt.transcript.map(row => ({ start: row.start, end: row.end, text: row.text, speaker: row.speaker }));
   return <article className={`space-y-3 rounded-md border p-3 ${selected ? "border-primary" : "border-border"}`}>
-    <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-medium">Attempt {number} · {attempt.practice_only ? "On demand" : "Daily training"}</h4><p className="text-xs text-muted-foreground">{new Date(attempt.created_at).toLocaleDateString()} · {attempt.lead_type === "veteran" ? "Veteran" : "Final Expense"} · {attempt.difficulty} · {formatLearningTime(attempt.duration_seconds * 1000)}</p><p className="text-xs text-primary">{attempt.coverage === "with" ? "If Yes · Has coverage" : attempt.coverage === "without" ? "If No · No coverage" : "Randomized coverage"}</p></div><Badge tone={attempt.review?.status === "done" ? "gold" : "neutral"}>{attempt.submission_id ? "Submitted" : attempt.review?.status === "done" ? `${attempt.review.overall ?? "—"}/100` : attempt.review?.status === "failed" ? "Analysis failed" : attempt.review ? "Analyzing…" : attempt.status === "prepared" ? "Not connected" : attempt.status === "live" ? "Call in progress" : attempt.recordingUrl ? "Practice only" : "Recording not saved"}</Badge></div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><div className="min-w-0 flex-1">{renaming
+      ? <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); label.mutate({ name: name.trim() }); }}><Input aria-label="Recording name" autoFocus maxLength={80} placeholder={`Attempt ${number}`} value={name} onChange={e => setName(e.target.value)} /><Button size="sm" variant="primary" type="submit" loading={label.isPending}>Save</Button><IconButton label="Cancel rename" onClick={() => setRenaming(false)}><X size={15} /></IconButton></form>
+      : <div className="flex items-center gap-1"><h4 className="min-w-0 truncate font-medium">{attempt.custom_name || `Attempt ${number} · ${kind}`}</h4>{editable && <IconButton label="Rename recording" onClick={() => { setName(attempt.custom_name ?? ""); setRenaming(true); }}><Pencil size={14} /></IconButton>}{editable ? <IconButton label={attempt.starred ? "Remove star" : "Star recording"} aria-pressed={attempt.starred} disabled={label.isPending} onClick={() => label.mutate({ starred: !attempt.starred })}><Star size={15} className={attempt.starred ? "fill-primary text-primary" : ""} /></IconButton> : attempt.starred && <Star size={15} aria-label="Starred" className="shrink-0 fill-primary text-primary" />}</div>}<p className="text-xs text-muted-foreground">{attempt.custom_name ? `Attempt ${number} · ${kind} · ` : ""}{new Date(attempt.created_at).toLocaleDateString()} · {attempt.lead_type === "veteran" ? "Veteran" : "Final Expense"} · {attempt.difficulty} · {formatLearningTime(attempt.duration_seconds * 1000)}</p><p className="text-xs text-primary">{attempt.coverage === "with" ? "If Yes · Has coverage" : attempt.coverage === "without" ? "If No · No coverage" : "Randomized coverage"}</p></div><Badge tone={attempt.review?.status === "done" ? "gold" : "neutral"}>{attempt.submission_id ? "Submitted" : attempt.review?.status === "done" ? `${attempt.review.overall ?? "—"}/100` : attempt.review?.status === "failed" ? "Analysis failed" : attempt.review ? "Analyzing…" : attempt.status === "prepared" ? "Not connected" : attempt.status === "live" ? "Call in progress" : attempt.recordingUrl ? "Practice only" : "Recording not saved"}</Badge></div>
     <div className="flex flex-wrap gap-2">{attempt.recordingUrl && <Button size="sm" variant="ghost" onClick={onOpen}><Play size={13} /> {open ? "Close recording" : "Review recording"}</Button>}{attempt.review_id && <Link to="/portal/coach/$id" params={{ id: attempt.review_id }} className={btnClass("ghost", "sm")}>Scorecard</Link>}{eligible && canSubmit && <Button size="sm" variant={selected ? "primary" : "secondary"} onClick={onSelect}>{selected && <Check size={13} />}{selected ? "Chosen" : "Choose this attempt"}</Button>}</div>
     {open && attempt.recordingUrl && <VantageMedia kind="audio" durationSeconds={attempt.duration_seconds} directSrc={attempt.recordingUrl} segments={segments} fallbackText={attempt.review?.transcript_text} title={`Practice attempt ${number}`} />}
+    {attempt.needFeedback && <NeedExplanation feedback={attempt.needFeedback} />}
+    {attempt.needCheckPending && editable && <p className="flex items-center gap-2 text-xs text-muted-foreground"><span className="h-3 w-3 animate-spin rounded-full border border-border border-t-primary" aria-hidden /> Checking how this call ended…</p>}
     {attempt.error && <p className="text-xs text-destructive">{attempt.error}</p>}
     {canSubmit && issue && !attempt.submission_id && <p className="text-xs text-muted-foreground">Cannot submit: {issue}</p>}
   </article>;
+}
+
+function NeedExplanation({ feedback }: { feedback: NonNullable<Attempt["needFeedback"]> }) {
+  return <section aria-label="Why the client hung up" className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+    <h5 className="font-semibold">The client hung up: their need wasn't identified</h5>
+    <div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What this client needed</p><p>{feedback.clientNeed}</p></div>
+    {!!feedback.wentWrong.length && <div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Where it went wrong</p><ul className="list-disc space-y-1 pl-5">{feedback.wentWrong.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+    {!!feedback.expected.length && <div><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">What was expected</p><ul className="list-disc space-y-1 pl-5">{feedback.expected.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
+  </section>;
+}
+
+/** Asks once for the after-call explanation; a failure is retried the next time the history loads. */
+function PendingNeedCheck({ id, onDone }: { id: string; onDone: () => void }) {
+  const explainFn = useServerFn(explainVoicePracticeNeed);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    void explainFn({ data: { attemptId: id } }).then(onDone).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  return null;
 }
 
 function PendingAnalysis({ id, onChange, onSettled }: { id: string; onChange: () => void; onSettled: () => void }) {
@@ -185,15 +216,16 @@ export function PracticeHistory({ dayId, practiceOnly, canSubmit = false, picked
   const listFn = useServerFn(listVoicePractice);
   const [page, setPage] = useState(0);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const [starredOnly, setStarredOnly] = useState(false);
   // A new call or saved recording always lands on the first page; staying on an older page would hide it.
-  useEffect(() => { setPage(0); }, [resetSignal]);
+  useEffect(() => { setPage(0); setStarredOnly(false); }, [resetSignal]);
   // Analyses seen on any page keep advancing after the visitor pages away, so a recording never waits unscored.
   const [watching, setWatching] = useState<string[]>([]);
-  const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page, profileId ?? "me"], queryFn: () => listFn({ data: { ...(profileId ? { profileId } : {}), ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
+  const q = useQuery({ queryKey: ["voice-practice", dayId ?? "all", practiceOnly ?? "all", page, profileId ?? "me", starredOnly], queryFn: () => listFn({ data: { ...(starredOnly ? { starredOnly } : {}), ...(profileId ? { profileId } : {}), ...(dayId ? { dayId } : {}), ...(practiceOnly !== undefined ? { practiceOnly } : {}), page } }) });
   const waiting = (q.data ?? []).flatMap(a => a.review_id && a.review && a.review.status !== "done" && a.review.status !== "failed" ? [a.review_id] : []).join(",");
   useEffect(() => {
     const ids = waiting ? waiting.split(",") : [];
     if (ids.length) setWatching(w => { const add = ids.filter(id => !w.includes(id)); return add.length ? [...w, ...add] : w; });
   }, [waiting]);
-  return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history">{watching.map(id => <PendingAnalysis key={id} id={id} onChange={() => { void q.refetch(); }} onSettled={() => setWatching(w => w.filter(x => x !== id))} />)}{showHeading && <h3 className="font-semibold">Practice attempts</h3>}{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">No attempts on this page.</p> : q.data.map((attempt, index) => <PracticeAttempt requiredDifficulty={requiredDifficulty} key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
+  return <section className="space-y-3 border-t border-border pt-4" aria-label="Practice history">{watching.map(id => <PendingAnalysis key={id} id={id} onChange={() => { void q.refetch(); }} onSettled={() => setWatching(w => w.filter(x => x !== id))} />)}{(q.data ?? []).filter(a => a.needCheckPending).slice(0, 3).map(a => <PendingNeedCheck key={a.id} id={a.id} onDone={() => { void q.refetch(); }} />)}<div className="flex flex-wrap items-center justify-between gap-2">{showHeading ? <h3 className="font-semibold">Practice attempts</h3> : <span />}<Button size="sm" variant={starredOnly ? "primary" : "ghost"} aria-pressed={starredOnly} onClick={() => { setStarredOnly(v => !v); setPage(0); }}><Star size={13} className={starredOnly ? "fill-current" : ""} /> Starred only</Button></div>{q.error ? <Button onClick={() => q.refetch()}>Retry practice history</Button> : q.isLoading ? <p className="text-sm text-muted-foreground">Loading attempts…</p> : !q.data?.length ? <p className="text-sm text-muted-foreground">{starredOnly ? "No starred recordings here yet. Tap the star on a recording to keep it handy." : "No attempts on this page."}</p> : q.data.map((attempt, index) => <PracticeAttempt editable={!profileId} onChanged={() => { void q.refetch(); }} requiredDifficulty={requiredDifficulty} key={attempt.id} attempt={attempt} number={page * 20 + index + 1} selected={picked === attempt.id} open={reviewing === attempt.id} onOpen={() => setReviewing(reviewing === attempt.id ? null : attempt.id)} canSubmit={canSubmit} onSelect={() => onSelect(attempt.id)} />)}<div className="flex items-center gap-3"><Button size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button><span className="text-xs text-muted-foreground">Page {page + 1}</span><Button size="sm" disabled={(q.data?.length ?? 0) < 20} onClick={() => setPage(p => p + 1)}>Next</Button></div></section>;
 }
