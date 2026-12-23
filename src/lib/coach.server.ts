@@ -42,6 +42,8 @@ export async function fetchGoogleDocText(docId: string): Promise<{ title: string
   return { title: String(doc.title ?? "Script"), text: lines.join("\n").trim() };
 }
 
+import { PLAIN_FEEDBACK_STYLE } from "./feedback-style";
+
 export type CoachResult = {
   pillars: PillarScores;
   summary: string;
@@ -82,6 +84,10 @@ Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a
 QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
+SUMMARY: 3 to 5 short sentences, in this order: (1) what you did well, (2) the biggest thing that hurt the call and what the client did because of it, (3) the one thing to do differently next time. If the client hung up, say plainly why.
+IMPROVEMENTS: up to 3 items, each one short sentence that starts with an action ("Ask…", "Wait…", "Say…").
+${PLAIN_FEEDBACK_STYLE}
+The better_line stays an exact script line; everything else follows the writing rules above.
 Also return sections: where each pillar starts in the call, using the [mm:ss] timestamps in the transcript, converted to milliseconds.`;
 
   const user = `GOLD STANDARD — SCRIPTS:\n${scriptText || "(none provided)"}\n\nGOLD STANDARD — MODEL CALLS:\n${refText || "(none provided)"}\n\nAGENT CALL (${input.callType}) TRANSCRIPT:\n${input.transcript.slice(0, 80000)}`;

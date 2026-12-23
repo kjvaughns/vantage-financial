@@ -2,6 +2,7 @@ import { streamResponse } from "@lovable.dev/ai-gateway";
 import { advancedNeedsRubric } from "./prospect-needs.server";
 import type { ProspectScenario } from "./roleplay-scenario.server";
 import type { RoleplayTranscript } from "./roleplay";
+import { PLAIN_FEEDBACK_STYLE } from "./feedback-style";
 import { parseNeedFeedback, type NeedFeedback } from "./roleplay-need";
 
 const schema = {
@@ -25,6 +26,7 @@ When true, write to the agent in second person, plain and specific, no scores:
 - client_need: 1-3 sentences stating what THIS client's actual need was, using the client's real facts below (coverage, amounts, policy age, beneficiary, goal).
 - what_went_wrong: 2-4 short points on where the agent went wrong in THIS call: which facts they never uncovered, what they assumed or misidentified, and what they asked for too early. Refer to what was actually said.
 - expected: 2-4 short points on what should have been done instead, in order, following the answer rubric.
+${PLAIN_FEEDBACK_STYLE}
 Use only the client facts and the answer rubric below. Never invent script rules, amounts or advice beyond them, and adapt the rubric's example wording to this client's own facts and name.
 
 CLIENT FACTS: ${JSON.stringify(facts)}
