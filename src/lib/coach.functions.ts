@@ -183,7 +183,8 @@ async function runScoring(sb: any, row: any) {
     gs.from("coach_settings").select("*").eq("id", true).maybeSingle(),
   ]);
   // Use the call's real training assignment, never its display title, when it came from a roleplay attempt.
-  const { data: attempt } = await gs.from("training_roleplay_attempts").select("practice_only, training_days(day_label)").eq("review_id", row.id).maybeSingle();
+  const { data: attempt, error: attemptError } = await gs.from("training_roleplay_attempts").select("practice_only, difficulty, training_days(day_label)").eq("review_id", row.id).maybeSingle();
+  if (attemptError) throw new Error("Couldn't read this call's difficulty. Try scoring it again.");
   const dayLabel = (attempt as any)?.training_days?.day_label ?? null;
   const segs = (row.transcript?.segments ?? []) as { start: number; text: string; speaker?: string | null }[];
   const result = await scoreCall({
@@ -192,6 +193,7 @@ async function runScoring(sb: any, row: any) {
     references: (refs ?? []).map((r: any) => ({ title: r.title, transcript: r.transcript_text ?? "" })),
     rubricNotes: (settings?.rubric_notes ?? {}) as Record<string, string>,
     callType: row.call_type,
+    difficulty: attempt?.difficulty ?? null,
     expectedPillars: expectedPillarsForReview({ source: row.source, title: row.title, dayLabel, practiceOnly: !!attempt?.practice_only }),
   });
   const overall = overallScore(result.pillars, (settings?.weights ?? {}) as Record<string, number>);

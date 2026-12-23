@@ -52,6 +52,26 @@ describe("Advanced intro pressure", () => {
   it("leaves Intermediate unchanged", () => {
     expect(intermediate).not.toMatch(/ADVANCED INTRO/);
   });
+  it("warns on a materially weak intro and ends only after the next reply fails", () => {
+    expect(advanced).toContain("give ONE quick in-character warning immediately");
+    expect(advanced).toContain("If the next reply still does not fix the problem, use end_call");
+    expect(advanced).toContain("If they recover with a clear, relevant answer, continue reluctantly");
+    expect(advanced).toContain("never hang up on the first mistake");
+  });
+  it("requires real opening objections to be handled without punishing correct script use", () => {
+    expect(advanced).toContain("handle 2-3 distinct opening objections");
+    expect(advanced).toContain("Do not answer a Needs Analysis question while an opening concern remains unanswered");
+    expect(advanced).toContain("Following the official script is not itself a mistake");
+    expect(advanced).toContain("never stretch resistance solely to fill a reply count");
+  });
+  it("varies emotions by storyline and isolates the new intro rules to Advanced", () => {
+    expect(advanced).toContain("irritated, genuinely confused, suspicious, rushed, dismissive or sarcastic");
+    expect(advanced).toContain("Do not make every client angry");
+    for (const difficulty of ["beginner", "intermediate"] as const) {
+      expect(getProspectBehaviorInstructions(difficulty)).not.toContain("INTRO WARNING");
+      expect(getProspectBehaviorInstructions(difficulty)).not.toContain("EARN THE INTRO");
+    }
+  });
 });
 
 describe("Prospect conversation realism", () => {

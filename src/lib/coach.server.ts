@@ -44,6 +44,7 @@ export async function fetchGoogleDocText(docId: string): Promise<{ title: string
 
 import { PLAIN_FEEDBACK_STYLE } from "./feedback-style";
 import { CALL_FEEDBACK_INSTRUCTIONS, formatCallFeedback, type FeedbackPoint } from "./call-feedback";
+import { ADVANCED_INTRO_GRADING, applyAdvancedIntroCheck } from "./advanced-intro";
 
 export type CoachResult = {
   pillars: PillarScores;
@@ -58,6 +59,8 @@ export async function scoreCall(input: {
   references: { title: string; transcript: string }[];
   rubricNotes: Record<string, string>;
   callType: string;
+  /** Stored attempt difficulty, never inferred from editable recording titles. */
+  difficulty?: string | null;
   /** Sections this homework is meant to cover; others are optional. */
   expectedPillars?: string[];
 }): Promise<CoachResult> {
@@ -84,6 +87,7 @@ Script (On Script): judge how closely the agent followed the Gold Standard scrip
 Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a gap, did the agent make clear it is not the client's fault (it's on the previous agent or how the policy was set up), in a helpful, reassuring tone? Name it in went_well or to_fix for needs_analysis.
 QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
+${input.difficulty === "advanced" ? ADVANCED_INTRO_GRADING : ""}
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
 SUMMARY: 2 to 3 short, encouraging sentences about what happened and the main lesson. If the client hung up, say why only when the transcript supports it. Never invent a mistake or a successful close.
 ${CALL_FEEDBACK_INSTRUCTIONS}
@@ -108,13 +112,14 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
     properties: {
       pillars: { type: "object", additionalProperties: false, properties: pillarProps, required: PILLARS.map((p) => p.key) },
       summary: { type: "string" },
+      ...(input.difficulty === "advanced" ? { advanced_intro: { type: "object", additionalProperties: false, properties: { outcome: { type: "string", enum: ["hung_up", "unresolved", "recovered", "clean", "not_observed"] }, agent_quote: { type: "string" }, client_quote: { type: "string" } }, required: ["outcome", "agent_quote", "client_quote"] } } : {}),
       did_right: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       did_wrong: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       quote_check: { type: "object", additionalProperties: false, properties: { quoted_monthly: { type: "string" }, solidified_monthly: { type: "string" } }, required: ["quoted_monthly", "solidified_monthly"] },
       improvements: { type: "array", items: { type: "string" } },
       sections: { type: "array", items: { type: "object", additionalProperties: false, properties: { pillar: { type: "string" }, start_ms: { type: "integer" } }, required: ["pillar", "start_ms"] } },
     },
-    required: ["pillars", "summary", "did_right", "did_wrong", "quote_check", "improvements", "sections"],
+    required: ["pillars", "summary", "did_right", "did_wrong", "quote_check", "improvements", "sections", ...(input.difficulty === "advanced" ? ["advanced_intro"] : [])],
   };
   const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
   let text = "";
@@ -149,7 +154,7 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
   const feedbackPoints = (value: unknown): FeedbackPoint[] => Array.isArray(value) ? value.filter((p): p is FeedbackPoint =>
     !!p && typeof p.point === "string" && typeof p.agent_quote === "string" && typeof p.client_quote === "string" && typeof p.next_time === "string") : [];
   return {
-    pillars: checked.pillars,
+    pillars: applyAdvancedIntroCheck(checked.pillars, input.difficulty, parsed.advanced_intro, input.transcript),
     summary: formatCallFeedback(String(parsed.summary ?? ""), feedbackPoints(parsed.did_right), feedbackPoints(parsed.did_wrong), input.transcript),
     improvements: improvements.slice(0, 3),
     sections: (Array.isArray(parsed.sections) ? parsed.sections : [])

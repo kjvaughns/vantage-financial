@@ -63,14 +63,15 @@ describe("ElevenLabs prospect roleplay", () => {
       expect(["confused", "scam_wary", "burned_before"]).not.toContain(sc.storyline.id);
     }
   });
-  it("makes Advanced the hardest: most objections, rude throughout and a short fuse", async () => {
+  it("makes Advanced the hardest: most objections, guarded throughout and a short fuse", async () => {
     const { getProspectBehaviorInstructions } = await import("./prospect-rules.server");
     const count = (difficulty: "beginner" | "intermediate" | "advanced") => createProspectScenario({ difficulty } as never).objectionPlan.length;
     expect(count("advanced")).toBeGreaterThan(count("intermediate"));
     expect(count("intermediate")).toBeGreaterThan(count("beginner"));
     expect(count("advanced")).toBeGreaterThanOrEqual(10);
     const advanced = getProspectBehaviorInstructions("advanced");
-    expect(advanced).toMatch(/RUDE, SNAPPY and IMPATIENT from the first word to the last/);
+    expect(advanced).toContain("Stay difficult and guarded from the first word to the last");
+    expect(advanced).toContain("Your opening emotion matches your private storyline");
     expect(advanced).toMatch(/You never turn friendly/);
     expect(advanced).toMatch(/handles two objections in a row badly/);
     expect(advanced).not.toMatch(/Your terrible attitude comes from CONFUSION/);

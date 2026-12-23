@@ -1,4 +1,8 @@
 # Completed roleplay recovery
+# Stricter Advanced intros and scoring
+- [x] Tighten opening objections, varied emotions and one-warning hangups on Advanced only.
+- [x] Grade Advanced intros by actual handling and permission, preserving Gold Standard and unattempted sections.
+- [x] 302 tests passed; fictional weak opener scored 1/10 with quoted corrections and unattempted sections ungraded. Compilation clean; existing calls unchanged. A new spoken call and audible warning/hangup were not exercised.
 # Application date of birth and referral
 - [x] Split ages 36+ by license answer: licensed agency self-launch, unlicensed licensing course; neither sees interview times.
 - [x] Verify both destinations and the license-answer requirement on desktop and phone; 38 tests passed, both 36+ paths hide interviews, and age-35 applicants retain the normal form.
