@@ -1,6 +1,7 @@
 /** Browser-safe rules for the listened tone check: the coach hears only the Intro and Needs Analysis
  *  and compares the agent's voice to the stored tone benchmark built from the manager's model calls. */
 import { clampScore, type PillarScores } from "./coach-scoring";
+import { splitCallFeedback } from "./call-feedback";
 
 export const TONE_TAGS = ["authoritative", "assertive", "concerned", "confused", "playful"] as const;
 export type ToneTag = (typeof TONE_TAGS)[number];
@@ -68,6 +69,20 @@ export function normalizeTone(raw: unknown, transcript: string): ListenedTone | 
 }
 
 const join = (...parts: string[]) => parts.filter(Boolean).join(" ");
+
+/** Carry heard, quote-backed voice coaching into the main explanation without changing scores. */
+export function appendToneFeedback(summary: string, tone: ListenedTone, pillars: PillarScores): string {
+  const feedback = splitCallFeedback(summary);
+  const eligible = tone.moments.filter((m) => tone[m.section].heard && pillars[m.section].status !== "not_attempted" && pillars[m.section].score !== null && m.line && m.note);
+  const bullet = (m: ToneMoment) => `Your tone (${m.section === "intro" ? "Intro" : "Needs Analysis"}): ${m.note} You said: “${m.line}”.`;
+  const good = eligible.filter((m) => m.expected === m.heard).slice(0, 2).map(bullet);
+  const bad = eligible.filter((m) => m.expected !== m.heard).slice(0, 2).map(bullet);
+  if (!good.length && !bad.length) return summary;
+  if (!feedback) return [summary, "Your voice", ...[...good, ...bad].map((s) => `- ${s}`)].join("\n\n");
+  const right = good.length ? feedback.right.filter((s) => !s.startsWith("There is not enough recorded conversation")) : feedback.right;
+  const wrong = bad.length ? feedback.wrong.filter((s) => !s.startsWith("No clear mistake was found")) : feedback.wrong;
+  return [feedback.intro, "What you did right", ...[...right, ...good].map((s) => `- ${s}`), "What you did wrong", ...[...wrong, ...bad].map((s) => `- ${s}`)].join("\n\n");
+}
 
 /** Replace the text-guessed Tonality with what was actually heard in the Intro and Needs Analysis.
  *  Sections the agent never performed or that could not be heard are left out; with nothing heard, scores stay as they were. */

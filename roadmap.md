@@ -1,4 +1,5 @@
 # Listened tone for Intro and Needs Analysis
+- [x] Add concrete voice-improvement advice and quoted tone praise/corrections to the main call explanation; 14 focused tests passed and compilation clean. Real calls were not re-scored.
 - [x] Listen to KJ's three model calls and save a tone benchmark with emotion tags (editable under Gold Standard > Scoring).
 - [x] Score Tonality by listening to each recording's Intro and Needs Analysis only, with a words-only fallback.
 - [x] Show the tagged voice moments under Tonality on the scorecard.

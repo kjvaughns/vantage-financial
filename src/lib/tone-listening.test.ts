@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizePillars, overallScore } from "./coach-scoring";
-import { applyListenedTone, listenBytes, listenWindowMs, normalizeTone } from "./tone-listening";
+import { appendToneFeedback, applyListenedTone, listenBytes, listenWindowMs, normalizeTone, type ListenedTone } from "./tone-listening";
+import { formatCallFeedback, splitCallFeedback } from "./call-feedback";
 
 const pillars = (over: Record<string, unknown> = {}) => normalizePillars({
   intro: { status: "performed", score: 8, went_well: "Clear opener.", to_fix: "" },
@@ -33,6 +34,33 @@ describe("listening window", () => {
 });
 
 describe("listened tone", () => {
+  it("adds quoted praise and concrete voice advice to the main explanation, including a closed call", () => {
+    const summary = formatCallFeedback("You closed the call.", [{ point: "You confirmed the plan.", agent_quote: "", client_quote: "", next_time: "" }], [], "");
+    const tone: ListenedTone = { intro: section(4), needs_analysis: section(8), moments: [
+      { time_ms: 0, section: "intro", expected: "authoritative", heard: "unsure", line: "This is Alex.", note: "Your voice rose at the end. Finish with a steady downward ending, then pause." },
+      { time_ms: 60000, section: "needs_analysis", expected: "concerned", heard: "concerned", line: "Who would handle that?", note: "You slowed down and sounded concerned. Keep that gentle pace here." },
+    ] };
+    const before = pillars();
+    const feedback = splitCallFeedback(appendToneFeedback(summary, tone, before));
+    expect(feedback?.right).toHaveLength(2);
+    expect(feedback?.right.join(" ")).toContain("Keep that gentle pace");
+    expect(feedback?.wrong).toEqual(['Your tone (Intro): Your voice rose at the end. Finish with a steady downward ending, then pause. You said: “This is Alex.”.']);
+    expect(before.intro.score).toBe(8);
+    expect(before.needs_analysis.score).toBe(7);
+  });
+  it("does not add invented quotes, unheard sections or faults to a strong call", () => {
+    const summary = formatCallFeedback("Good call.", [], [], "");
+    const tone = normalizeTone({ intro: section(9), needs_analysis: section(8, false), moments: [
+      { time_ms: 0, section: "intro", expected: "authoritative", heard: "authoritative", line: "This is Alex.", note: "You sounded steady. Keep that pace." },
+      { time_ms: 1, section: "intro", expected: "concerned", heard: "flat", line: "Invented quote.", note: "Slow down." },
+      { time_ms: 2, section: "needs_analysis", expected: "concerned", heard: "flat", line: "This is Alex.", note: "Slow down." },
+    ] }, "This is Alex.");
+    expect(tone).not.toBeNull();
+    const feedback = splitCallFeedback(appendToneFeedback(summary, tone!, pillars()));
+    expect(feedback?.right).toEqual(['Your tone (Intro): You sounded steady. Keep that pace. You said: “This is Alex.”.']);
+    expect(feedback?.wrong.join(" ")).toContain("No clear mistake");
+    expect(feedback?.wrong.join(" ")).not.toContain("Slow down");
+  });
   it("scores Tonality from what was heard in the Intro and Needs Analysis and leaves their own scores alone", () => {
     const before = pillars();
     const after = applyListenedTone(before, { intro: section(4), needs_analysis: section(5), moments: [] });

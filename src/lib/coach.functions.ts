@@ -198,13 +198,14 @@ async function runScoring(sb: any, row: any) {
   });
   // Listen to the agent's voice in the Intro and Needs Analysis only; any problem keeps the text-based Tonality.
   let pillars = result.pillars;
+  let summary = result.summary;
   let tone: { window_ms: number; moments: unknown[] } | null = null;
   const benchmark = String((settings as any)?.tone_benchmark ?? "").trim();
   const lastSeg = segs[segs.length - 1] as { start: number; end?: number } | undefined;
   if (benchmark && row.media_path && lastSeg) {
     try {
       await sb.from("call_reviews").update({ updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", "analyzing");
-      const { listenWindowMs, applyListenedTone } = await import("@/lib/tone-listening");
+      const { listenWindowMs, applyListenedTone, appendToneFeedback } = await import("@/lib/tone-listening");
       const { fetchListenAudio, listenToTone } = await import("@/lib/tone-listening.server");
       const durationMs = (lastSeg.end ?? lastSeg.start) + 3000;
       const windowMs = listenWindowMs(result.sections, durationMs);
@@ -213,7 +214,10 @@ async function runScoring(sb: any, row: any) {
       const heard = audio ? await listenToTone({ audio, transcript: timedTranscript(segs.filter((s) => s.start <= windowMs)), benchmark, windowMs, advanced: attempt?.difficulty === "advanced" }) : null;
       if (heard) {
         pillars = applyListenedTone(result.pillars, heard);
-        if (pillars !== result.pillars) tone = { window_ms: windowMs, moments: heard.moments };
+        if (pillars !== result.pillars) {
+          tone = { window_ms: windowMs, moments: heard.moments };
+          summary = appendToneFeedback(result.summary, heard, pillars);
+        }
       }
     } catch (e) {
       console.error("[coach] tone listening skipped", e);
@@ -226,7 +230,7 @@ async function runScoring(sb: any, row: any) {
       status: "done",
       pillar_scores: pillars,
       overall,
-      summary: result.summary,
+      summary,
       improvements: result.improvements,
       transcript: { segments: segs, sections: result.sections, ...(tone ? { tone } : {}) },
       error: null,
