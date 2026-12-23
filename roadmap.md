@@ -49,3 +49,7 @@
 - [x] Derive private expectations from the Needs Analysis drill’s actual correct need/pivot answers.
 - [x] Require accurate discovery before Advanced Social digits; align shared instructions and real end-call action.
 - [x] Rubric, composed prompt and relay checks passed; signed-in Advanced selection verified. Spoken correct/incorrect discovery calls were not exercised, so actual audible hangup behavior remains unverified.
+
+# Plain-language post-call coaching
+- [x] Add encouraging, quote-backed “What you did right” and “What you did wrong” bullets for every processed call, including closes, without changing scores or prospect behavior.
+- [x] Display readable bullet lists on the scorecard; 288 tests passed, a closed sample call generated praise and corrections, and desktop/phone scorecards were checked with sample feedback. Existing calls were not re-scored.

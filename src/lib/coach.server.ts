@@ -43,6 +43,7 @@ export async function fetchGoogleDocText(docId: string): Promise<{ title: string
 }
 
 import { PLAIN_FEEDBACK_STYLE } from "./feedback-style";
+import { CALL_FEEDBACK_INSTRUCTIONS, formatCallFeedback, type FeedbackPoint } from "./call-feedback";
 
 export type CoachResult = {
   pillars: PillarScores;
@@ -84,7 +85,8 @@ Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a
 QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
-SUMMARY: 3 to 5 short sentences, in this order: (1) what you did well, (2) the biggest thing that hurt the call and what the client did because of it, (3) the one thing to do differently next time. If the client hung up, say plainly why.
+SUMMARY: 2 to 3 short, encouraging sentences about what happened and the main lesson. If the client hung up, say why only when the transcript supports it. Never invent a mistake or a successful close.
+${CALL_FEEDBACK_INSTRUCTIONS}
 IMPROVEMENTS: up to 3 items, each one short sentence that starts with an action ("Ask…", "Wait…", "Say…").
 ${PLAIN_FEEDBACK_STYLE}
 The better_line stays an exact script line; everything else follows the writing rules above.
@@ -106,11 +108,13 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
     properties: {
       pillars: { type: "object", additionalProperties: false, properties: pillarProps, required: PILLARS.map((p) => p.key) },
       summary: { type: "string" },
+      did_right: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
+      did_wrong: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       quote_check: { type: "object", additionalProperties: false, properties: { quoted_monthly: { type: "string" }, solidified_monthly: { type: "string" } }, required: ["quoted_monthly", "solidified_monthly"] },
       improvements: { type: "array", items: { type: "string" } },
       sections: { type: "array", items: { type: "object", additionalProperties: false, properties: { pillar: { type: "string" }, start_ms: { type: "integer" } }, required: ["pillar", "start_ms"] } },
     },
-    required: ["pillars", "summary", "quote_check", "improvements", "sections"],
+    required: ["pillars", "summary", "did_right", "did_wrong", "quote_check", "improvements", "sections"],
   };
   const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
   let text = "";
@@ -142,9 +146,11 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
   const checked = applyQuoteCheck(normalizePillars(parsed.pillars), parsed.quote_check?.quoted_monthly, parsed.quote_check?.solidified_monthly);
   const improvements = (Array.isArray(parsed.improvements) ? parsed.improvements : []).slice(0, 3).map((s: unknown) => String(s).slice(0, 600));
   if (checked.mismatch) improvements.unshift(checked.pillars.close.to_fix.split(" — ")[0] + " — confirm the same amount you quoted.");
+  const feedbackPoints = (value: unknown): FeedbackPoint[] => Array.isArray(value) ? value.filter((p): p is FeedbackPoint =>
+    !!p && typeof p.point === "string" && typeof p.agent_quote === "string" && typeof p.client_quote === "string" && typeof p.next_time === "string") : [];
   return {
     pillars: checked.pillars,
-    summary: String(parsed.summary ?? "").slice(0, 3000),
+    summary: formatCallFeedback(String(parsed.summary ?? ""), feedbackPoints(parsed.did_right), feedbackPoints(parsed.did_wrong), input.transcript),
     improvements: improvements.slice(0, 3),
     sections: (Array.isArray(parsed.sections) ? parsed.sections : [])
       .filter((s: any) => s && typeof s.pillar === "string")

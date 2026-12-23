@@ -6,6 +6,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge, Button, Field, Input, SegmentedControl, notify } from "@/components/portal/ui";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { advanceReview, createCallReview } from "@/lib/coach.functions";
+import { splitCallFeedback } from "@/lib/call-feedback";
+
+export function CallFeedback({ summary }: { summary: string }) {
+  const feedback = splitCallFeedback(summary);
+  if (!feedback) return <p className="text-[14px] leading-relaxed">{summary}</p>;
+  return <div className="w-full min-w-0 space-y-5 text-left text-[14px] leading-relaxed">
+    {feedback.intro && <p>{feedback.intro}</p>}
+    {([{ title: "What you did right", items: feedback.right }, { title: "What you did wrong", items: feedback.wrong }]).map(section => <section key={section.title} className="space-y-2">
+      <h3 className="font-semibold">{section.title}</h3>
+      <ul className="list-disc space-y-3 pl-5">{section.items.map((point, i) => <li key={i} className="break-words pl-1">{point}</li>)}</ul>
+    </section>)}
+  </div>;
+}
 
 export const STATUS_LABEL: Record<string, string> = {
   queued: "Queued",

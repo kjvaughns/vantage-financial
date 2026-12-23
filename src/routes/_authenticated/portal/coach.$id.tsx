@@ -7,7 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ChevronDown, RefreshCw } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, TextSkeleton, Textarea, notify } from "@/components/portal/ui";
-import { PillarBars, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
+import { CallFeedback, PillarBars, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { addReviewComment, getReview, reanalyzeReview, retryReview } from "@/lib/coach.functions";
 
@@ -100,7 +100,7 @@ function Scorecard({ review: r, audioUrl, driveFileId }: { review: any; audioUrl
         <Panel>
           <div className="flex flex-col items-center gap-4 text-center">
             <ScoreRing value={r.overall} size={128} />
-            {r.summary && <p className="text-[14px] leading-relaxed">{r.summary}</p>}
+            {r.summary && <CallFeedback summary={r.summary} />}
           </div>
         </Panel>
         <Panel title="Pillars"><PillarBars scores={scores} /></Panel>
