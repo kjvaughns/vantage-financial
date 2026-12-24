@@ -232,6 +232,7 @@ async function runScoring(sb: any, row: any) {
       overall,
       summary,
       improvements: result.improvements,
+      sale_outcome: result.saleOutcome,
       transcript: { segments: segs, sections: result.sections, ...(tone ? { tone } : {}) },
       error: null,
       updated_at: new Date().toISOString(),
@@ -285,6 +286,7 @@ export const reanalyzeReview = createServerFn({ method: "POST" })
         overall: null,
         summary: null,
         improvements: null,
+        sale_outcome: null,
         error: null,
         updated_at: new Date().toISOString(),
       })
@@ -301,7 +303,7 @@ export const deleteReview = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-const LIST_COLS = "id, profile_id, title, call_type, source, status, overall, pillar_scores, error, created_at";
+const LIST_COLS = "id, profile_id, title, call_type, source, status, overall, pillar_scores, sale_outcome, error, created_at";
 
 export const listMyReviews = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

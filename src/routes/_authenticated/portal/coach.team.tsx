@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, EmptyState, PageBody, PageHeader, Panel, TableWrap, Table, THead, TH, TR, TD, TextSkeleton } from "@/components/portal/ui";
-import { StatusBadge } from "@/components/vantage/coach";
+import { SaleBadge, StatusBadge } from "@/components/vantage/coach";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { listTeamCoaching } from "@/lib/coach.functions";
 
@@ -49,7 +49,7 @@ function TeamPage() {
                       <TD>
                         {a.latest && (
                           <Link to="/portal/coach/$id" params={{ id: a.latest.id }} className="inline-flex items-center gap-2 text-primary underline">
-                            {a.latest.title} <StatusBadge status={a.latest.status} />
+                            {a.latest.title} <SaleBadge outcome={a.latest.sale_outcome} /> <StatusBadge status={a.latest.status} />
                           </Link>
                         )}
                       </TD>

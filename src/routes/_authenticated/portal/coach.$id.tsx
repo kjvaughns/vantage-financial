@@ -7,7 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ChevronDown, RefreshCw } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, TextSkeleton, Textarea, notify } from "@/components/portal/ui";
-import { CallFeedback, PillarBars, ScoreNowButton, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
+import { CallFeedback, PillarBars, SaleBadge, ScoreNowButton, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
 import { NOT_SCORED, PILLARS, scoreTone } from "@/lib/coach-scoring";
 import type { ToneMoment } from "@/lib/tone-listening";
 import { addReviewComment, getReview, reanalyzeReview, retryReview } from "@/lib/coach.functions";
@@ -57,12 +57,13 @@ function ReviewPage() {
         ) : (
           <>
             <PageHeader title={r.title} description={`${r.agent_name} · ${r.call_type === "live" ? "Live call" : "Roleplay"} · ${new Date(r.created_at).toLocaleString()}`} actions={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {r.status === "done" && (
                   <Button size="sm" variant="ghost" loading={reanalyze.isPending} onClick={() => reanalyze.mutate()} aria-label="Re-analyze this call">
                     <RefreshCw size={14} aria-hidden /> Re-analyze
                   </Button>
                 )}
+                <SaleBadge outcome={r.sale_outcome} />
                 <StatusBadge status={r.status} />
               </div>
             } />

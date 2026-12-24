@@ -1010,6 +1010,7 @@ export type Database = {
           pillar_scores: Json | null
           profile_id: string
           provider_job_id: string | null
+          sale_outcome: string | null
           source: string
           status: string
           summary: string | null
@@ -1031,6 +1032,7 @@ export type Database = {
           pillar_scores?: Json | null
           profile_id: string
           provider_job_id?: string | null
+          sale_outcome?: string | null
           source?: string
           status?: string
           summary?: string | null
@@ -1051,6 +1053,7 @@ export type Database = {
           pillar_scores?: Json | null
           profile_id?: string
           provider_job_id?: string | null
+          sale_outcome?: string | null
           source?: string
           status?: string
           summary?: string | null

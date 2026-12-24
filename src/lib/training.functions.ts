@@ -44,7 +44,7 @@ export type TrainingSubmission = {
   coverage?: string;
   difficulty?: string;
   file_url?: string | null;
-  review?: { id: string; status: string; overall: number | null } | null;
+  review?: { id: string; status: string; overall: number | null; sale_outcome?: string | null } | null;
 };
 
 export type DayState = "locked" | "open" | "submitted" | "redo" | "approved";
@@ -177,7 +177,7 @@ export const getMyTraining = createServerFn({ method: "GET" })
     // Attach Call Coach analysis status so the training page can show and poll it.
     const reviewIds = t.submissions.map((s) => s.review_id).filter((x): x is string => !!x);
     if (reviewIds.length) {
-      const { data: reviews } = await context.supabase.from("call_reviews").select("id, status, overall").in("id", reviewIds);
+      const { data: reviews } = await context.supabase.from("call_reviews").select("id, status, overall, sale_outcome").in("id", reviewIds);
       const rmap = new Map((reviews ?? []).map((r: any) => [r.id, r]));
       for (const s of t.submissions) s.review = s.review_id ? ((rmap.get(s.review_id) as any) ?? null) : null;
     }
@@ -332,13 +332,13 @@ export const listTrainingReview = createServerFn({ method: "GET" })
     const appMap = new Map((apps ?? []).map((x: any) => [x.portal_profile_id, x.id]));
     const rids = list.map((s: any) => s.review_id).filter(Boolean);
     const { data: revs } = rids.length
-      ? await supabase.from("call_reviews").select("id, status, overall, pillar_scores, improvements, media_path, media_url, transcript, transcript_text").in("id", rids)
+      ? await supabase.from("call_reviews").select("id, status, overall, pillar_scores, improvements, media_path, media_url, transcript, transcript_text, sale_outcome").in("id", rids)
       : { data: [] as any[] };
     const revMap = new Map<string, any>();
     for (const r of revs ?? []) {
       let audioUrl: string | null = null;
       if (r.media_path) audioUrl = (await supabase.storage.from("call-recordings").createSignedUrl(r.media_path, 60 * 60 * 6)).data?.signedUrl ?? null;
-      revMap.set(r.id, { id: r.id, status: r.status, overall: r.overall, pillar_scores: r.pillar_scores, improvements: r.improvements, transcript: r.transcript, transcript_text: r.transcript_text, audioUrl });
+      revMap.set(r.id, { id: r.id, status: r.status, overall: r.overall, pillar_scores: r.pillar_scores, improvements: r.improvements, transcript: r.transcript, transcript_text: r.transcript_text, sale_outcome: r.sale_outcome, audioUrl });
     }
     const { data: past } = pids.length
       ? await supabase.from("training_submissions").select("profile_id, day_id, feedback, reviewed_at").eq("status", "redo").in("profile_id", pids).in("day_id", ids).order("reviewed_at", { ascending: false })
@@ -696,12 +696,12 @@ export const getAgentTrainingReview = createServerFn({ method: "GET" })
     }
     const rids = t.submissions.map((s) => s.review_id).filter((x): x is string => !!x);
     const { data: revs } = rids.length
-      ? await supabase.from("call_reviews").select("id, status, overall, pillar_scores, improvements, summary, media_path, transcript, transcript_text").in("id", rids)
+      ? await supabase.from("call_reviews").select("id, status, overall, pillar_scores, improvements, summary, media_path, transcript, transcript_text, sale_outcome").in("id", rids)
       : { data: [] as any[] };
     const revMap = new Map<string, any>();
     for (const r of (revs ?? []) as any[]) {
       const audioUrl = r.media_path ? (await supabase.storage.from("call-recordings").createSignedUrl(r.media_path, 60 * 60 * 6)).data?.signedUrl ?? null : null;
-      revMap.set(r.id, { id: r.id, status: r.status, overall: r.overall, pillar_scores: r.pillar_scores, improvements: r.improvements, summary: r.summary, transcript: r.transcript, transcript_text: r.transcript_text, audioUrl });
+      revMap.set(r.id, { id: r.id, status: r.status, overall: r.overall, pillar_scores: r.pillar_scores, improvements: r.improvements, summary: r.summary, transcript: r.transcript, transcript_text: r.transcript_text, sale_outcome: r.sale_outcome, audioUrl });
     }
     const { data: names } = await supabase.rpc("profile_display_names", { _ids: [data.profileId] });
     const track = computeTrack(t.days, t.progress, t.submissions, isUnlocked(a), a?.release_status === "failed");

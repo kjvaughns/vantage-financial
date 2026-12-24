@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { BookOpen, ClipboardCheck, ExternalLink, Loader2, Mic, Send } from "lucide-react";
 import { VantageMedia } from "@/components/media/VantageMedia";
-import { PillarBars, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
+import { PillarBars, SaleBadge, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
 import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
 import { scoreTone } from "@/lib/coach-scoring";
 import { getAgentTrainingReview, listReleaseCourses, listReleaseRoster, listReviewAgents, overrideTraining, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, setCourseReleaseAccess, type ReleaseStatus, type TrainingDay } from "@/lib/training.functions";
@@ -268,6 +268,7 @@ function DayAttempts({ entry, onReviewed }: { entry: any; onReviewed: () => void
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium">Submission #{attempts.length - attempts.indexOf(s)}{modeOf(s.difficulty) ? <span className="text-muted-foreground"> · {modeOf(s.difficulty)} mode</span> : null}</span>
                     <div className="flex items-center gap-2">
+                      <SaleBadge outcome={cr?.sale_outcome} />
                       {cr?.status === "done" && <Badge tone={scoreTone(cr.overall ?? 0, 100)}>{cr.overall}/100</Badge>}
                       <Badge tone={s.status === "approved" ? "green" : s.status === "replaced" ? "neutral" : "red"}>{s.status === "approved" ? "Approved" : s.status === "replaced" ? "Replaced" : "Sent back"}</Badge>
                     </div>
@@ -356,8 +357,9 @@ function ReviewCard({ s, day, attemptNo, onReviewed, highlight }: { s: any; day:
               <p className="flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 size={14} className="animate-spin" /> Analyzing the call…</p>
             ) : (
               <div className="space-y-3">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                   <ScoreRing value={cr.overall} size={72} />
+                  <SaleBadge outcome={cr.sale_outcome} />
                   <Link to="/portal/coach/$id" params={{ id: cr.id }} className="text-[13px] text-primary underline">Full scorecard</Link>
                 </div>
                 <PillarBars scores={cr.pillar_scores ?? {}} />

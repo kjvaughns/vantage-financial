@@ -13,7 +13,7 @@ import { PersonalLessonNotes } from "@/components/vantage/academy/personal-lesso
 import { DayKnowledgeCheck } from "@/components/vantage/academy/day-knowledge-check";
 import { getDayKnowledge, getLearningState, getTrainingHubContent, saveLearningProgress } from "@/lib/training-learning.functions";
 import { NewContentBadge } from "@/components/vantage/new-content-badge";
-import { PillarBars, ScoreRing, StatusBadge, SubmitCallForm, useReviewPolling } from "@/components/vantage/coach";
+import { PillarBars, SaleBadge, ScoreRing, StatusBadge, SubmitCallForm, useReviewPolling } from "@/components/vantage/coach";
 import { listMyReviews } from "@/lib/coach.functions";
 import { PILLARS, scoreTone } from "@/lib/coach-scoring";
 import { VoicePractice } from "@/components/vantage/academy/voice-practice";
@@ -53,7 +53,7 @@ function CoachTab() {
                       <div className="truncate text-[14px] font-medium">{r.title}</div>
                       <div className="text-[12px] text-muted-foreground">{r.call_type === "live" ? "Live call" : "Roleplay"} · {new Date(r.created_at).toLocaleDateString()}</div>
                     </div>
-                    <StatusBadge status={r.status} />
+                    <div className="flex flex-wrap items-center justify-end gap-2"><SaleBadge outcome={r.sale_outcome} /><StatusBadge status={r.status} /></div>
                     <ChevronRight size={16} className="text-muted-foreground" aria-hidden />
                   </Link>
                 </li>
@@ -350,7 +350,7 @@ function DayBody({ day, state, latest, pending }: { day: TrainingDay; state: str
 }
 
 /** Shows the automatic Call Coach analysis for a submitted homework recording and polls it to completion. */
-function CoachAnalysis({ reviewId, review }: { reviewId: string; review: { status: string; overall: number | null } }) {
+function CoachAnalysis({ reviewId, review }: { reviewId: string; review: { status: string; overall: number | null; sale_outcome?: string | null } }) {
   const qc = useQueryClient();
   useReviewPolling(reviewId, review.status, () => qc.invalidateQueries({ queryKey: ["my-training"] }));
   if (review.status === "failed") {
@@ -366,6 +366,7 @@ function CoachAnalysis({ reviewId, review }: { reviewId: string; review: { statu
   }
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3 text-[13px]">
+      <SaleBadge outcome={review.sale_outcome} />
       <Badge tone={scoreTone(review.overall ?? 0, 100)}>Coach score {review.overall ?? "—"}/100</Badge>
       <Link to="/portal/coach/$id" params={{ id: reviewId }} className="text-primary underline">View full scorecard</Link>
     </div>

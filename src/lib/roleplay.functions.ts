@@ -62,7 +62,7 @@ export const listVoicePractice = createServerFn({ method: "GET" }).middleware([r
     const { data: attempts, error } = await query.order("created_at", { ascending: false }).order("id").range(data.page * 20, data.page * 20 + 19);
     if (error) throw new Error("Couldn't load your practice history.");
     const ids = (attempts ?? []).map(a => a.review_id).filter((id): id is string => !!id);
-    const { data: reviews, error: reviewError } = ids.length ? await context.supabase.from("call_reviews").select("id,status,overall,summary,transcript,transcript_text").in("id", ids) : { data: [], error: null };
+    const { data: reviews, error: reviewError } = ids.length ? await context.supabase.from("call_reviews").select("id,status,overall,summary,transcript,transcript_text,sale_outcome").in("id", ids) : { data: [], error: null };
     if (reviewError) throw new Error("Couldn't load practice scores.");
     return Promise.all((attempts ?? []).map(async a => {
       const review = reviews?.find(r => r.id === a.review_id) ?? null;

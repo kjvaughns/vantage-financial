@@ -48,8 +48,8 @@ export const getLearningHistory = createServerFn({ method: "GET" }).middleware([
       const ids = (result.data ?? []).map(r => r.review_id).filter((id): id is string => !!id);
       const urls = (result.data ?? []).filter(r => !r.review_id).map(r => r.link_url).filter((url): url is string => !!url);
       const [byId, byUrl] = await Promise.all([
-        ids.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", owner).in("id", ids).limit(20) : { data: [], error: null },
-        urls.length ? s.from("call_reviews").select("id,overall,status,media_url").eq("profile_id", owner).in("media_url", urls).order("created_at", { ascending: false }).limit(100) : { data: [], error: null },
+        ids.length ? s.from("call_reviews").select("id,overall,status,media_url,sale_outcome").eq("profile_id", owner).in("id", ids).limit(20) : { data: [], error: null },
+        urls.length ? s.from("call_reviews").select("id,overall,status,media_url,sale_outcome").eq("profile_id", owner).in("media_url", urls).order("created_at", { ascending: false }).limit(100) : { data: [], error: null },
       ]);
       if (byId.error || byUrl.error) throw new Error("Couldn't load homework scores.");
       const scores = [...byId.data ?? [], ...byUrl.data ?? []];
@@ -66,7 +66,7 @@ export const getLearningHistory = createServerFn({ method: "GET" }).middleware([
       if (result.error) throw new Error("Couldn't load quiz history.");
       return { kind: "quizzes" as const, rows: result.data ?? [], count: result.count ?? 0 };
     }
-    const result = await s.from("call_reviews").select("id,title,created_at,status,overall,summary,source", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
+    const result = await s.from("call_reviews").select("id,title,created_at,status,overall,summary,source,sale_outcome", { count: "exact" }).eq("profile_id", owner).order("created_at", { ascending: false }).order("id").range(from, to);
     if (result.error) throw new Error("Couldn't load call history.");
     const reviews = result.data ?? [];
     const labels = reviews.length ? await s.from("training_roleplay_attempts").select("review_id,starred,custom_name").eq("profile_id", owner).in("review_id", reviews.map(r => r.id)).limit(20) : { data: [], error: null };

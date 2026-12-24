@@ -75,6 +75,13 @@ export function StatusBadge({ status }: { status: string }) {
   return <Badge tone={tone} dot={!reviewSettled(status)}>{STATUS_LABEL[status] ?? status}</Badge>;
 }
 
+/** The client's decision, stored when the call is scored; older unscored outcomes stay blank rather than guessing. */
+export function SaleBadge({ outcome }: { outcome: string | null | undefined }) {
+  if (outcome !== "sale" && outcome !== "no_sale") return null;
+  const sale = outcome === "sale";
+  return <Badge tone={sale ? "green" : "red"} className="rounded-full px-2.5 font-semibold uppercase tracking-wide">{sale ? "SALE" : "NO SALE"}</Badge>;
+}
+
 /** Sends a saved short practice call for scoring. */
 export function ScoreNowButton({ id, onStarted, variant = "secondary" }: { id: string; onStarted: () => void; variant?: "primary" | "secondary" }) {
   const fn = useServerFn(scoreReviewNow);

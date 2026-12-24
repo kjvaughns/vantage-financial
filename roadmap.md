@@ -1,3 +1,8 @@
+# Sale outcome labels
+- [x] Store SALE or NO SALE from the client's actual decision during Call Coach scoring; quotes, callbacks and undecided clients are not sales.
+- [x] Show the green/red label on practice history, agent recordings, call history, team coaching, submitted homework, trainer review cards and the full scorecard.
+- [x] 26 focused tests passed; signed-in desktop/phone checks showed both labels without overflow, and real temporary scoring runs returned NO SALE for an undecided client and SALE for a completed application. Temporary calls were removed.
+
 # Listened tone for Intro and Needs Analysis
 - [x] Add concrete voice-improvement advice and quoted tone praise/corrections to the main call explanation; 14 focused tests passed and compilation clean. Real calls were not re-scored.
 - [x] Listen to KJ's three model calls and save a tone benchmark with emotion tags (editable under Gold Standard > Scoring).
