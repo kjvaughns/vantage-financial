@@ -1,3 +1,7 @@
+# Natural Advanced openings
+- [x] Let the agent finish the opener, raise one relevant concern at a time, and replace caricature opening lines while keeping Advanced challenging.
+- [x] 64 focused tests passed, including all eight composed Advanced storylines, one-warning rules, grading and the Social Security need gate. Compilation clean; a new spoken ElevenLabs call was not exercised.
+
 # Sale outcome labels
 - [x] Store SALE or NO SALE from the client's actual decision during Call Coach scoring; quotes, callbacks and undecided clients are not sales.
 - [x] Show the green/red label on practice history, agent recordings, call history, team coaching, submitted homework, trainer review cards and the full scorecard.

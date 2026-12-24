@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProspectScenario, ADVANCED_INTRO_REACTIONS, INTERMEDIATE_INTRO_REACTIONS, INTERMEDIATE_PERSONALITIES, ADVANCED_PERSONALITIES } from "./roleplay-scenario.server";
+import { createProspectScenario, ADVANCED_STORYLINES, ADVANCED_INTRO_REACTIONS, INTERMEDIATE_INTRO_REACTIONS, INTERMEDIATE_PERSONALITIES, ADVANCED_PERSONALITIES } from "./roleplay-scenario.server";
 import { prospectAgentConfig, prospectInitiation, prospectModelConfig, prospectVoice, PROSPECT_VOICES, DEFAULT_PROSPECT_VOICE } from "./elevenlabs-roleplay.server";
 
 describe("ElevenLabs prospect roleplay", () => {
@@ -70,11 +70,32 @@ describe("ElevenLabs prospect roleplay", () => {
     expect(count("intermediate")).toBeGreaterThan(count("beginner"));
     expect(count("advanced")).toBeGreaterThanOrEqual(10);
     const advanced = getProspectBehaviorInstructions("advanced");
-    expect(advanced).toContain("Stay difficult and guarded from the first word to the last");
+    expect(advanced).toContain("Stay difficult and guarded throughout the call");
     expect(advanced).toContain("Your opening emotion matches your private storyline");
     expect(advanced).toMatch(/You never turn friendly/);
     expect(advanced).toMatch(/handles two objections in a row badly/);
     expect(advanced).not.toMatch(/Your terrible attitude comes from CONFUSION/);
+  });
+  it("delivers natural opening and single-concern rules for every Advanced storyline", () => {
+    for (const storyline of ADVANCED_STORYLINES) {
+      const sc = createProspectScenario({ leadType: "veteran", difficulty: "advanced", coverage: "with" } as never, new Date(), { avoidStorylines: ADVANCED_STORYLINES.filter(x => x.id !== storyline.id).map(x => x.id) });
+      expect(sc.storyline.id).toBe(storyline.id);
+      const prompt = prospectInitiation(sc).conversation_config_override.agent.prompt.prompt;
+      expect(prompt).toContain("Let the agent finish identifying themselves and explaining why they called before raising real pushback");
+      expect(prompt).toContain("Raise ONE relevant opening concern at a time, then listen to the answer");
+      expect(prompt).toContain("If the next reply still does not fix the problem, use end_call");
+      expect(prompt).toContain("ADVANCED SOCIAL GATE");
+      expect(prompt).not.toContain("promise that isn't true");
+      expect(prompt).not.toContain("rejects even clear explanations");
+      expect(prompt).not.toContain("every answer becomes another objection");
+    }
+  });
+  it("replaces the burned-before caricature with concerns tied to what was actually discussed", () => {
+    const burned = ADVANCED_STORYLINES.find(x => x.id === "burned_before");
+    expect(burned).toBeDefined();
+    expect(burned?.openingMoves).toContain("After hearing this is about insurance, says they had a bad experience with a previous policy");
+    expect(burned?.openingMoves).toContain("When the agent discusses price, asks whether that monthly price can change");
+    expect(burned?.signatureObjections).toContain("What happens when the price goes up like before?");
   });
   it("enables provider-native end_call for real hangups", () => {
     expect(prospectModelConfig().built_in_tools.end_call.params.system_tool_type).toBe("end_call");

@@ -43,10 +43,11 @@ describe("Advanced prospect stays closable", () => {
 describe("Advanced intro pressure", () => {
   const advanced = getProspectBehaviorInstructions("advanced");
   const intermediate = getProspectBehaviorInstructions("intermediate");
-  it("starts cold, interrupts and occasionally disregards the agent", () => {
+  it("stays guarded but interrupts only for actual poor handling after the opener", () => {
     expect(advanced).toMatch(/ADVANCED INTRO/);
     expect(advanced).toMatch(/interrupt the agent mid-sentence/);
-    expect(advanced).toMatch(/at most about one in four replies/);
+    expect(advanced).toContain("do not interrupt the initial identification and reason for calling");
+    expect(advanced).toContain("Do not deliberately disregard answers or rotate through unrelated complaints");
     expect(advanced).toMatch(/MUST budge/);
   });
   it("leaves Intermediate unchanged", () => {
@@ -59,10 +60,25 @@ describe("Advanced intro pressure", () => {
     expect(advanced).toContain("never hang up on the first mistake");
   });
   it("requires real opening objections to be handled without punishing correct script use", () => {
-    expect(advanced).toContain("handle 2-3 distinct opening objections");
+    expect(advanced).toContain("not as a required quota");
     expect(advanced).toContain("Do not answer a Needs Analysis question while an opening concern remains unanswered");
     expect(advanced).toContain("Following the official script is not itself a mistake");
     expect(advanced).toContain("never stretch resistance solely to fill a reply count");
+  });
+  it("lets the agent finish the opener before real pushback", () => {
+    expect(advanced).toContain('NATURAL OPENING: begin with only "Hello?"');
+    expect(advanced).toContain("Let the agent finish identifying themselves and explaining why they called before raising real pushback");
+    expect(advanced).toContain('ask "Yeah, who is this?"');
+    expect(advanced).not.toContain("first 5-8 replies");
+  });
+  it("raises one relevant concern at a time rather than stacking accusations", () => {
+    expect(advanced).toContain("Raise ONE relevant opening concern at a time, then listen to the answer");
+    expect(advanced).toContain("Do not stack a new complaint onto an unanswered one");
+    expect(advanced).toContain("without stacking a second objection on top");
+    expect(advanced).not.toContain("repeat the objection harder or stack a second one on top");
+  });
+  it("saves price-promise concerns for an actual price discussion", () => {
+    expect(advanced).toContain("A signature objection about a price promise belongs after the agent discusses price or makes that claim, not at pickup");
   });
   it("varies emotions by storyline and isolates the new intro rules to Advanced", () => {
     expect(advanced).toContain("irritated, genuinely confused, suspicious, rushed, dismissive or sarcastic");
