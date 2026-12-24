@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createProspectScenario, publicProspectClient } from "./roleplay-scenario.server";
+import { createProspectScenario, publicProspectClient, STAGE_OBJECTIONS } from "./roleplay-scenario.server";
 const setup = { dayId: "00000000-0000-4000-8000-000000000000", leadType: "veteran" as const, difficulty: "intermediate" as const, coverage: "without" as const };
 describe("Fictional roleplay client", () => {
+  it("excludes the do-not-call-list objection from every difficulty's shared objection pool", () => {
+    expect(Object.values(STAGE_OBJECTIONS).flat().join(" ")).not.toMatch(/do[ -]not[ -]call|\bDNC\b/i);
+    expect(STAGE_OBJECTIONS.intro).toContain("Who gave you my number?");
+  });
   it("generates every requested contact field with safe fictional email and telephone values", () => {
     const c = createProspectScenario(setup).client;
     expect(c.firstName.length).toBeGreaterThan(0);
