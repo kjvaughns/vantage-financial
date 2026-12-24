@@ -30,6 +30,7 @@ export function roleplaySubmissionIssue(attempt: { difficulty: string; status: s
   if (!meetsHomeworkDifficulty(attempt.difficulty, requiredDifficulty)) return `This day accepts ${allowedRoleplayDifficulties(requiredDifficulty).join(" or ")} difficulty; this recording is ${attempt.difficulty}. Start a new call at an allowed difficulty.`;
   if (attempt.status === "interrupted" || attempt.status === "failed") return "This call did not finish successfully. Complete a new call before submitting homework.";
   if (attempt.status !== "ready") return "Finish the call and save its recording before submitting.";
+  if (attempt.reviewStatus === "not_scored") return "Calls under 5 minutes aren't scored automatically. Press Score this call, then submit once the score is ready.";
   if (attempt.reviewStatus === "failed") return "Call Coach analysis failed. Open the scorecard and retry analysis before submitting.";
   if (attempt.reviewStatus !== "done") return "Wait for Call Coach analysis to finish before submitting this recording.";
   return null;

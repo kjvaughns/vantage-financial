@@ -7,8 +7,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ChevronDown, RefreshCw } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
 import { Badge, Button, EmptyState, PageBody, PageHeader, Panel, TextSkeleton, Textarea, notify } from "@/components/portal/ui";
-import { CallFeedback, PillarBars, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
-import { PILLARS, scoreTone } from "@/lib/coach-scoring";
+import { CallFeedback, PillarBars, ScoreNowButton, ScoreRing, StatusBadge, useReviewPolling } from "@/components/vantage/coach";
+import { NOT_SCORED, PILLARS, scoreTone } from "@/lib/coach-scoring";
 import type { ToneMoment } from "@/lib/tone-listening";
 import { addReviewComment, getReview, reanalyzeReview, retryReview } from "@/lib/coach.functions";
 
@@ -69,6 +69,10 @@ function ReviewPage() {
             {r.status === "failed" ? (
               <Panel>
                 <EmptyState title="We couldn't score this call" description={r.error ?? "Something went wrong."} action={q.data!.isOwner ? <Button variant="primary" loading={retry.isPending} onClick={() => retry.mutate()}>Try again</Button> : undefined} />
+              </Panel>
+            ) : r.status === NOT_SCORED ? (
+              <Panel>
+                <EmptyState title="This call wasn't scored" description="Practice calls under 5 minutes are saved without a scorecard. If you want feedback on this one, score it now." action={<ScoreNowButton id={id} variant="primary" onStarted={() => qc.invalidateQueries({ queryKey: ["coach-review", id] })} />} />
               </Panel>
             ) : r.status !== "done" ? (
               <Panel>

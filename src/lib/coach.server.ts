@@ -53,7 +53,7 @@ export type CoachResult = {
   sections: { pillar: string; start_ms: number }[];
 };
 
-export async function scoreCall(input: {
+export type ScoreInput = {
   transcript: string;
   scripts: { title: string; content: string }[];
   references: { title: string; transcript: string }[];
@@ -63,9 +63,15 @@ export async function scoreCall(input: {
   difficulty?: string | null;
   /** Sections this homework is meant to cover; others are optional. */
   expectedPillars?: string[];
-}): Promise<CoachResult> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) throw new Error("AI isn't configured.");
+};
+
+/** The written scorecard model, chosen in a side-by-side check on past calls (close to the larger model's scores at about a fifth of the cost).
+ *  Change it only together with another such check. */
+export const SCORECARD_MODEL = "openai/gpt-6-sol";
+
+/** Builds the scoring request. Everything that is the same for every call (rules, schema, Gold Standard) comes first and
+ *  the call-specific notes and transcript come last, so the model can reuse its cached copy of the shared part. */
+export function buildScoreRequest(input: ScoreInput) {
   const scriptText = input.scripts.map((s) => `### ${s.title}\n${s.content}`).join("\n\n").slice(0, 60000);
   const refText = input.references.map((r) => `### Model call: ${r.title}\n${r.transcript}`).join("\n\n").slice(0, 50000);
   const rubric = PILLARS.map((p) => `- ${p.key} (${p.label})${input.rubricNotes[p.key] ? `: a 10 looks like — ${input.rubricNotes[p.key]}` : ""}`).join("\n");
@@ -79,24 +85,29 @@ STEP 1 — MAP THE CALL: read the whole transcript and decide which script secti
 - "not_attempted": it never happened on this recording (including when the recording simply starts later or ends earlier).
 Put a short quote or timestamp in "evidence" for your decision. Never assume a section happened off-recording.
 STEP 2 — GRADE ONLY WHAT HAPPENED: score performed/partial pillars 1–10 (10 = matches the Gold Standard perfectly), comparing each ONLY to the matching section of the Gold Standard. For not_attempted pillars set score to 0 and leave went_well/to_fix/better_line empty — do NOT penalize them or mention them in improvements. Rapport, tonality and script are judged across whatever portion was performed.
-The summary and top improvements must only cover sections that were performed.${input.expectedPillars?.length ? `
-This is training homework that is expected to cover: ${input.expectedPillars.join(", ")}. If an expected section is not_attempted, add one short note at the end of the summary: "Missing from today's homework: …". Sections outside this list are optional.` : ""}
+The summary and top improvements must only cover sections that were performed.
 Pillars:
 ${rubric}
 Script (On Script): judge how closely the agent followed the Gold Standard script wording, order and key lines across the sections they performed — 10 = near word-for-word in the right order, low = ad-libbing, skipping key lines, or reading stage directions aloud. In better_line quote the script line they drifted furthest from.
 Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a gap, did the agent make clear it is not the client's fault (it's on the previous agent or how the policy was set up), in a helpful, reassuring tone? Name it in went_well or to_fix for needs_analysis.
 QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
-${input.difficulty === "advanced" ? ADVANCED_INTRO_GRADING : ""}
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
 SUMMARY: 2 to 3 short, encouraging sentences about what happened and the main lesson. If the client hung up, say why only when the transcript supports it. Never invent a mistake or a successful close.
 ${CALL_FEEDBACK_INSTRUCTIONS}
 IMPROVEMENTS: up to 3 items, each one short sentence that starts with an action ("Ask…", "Wait…", "Say…").
 ${PLAIN_FEEDBACK_STYLE}
 The better_line stays an exact script line; everything else follows the writing rules above.
-Also return sections: where each pillar starts in the call, using the [mm:ss] timestamps in the transcript, converted to milliseconds.`;
+Also return sections: where each pillar starts in the call, using the [mm:ss] timestamps in the transcript, converted to milliseconds.
+The first message starts with the GOLD STANDARD and ends with THIS CALL: any rules that apply only to this call, then the agent's transcript. Rules under THIS CALL apply on top of everything above.
+advanced_intro: fill it in only when THIS CALL includes ADVANCED INTRO GRADING. Otherwise set outcome to "not_observed" and both quotes to "".`;
+  const callRules = [
+    input.expectedPillars?.length ? `This is training homework that is expected to cover: ${input.expectedPillars.join(", ")}. If an expected section is not_attempted, add one short note at the end of the summary: "Missing from today's homework: …". Sections outside this list are optional.` : "",
+    input.difficulty === "advanced" ? ADVANCED_INTRO_GRADING : "",
+  ].filter(Boolean).join("\n");
 
-  const user = `GOLD STANDARD — SCRIPTS:\n${scriptText || "(none provided)"}\n\nGOLD STANDARD — MODEL CALLS:\n${refText || "(none provided)"}\n\nAGENT CALL (${input.callType}) TRANSCRIPT:\n${input.transcript.slice(0, 80000)}`;
+  const gold = `GOLD STANDARD — SCRIPTS:\n${scriptText || "(none provided)"}\n\nGOLD STANDARD — MODEL CALLS:\n${refText || "(none provided)"}`;
+  const call = `THIS CALL (${input.callType})\n${callRules ? `${callRules}\n` : ""}AGENT CALL TRANSCRIPT:\n${input.transcript.slice(0, 80000)}`;
 
   const pillarProps = Object.fromEntries(
     PILLARS.map((p) => [p.key, {
@@ -112,23 +123,31 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
     properties: {
       pillars: { type: "object", additionalProperties: false, properties: pillarProps, required: PILLARS.map((p) => p.key) },
       summary: { type: "string" },
-      ...(input.difficulty === "advanced" ? { advanced_intro: { type: "object", additionalProperties: false, properties: { outcome: { type: "string", enum: ["hung_up", "unresolved", "recovered", "clean", "not_observed"] }, agent_quote: { type: "string" }, client_quote: { type: "string" } }, required: ["outcome", "agent_quote", "client_quote"] } } : {}),
+      advanced_intro: { type: "object", additionalProperties: false, properties: { outcome: { type: "string", enum: ["hung_up", "unresolved", "recovered", "clean", "not_observed"] }, agent_quote: { type: "string" }, client_quote: { type: "string" } }, required: ["outcome", "agent_quote", "client_quote"] },
       did_right: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       did_wrong: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       quote_check: { type: "object", additionalProperties: false, properties: { quoted_monthly: { type: "string" }, solidified_monthly: { type: "string" } }, required: ["quoted_monthly", "solidified_monthly"] },
       improvements: { type: "array", items: { type: "string" } },
       sections: { type: "array", items: { type: "object", additionalProperties: false, properties: { pillar: { type: "string" }, start_ms: { type: "integer" } }, required: ["pillar", "start_ms"] } },
     },
-    required: ["pillars", "summary", "did_right", "did_wrong", "quote_check", "improvements", "sections", ...(input.difficulty === "advanced" ? ["advanced_intro"] : [])],
+    required: ["pillars", "summary", "did_right", "did_wrong", "quote_check", "improvements", "sections", "advanced_intro"],
   };
+  return { system, gold, call, schema };
+}
+
+export async function scoreCall(input: ScoreInput): Promise<CoachResult> {
+  if (!process.env["LOVABLE_API_KEY"]) throw new Error("AI isn't configured.");
+  const request = buildScoreRequest(input);
   const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
   let text = "";
   try {
     const res = await generateResponse({
-      model: "openai/gpt-6-astra",
-      instructions: system,
-      input: user,
-      text: { format: { type: "json_schema", name: "call_review", schema, strict: true } },
+      model: SCORECARD_MODEL,
+      instructions: request.system,
+      // The breakpoint lets the model reuse its cached copy of the rules and Gold Standard; without it every call is billed as new.
+      input: [{ role: "user", content: [{ type: "input_text", text: request.gold, prompt_cache_breakpoint: { mode: "explicit" } }, { type: "input_text", text: request.call }] }],
+      text: { format: { type: "json_schema", name: "call_review", schema: request.schema, strict: true } },
+      prompt_cache_key: "call-coach-scorecard",
     } as any);
     for (const item of (res as any).output ?? []) {
       if (item.type === "message") for (const c of item.content ?? []) if (c.type === "output_text") text += c.text;
@@ -142,6 +161,11 @@ Also return sections: where each pillar starts in the call, using the [mm:ss] ti
     }
     throw e;
   }
+  return parseScoreResult(text, input);
+}
+
+/** Turns the model's JSON answer into a scorecard, applying the deterministic quote and Advanced intro checks. */
+export function parseScoreResult(text: string, input: Pick<ScoreInput, "transcript" | "difficulty">): CoachResult {
   let parsed: any = {};
   try {
     parsed = JSON.parse(text);

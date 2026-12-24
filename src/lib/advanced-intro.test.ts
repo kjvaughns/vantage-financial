@@ -61,12 +61,17 @@ describe("Scoring integration", () => {
       const advanced = await scoreCall({ ...input, difficulty: "advanced" });
       expect(advanced.pillars.intro.score).toBe(5);
       const request = gateway.generateResponse.mock.calls.at(-1)?.[0];
-      expect(request.instructions).toContain("ADVANCED INTRO GRADING");
+      const callText = (r: any) => r.input[0].content[1].text as string;
+      expect(callText(request)).toContain("ADVANCED INTRO GRADING");
       expect(request.text.format.schema.required).toContain("advanced_intro");
       const beginner = await scoreCall({ ...input, difficulty: "beginner" });
       expect(beginner.pillars.intro.score).toBe(9);
-      expect(gateway.generateResponse.mock.calls.at(-1)?.[0].instructions).not.toContain("ADVANCED INTRO GRADING");
-      expect(gateway.generateResponse.mock.calls.at(-1)?.[0].text.format.schema.required).not.toContain("advanced_intro");
+      const later = gateway.generateResponse.mock.calls.at(-1)?.[0];
+      expect(callText(later)).not.toContain("ADVANCED INTRO GRADING");
+      expect(later.input[0].content[0]).toEqual(request.input[0].content[0]);
+      // The shared rules and answer format are identical for every call so the model can reuse them.
+      expect(gateway.generateResponse.mock.calls.at(-1)?.[0].instructions).toBe(request.instructions);
+      expect(gateway.generateResponse.mock.calls.at(-1)?.[0].text.format.schema).toEqual(request.text.format.schema);
     } finally {
       vi.unstubAllEnvs();
     }

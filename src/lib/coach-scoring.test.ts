@@ -73,3 +73,20 @@ describe("expectedPillarsForReview", () => {
     expect(expectedPillarsForReview({ source: "voice_practice", title: "Monday practice", dayLabel: "Monday", practiceOnly: true })).toBeUndefined();
   });
 });
+
+describe("Which practice calls are scored automatically", () => {
+  it("scores calls of five minutes or more and holds shorter ones", async () => {
+    const { autoScoresPractice } = await import("./coach-scoring");
+    expect(autoScoresPractice(299)).toBe(false);
+    expect(autoScoresPractice(300)).toBe(true);
+    expect(autoScoresPractice(697)).toBe(true);
+    expect(autoScoresPractice(null)).toBe(false);
+  });
+  it("treats a held call as finished so nothing keeps trying to score it", async () => {
+    const { reviewSettled } = await import("./coach-scoring");
+    expect(reviewSettled("not_scored")).toBe(true);
+    expect(reviewSettled("done")).toBe(true);
+    expect(reviewSettled("queued")).toBe(false);
+    expect(reviewSettled("scoring")).toBe(false);
+  });
+});

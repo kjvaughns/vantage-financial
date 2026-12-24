@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Upload, Link2 } from "lucide-react";
+import { Upload, Link2, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge, Button, Field, Input, SegmentedControl, notify } from "@/components/portal/ui";
-import { PILLARS, scoreTone } from "@/lib/coach-scoring";
-import { advanceReview, createCallReview } from "@/lib/coach.functions";
+import { NOT_SCORED, PILLARS, reviewSettled, scoreTone } from "@/lib/coach-scoring";
+import { advanceReview, createCallReview, scoreReviewNow } from "@/lib/coach.functions";
 import { splitCallFeedback } from "@/lib/call-feedback";
 
 export function CallFeedback({ summary }: { summary: string }) {
@@ -27,6 +27,7 @@ export const STATUS_LABEL: Record<string, string> = {
   analyzing: "Scoring",
   done: "Scored",
   failed: "Failed",
+  not_scored: "Not scored",
 };
 
 export function ScoreRing({ value, size = 88, label = "Overall" }: { value: number | null; size?: number; label?: string }) {
@@ -70,8 +71,15 @@ export function PillarBars({ scores }: { scores: Record<string, number | { score
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const tone = status === "done" ? "green" : status === "failed" ? "red" : "amber";
-  return <Badge tone={tone} dot={status !== "done" && status !== "failed"}>{STATUS_LABEL[status] ?? status}</Badge>;
+  const tone = status === "done" ? "green" : status === "failed" ? "red" : status === NOT_SCORED ? "neutral" : "amber";
+  return <Badge tone={tone} dot={!reviewSettled(status)}>{STATUS_LABEL[status] ?? status}</Badge>;
+}
+
+/** Sends a saved short practice call for scoring. */
+export function ScoreNowButton({ id, onStarted, variant = "secondary" }: { id: string; onStarted: () => void; variant?: "primary" | "secondary" }) {
+  const fn = useServerFn(scoreReviewNow);
+  const m = useMutation({ mutationFn: () => fn({ data: { id } }), onSuccess: onStarted, onError: (e: Error) => notify.error("Couldn't score this call", e.message) });
+  return <Button size="sm" variant={variant} loading={m.isPending} onClick={() => m.mutate()}><Sparkles size={13} aria-hidden /> Score this call</Button>;
 }
 
 /** Keeps advancing a review while it's processing. */
@@ -79,7 +87,7 @@ export function useReviewPolling(id: string | undefined, status: string | undefi
   const advance = useServerFn(advanceReview);
   const last = useRef(status);
   useEffect(() => {
-    if (!id || !status || status === "done" || status === "failed") return;
+    if (!id || !status || reviewSettled(status)) return;
     let stop = false;
     const tick = async () => {
       let settled = false;
@@ -90,7 +98,7 @@ export function useReviewPolling(id: string | undefined, status: string | undefi
           onChange();
         }
         // Finished analyses need no further polling, even when the caller's list no longer shows them.
-        if (!stop && (r.status === "done" || r.status === "failed")) {
+        if (!stop && reviewSettled(r.status)) {
           settled = true;
           onSettled?.();
         }

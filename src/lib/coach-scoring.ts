@@ -31,6 +31,21 @@ export type PillarScores = Record<PillarKey, PillarScore>;
 
 export const DEFAULT_WEIGHT = 1;
 
+/** AI practice calls shorter than this are saved without a scorecard until someone asks for one. */
+export const AUTO_SCORE_MIN_SECONDS = 300;
+/** Review status of a saved practice call that was never sent for scoring. */
+export const NOT_SCORED = "not_scored";
+
+/** Only practice calls of five minutes or more are scored on their own; shorter ones wait for "Score this call". */
+export function autoScoresPractice(durationSeconds: number | null | undefined): boolean {
+  return (durationSeconds ?? 0) >= AUTO_SCORE_MIN_SECONDS;
+}
+
+/** True when nothing more will happen to a review without someone acting. */
+export function reviewSettled(status: string | null | undefined): boolean {
+  return status === "done" || status === "failed" || status === NOT_SCORED;
+}
+
 /** Vantage default scoring emphasis: Intro, Needs Analysis and Tonality matter most (per KJ's training). */
 export const DEFAULT_WEIGHTS: Record<PillarKey, number> = {
   intro: 3,

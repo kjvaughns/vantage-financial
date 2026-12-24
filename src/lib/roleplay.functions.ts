@@ -38,6 +38,15 @@ export const finishVoicePractice = createServerFn({ method: "POST" }).middleware
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reviewId, error: finalizeError } = await supabaseAdmin.rpc("finalize_training_roleplay", { _attempt: attempt.id, _profile: context.userId, _path: path });
     if (finalizeError) throw new Error("Couldn't finish saving this attempt.");
+    if (reviewId) {
+      // Short calls keep their recording and transcript but wait for "Score this call", so quick drills don't use AI credits.
+      const { data: saved, error: savedError } = await context.supabase.from("training_roleplay_attempts").select("duration_seconds").eq("id", attempt.id).maybeSingle();
+      const { autoScoresPractice, NOT_SCORED } = await import("./coach-scoring");
+      if (!savedError && saved && !autoScoresPractice(saved.duration_seconds)) {
+        const { error: holdError } = await supabaseAdmin.from("call_reviews").update({ status: NOT_SCORED }).eq("id", reviewId).eq("status", "queued");
+        if (holdError) console.error("[roleplay] couldn't hold short call from scoring", holdError.message);
+      }
+    }
     return { reviewId };
   });
 

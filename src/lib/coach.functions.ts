@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { PILLARS, expectedPillarsForReview, overallScore, type PillarScores } from "@/lib/coach-scoring";
+import { NOT_SCORED, PILLARS, expectedPillarsForReview, overallScore, type PillarScores } from "@/lib/coach-scoring";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -178,8 +178,8 @@ async function runScoring(sb: any, row: any) {
   void sb;
   const { supabaseAdmin: gs } = await import("@/integrations/supabase/client.server");
   const [{ data: scripts }, { data: refs }, { data: settings }] = await Promise.all([
-    gs.from("coach_reference_scripts").select("title, content").eq("is_active", true),
-    gs.from("coach_reference_calls").select("title, transcript_text").eq("is_active", true).eq("status", "done").limit(3),
+    gs.from("coach_reference_scripts").select("title, content").eq("is_active", true).order("created_at").order("id"),
+    gs.from("coach_reference_calls").select("title, transcript_text").eq("is_active", true).eq("status", "done").order("created_at").order("id").limit(3),
     gs.from("coach_settings").select("*").eq("id", true).maybeSingle(),
   ]);
   // Use the call's real training assignment, never its display title, when it came from a roleplay attempt.
@@ -248,6 +248,21 @@ export const retryReview = createServerFn({ method: "POST" })
     if (!row || row.profile_id !== context.userId) throw new Error("Call not found.");
     const sb = await admin();
     await sb.from("call_reviews").update({ status: row.transcript_text ? "scoring" : "queued", error: null, updated_at: new Date().toISOString() }).eq("id", row.id);
+    return { ok: true };
+  });
+
+/** Score a saved practice call that was too short to be scored automatically.
+ *  Anyone who can read the review (owner, upline, admin) may ask; a second press does nothing. */
+export const scoreReviewNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: row } = await context.supabase.from("call_reviews").select("id, status").eq("id", data.id).maybeSingle();
+    if (!row) throw new Error("Call not found.");
+    if (row.status !== NOT_SCORED) return { ok: true };
+    const sb = await admin();
+    const { error } = await sb.from("call_reviews").update({ status: "queued", error: null, updated_at: new Date().toISOString() }).eq("id", row.id).eq("status", NOT_SCORED);
+    if (error) throw new Error("Couldn't start scoring. Try again.");
     return { ok: true };
   });
 

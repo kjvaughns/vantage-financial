@@ -63,3 +63,10 @@
 # Plain-language post-call coaching
 - [x] Add encouraging, quote-backed “What you did right” and “What you did wrong” bullets for every processed call, including closes, without changing scores or prospect behavior.
 - [x] Display readable bullet lists on the scorecard; 288 tests passed, a closed sample call generated praise and corrections, and desktop/phone scorecards were checked with sample feedback. Existing calls were not re-scored.
+
+# Cheaper call scoring
+- [x] Reorder scorecard requests so the shared reference text is reused between calls.
+- [x] Score practice calls automatically only at 5+ minutes; shorter ones show Not scored with Score this call.
+- [x] Side-by-side test on 7 past calls: the mid-priced AI stayed close to the current one and is now used; the lightest one scored a full call 18 points too high and was rejected.
+- [x] Signed-in check of Not scored, Score this call (scorecard page and recordings list, desktop and phone) and two full scoring runs at 0.10 to 0.12 credits each.
+- The Training Hub practice list and a brand-new live call were not exercised (voice minutes are used up until Jan 2).

@@ -11,6 +11,11 @@ describe("Phase 2 practice rules", () => {
     expect(allowedRoleplayDifficulties(required)).toEqual(["intermediate", "advanced"]);
     expect(canSubmitRoleplay({ ...ready, difficulty: "beginner" }, required)).toBe(false);
   });
+  it("homework needs a score first, so a held short call must be scored before it can be submitted", () => {
+    expect(canSubmitRoleplay({ ...ready, reviewStatus: "not_scored" }, "intermediate")).toBe(false);
+    expect(roleplaySubmissionIssue({ ...ready, reviewStatus: "not_scored" }, "intermediate")).toContain("Score this call");
+    expect(canSubmitRoleplay({ ...ready, reviewStatus: "done" }, "intermediate")).toBe(true);
+  });
   it("requires Advanced for Thursday release calls", () => {
     const required = homeworkDifficulty({ day_label: "Thursday", slug: "release", is_release: true });
     expect(required).toBe("advanced");
