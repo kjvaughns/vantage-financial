@@ -21,7 +21,7 @@ export const chooseNewInterviewTime = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { fetchCalSlots, createCalBooking, rescheduleCalBooking } = await import("@/lib/calcom.server");
     const { data: a, error } = await supabaseAdmin.from("applicants")
-      .select("id, first_name, last_name, email, phone, licensed, state, scheduled_event_id, scheduled_event_start, scheduling_status")
+      .select("id, first_name, last_name, email, phone, licensed, state, scheduled_event_id, scheduled_event_seat_id, scheduled_event_start, scheduling_status")
       .eq("confirmation_token", data.token).is("archived_at", null).maybeSingle();
     if (error || !a) return { ok: false as const, error: "This interview link is invalid. Please reply to your application email." };
     if (a.scheduled_event_start && !a.scheduled_event_id) {
@@ -39,7 +39,7 @@ export const chooseNewInterviewTime = createServerFn({ method: "POST" })
     }
 
     const booked = a.scheduled_event_id
-      ? await rescheduleCalBooking(a.scheduled_event_id, start.toISOString(), a.email, calendar)
+      ? await rescheduleCalBooking(a.scheduled_event_id, start.toISOString(), a.email, calendar, a.scheduled_event_seat_id)
       : await createCalBooking({
           startIso: start.toISOString(), name: `${a.first_name} ${a.last_name}`.trim(),
           email: a.email, phone: a.phone, licensed: a.licensed, notes: `Rescheduled applicant · State: ${a.state ?? "not provided"}`,
@@ -49,8 +49,9 @@ export const chooseNewInterviewTime = createServerFn({ method: "POST" })
     const { error: saveError } = await supabaseAdmin.from("applicants").update({
       interview_calendar_id: calendar.id,
       scheduled_event_id: uid,
+      scheduled_event_seat_id: booked.seatUid,
       scheduled_event_start: start.toISOString(),
-      scheduled_event_url: "rescheduleUrl" in booked && booked.rescheduleUrl ? booked.rescheduleUrl : uid ? `https://cal.com/reschedule/${encodeURIComponent(uid)}` : null,
+      scheduled_event_url: "rescheduleUrl" in booked && typeof booked.rescheduleUrl === "string" && booked.rescheduleUrl ? booked.rescheduleUrl : uid ? `https://cal.com/reschedule/${encodeURIComponent(uid)}` : null,
       requested_overview_at: start.toISOString(),
       calendly_scheduled_at: start.toISOString(),
       scheduling_status: "scheduled",

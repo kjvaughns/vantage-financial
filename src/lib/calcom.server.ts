@@ -53,6 +53,14 @@ export async function fetchCalSlots(calendar: InterviewCalendar = primaryCalenda
   }
 }
 
+type SeatedBooking = { uid?: string; seatUid?: string; attendees?: { email?: string; seatUid?: string }[] };
+/** A group session is one shared booking; each attendee owns a seat inside it. */
+export function seatFor(booking: SeatedBooking, email: string): string | null {
+  if (booking.seatUid) return booking.seatUid;
+  const mine = booking.attendees?.filter((a) => a.seatUid && a.email?.toLowerCase() === email.trim().toLowerCase()) ?? [];
+  return mine.length === 1 ? mine[0]?.seatUid ?? null : null;
+}
+
 /** Book the slot directly — no confirmation step for the applicant. */
 export async function createCalBooking(input: Parameters<typeof bookOnce>[0], calendar: InterviewCalendar = primaryCalendar()) {
   if (isReservedInterviewSlot(input.startIso, calendar)) return { ok: false as const, error: "That time is reserved for the group interview. Please choose another time." };
@@ -73,7 +81,7 @@ async function bookOnce(input: {
   licensed?: boolean;
   instagram?: string | null;
   timeZone?: string;
-}, calendar: InterviewCalendar): Promise<{ ok: true; uid: string | null; rescheduleUrl: string | null } | { ok: false; error: string }> {
+}, calendar: InterviewCalendar): Promise<{ ok: true; uid: string; seatUid: string | null; rescheduleUrl: string | null } | { ok: false; error: string }> {
   const key = calendar.apiKey;
   if (!key) return { ok: false, error: "Cal.com is not configured" };
   try {
@@ -91,9 +99,9 @@ async function bookOnce(input: {
       console.error("Cal.com booking failed", res.status);
       return { ok: false, error: /phone|number/i.test(text) ? "Phone number was not accepted by Cal.com." : "That time could not be booked. Please choose another time or contact your recruiting team." };
     }
-    const json = JSON.parse(text) as { data?: { uid?: string; rescheduleUrl?: string } };
+    const json = JSON.parse(text) as { data?: SeatedBooking & { rescheduleUrl?: string } };
     if (!json.data?.uid) return { ok: false, error: "Cal.com did not confirm this booking. Please choose another time." };
-    return { ok: true, uid: json.data.uid, rescheduleUrl: json.data?.rescheduleUrl ?? null };
+    return { ok: true, uid: json.data.uid, seatUid: seatFor(json.data, input.email), rescheduleUrl: json.data?.rescheduleUrl ?? null };
   } catch (err) {
     console.error("createCalBooking failed", err);
     return { ok: false, error: (err as Error).message };
@@ -101,7 +109,9 @@ async function bookOnce(input: {
 }
 
 /** Move an existing booking rather than creating a second calendar event. */
-export async function rescheduleCalBooking(uid: string, startIso: string, email: string, calendar: InterviewCalendar = primaryCalendar()): Promise<{ ok: true; uid: string } | { ok: false; error: string }> {
+/** Group sessions must pass the applicant's seat so only they move, never the whole session. */
+export async function rescheduleCalBooking(uid: string, startIso: string, email: string, calendar: InterviewCalendar = primaryCalendar(), seatUid: string | null = null): Promise<{ ok: true; uid: string; seatUid: string | null } | { ok: false; error: string }> {
+  if (calendar.format === "group" && !seatUid) return { ok: false, error: "We couldn't find your seat in this session. Please reply to your interview email so we can move it." };
   if (isReservedInterviewSlot(startIso, calendar)) return { ok: false, error: "That time is reserved for the group interview. Please choose another time." };
   const key = calendar.apiKey;
   if (!key) return { ok: false, error: "Booking is temporarily unavailable. Please reply to your interview email." };
@@ -109,14 +119,14 @@ export async function rescheduleCalBooking(uid: string, startIso: string, email:
     const res = await fetch(`${CAL_API}/bookings/${encodeURIComponent(uid)}/reschedule`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "cal-api-version": "2024-08-13", "Content-Type": "application/json" },
-      body: JSON.stringify({ start: new Date(startIso).toISOString(), rescheduledBy: email, reschedulingReason: "Applicant selected a new interview time" }),
+      body: JSON.stringify(seatUid ? { start: new Date(startIso).toISOString(), seatUid } : { start: new Date(startIso).toISOString(), rescheduledBy: email, reschedulingReason: "Applicant selected a new interview time" }),
     });
     if (!res.ok) {
       console.error("Cal.com reschedule failed", res.status, await res.text());
       return { ok: false, error: "That time could not be confirmed. Please select another time or reply to your interview email." };
     }
-    const json = await res.json() as { data?: { uid?: string } };
-    return { ok: true, uid: json.data?.uid ?? uid };
+    const json = await res.json() as { data?: SeatedBooking };
+    return { ok: true, uid: json.data?.uid ?? uid, seatUid: seatUid ? (json.data ? seatFor(json.data, email) : null) ?? seatUid : null };
   } catch (error) {
     console.error("Cal.com reschedule failed", error);
     return { ok: false, error: "We couldn't update your booking. Please try again or reply to your interview email." };

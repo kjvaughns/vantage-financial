@@ -572,6 +572,7 @@ export type Database = {
           resident_state: string | null
           scheduled_event_end: string | null
           scheduled_event_id: string | null
+          scheduled_event_seat_id: string | null
           scheduled_event_start: string | null
           scheduled_event_url: string | null
           scheduled_invitee_id: string | null
@@ -594,8 +595,9 @@ export type Database = {
           why_text: string | null
           work_authorized: boolean | null
           zip: string | null
+          applicant_interview_at: string | null
         }
-        ComputedFields: never
+        ComputedFields: "applicant_interview_at"
         Insert: {
           address?: string | null
           agency_bottleneck?: string | null
@@ -683,6 +685,7 @@ export type Database = {
           resident_state?: string | null
           scheduled_event_end?: string | null
           scheduled_event_id?: string | null
+          scheduled_event_seat_id?: string | null
           scheduled_event_start?: string | null
           scheduled_event_url?: string | null
           scheduled_invitee_id?: string | null
@@ -793,6 +796,7 @@ export type Database = {
           resident_state?: string | null
           scheduled_event_end?: string | null
           scheduled_event_id?: string | null
+          scheduled_event_seat_id?: string | null
           scheduled_event_start?: string | null
           scheduled_event_url?: string | null
           scheduled_invitee_id?: string | null
@@ -3770,6 +3774,15 @@ export type Database = {
           _stage: Database["public"]["Enums"]["contracting_stage"]
         }
         Returns: undefined
+      }
+      applicant_interview_at: {
+        Args: {
+          a: Omit<
+            Database["public"]["Tables"]["applicants"]["Row"],
+            Database["public"]["Tables"]["applicants"]["ComputedFields"]
+          >
+        }
+        Returns: string
       }
       can_access_user: {
         Args: { _target: string; _viewer: string }

@@ -327,20 +327,26 @@ export const submitApplication = createServerFn({ method: "POST" })
         booked_at = data.requested_overview_at;
         const { error: mErr } = await (supabase as any).rpc("mark_scheduled_by_token", { _token: res.token });
         if (mErr) console.error("mark_scheduled_by_token failed", mErr.message);
-        if (b.uid) {
+        {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          // A booking that exists in the calendar but not on the record gets no reminders: make the gap visible.
+          const flagUnsaved = async (reason: string) => {
+            console.error("Saving Cal.com booking failed", reason);
+            await supabaseAdmin.from("applicant_activities").insert({ applicant_id: res.id, event_type: "booking_save_failed", summary: "Interview was booked in the calendar but could not be saved to this record — reminders did not start", data: { booking_id: b.uid, start: booked_at } });
+          };
           try {
-            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
             const { error: saveError } = await supabaseAdmin.from("applicants").update({
               scheduled_event_id: b.uid,
+              scheduled_event_seat_id: b.seatUid,
               scheduled_event_start: booked_at,
               scheduled_event_url: b.rescheduleUrl || `https://cal.com/reschedule/${encodeURIComponent(b.uid)}`,
             }).eq("id", res.id);
-            if (saveError) console.error("Saving Cal.com booking failed", saveError.message);
+            if (saveError) await flagUnsaved(saveError.message);
             else {
               const { startSequence } = await import("@/lib/recruiting/stage-engine.server");
               await startSequence(res.id, "interview_reminders", booked_at);
             }
-          } catch (saveError) { console.error("Saving Cal.com booking failed", saveError); }
+          } catch (saveError) { await flagUnsaved(String(saveError)).catch(() => {}); }
         }
       } else {
         booking_error = b.error;

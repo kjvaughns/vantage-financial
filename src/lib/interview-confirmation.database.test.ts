@@ -74,6 +74,23 @@ describe.skipIf(!enabled)("interview confirmation database rules", () => {
     await both(); await patch({ overview_scheduled_at: "2026-12-27T18:00:00Z" });
     expect(await read()).toMatchObject({ interview_booking_confirmed_at: null, interview_same_day_confirmed_at: null });
   });
+  it("accepts the time picked on the application once marked scheduled, and keeps checks when the booking is filled in", async () => {
+    await patch({ scheduled_event_start: null, scheduled_event_id: null, overview_scheduled_at: null, requested_overview_at: time });
+    expect((await client.rpc("set_interview_confirmation", { _id: id!, _action: "booking", _value: true })).error?.message).toContain("Schedule the interview");
+    await patch({ calendly_scheduled_at: "2026-12-24T03:15:56Z" });
+    await both();
+    await patch({ scheduled_event_start: time, scheduled_event_id: "temporary-booking", scheduled_event_seat_id: "temporary-seat" });
+    const row = await read();
+    expect(row.interview_booking_confirmed_at).not.toBeNull(); expect(row.interview_same_day_confirmed_at).not.toBeNull();
+  });
+  it("lets a second applicant share the same group session", async () => {
+    const { data, error } = await client.from("applicants").insert({
+      first_name: "Interview rule", last_name: "Temporary check", email: `interview-${crypto.randomUUID()}@example.invalid`,
+      assigned_recruiter_id: process.env["INTERVIEW_TEST_USER_ID"]!, scheduled_event_start: time, scheduled_event_id: "temporary-booking", scheduled_event_seat_id: "second-seat", consent_contact: false,
+    }).select("id").single();
+    expect(error).toBeNull();
+    if (data) expect((await client.from("applicants").delete().eq("id", data.id).select("id")).data).toHaveLength(1);
+  });
   it("No Show preserves promises and is not interview completion", async () => {
     await both(); await confirm("no_show");
     const row = await read();

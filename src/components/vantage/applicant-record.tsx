@@ -29,7 +29,7 @@ import {
   startApplicantFollowUp,
   markApplicantContacted,
 } from "@/lib/portal.functions";
-import { interviewConfirmationError } from "@/lib/interview-confirmation";
+import { interviewConfirmationError, interviewTime } from "@/lib/interview-confirmation";
 import { adjacentStageId, PRIORITIES, PRIORITY_LABELS, priorityOf } from "@/lib/applicant-pipeline";
 import { fillTemplate } from "@/lib/emails/catalog";
 import { composerTemplates } from "@/lib/email/catalog";
@@ -283,7 +283,7 @@ export function ApplicantRecord({
   const initials = `${(a.first_name ?? "").charAt(0)}${(a.last_name ?? "").charAt(0)}`.toUpperCase() || "?";
   const residentState = a.resident_state ?? a.state ?? null;
   const daysInStage = a.stage_entered_at ? Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000)) : null;
-  const interviewAt = a.scheduled_event_start ?? a.overview_scheduled_at ?? null;
+  const interviewAt = interviewTime(a);
   const interviewCompleted = !!a.overview_completed_at || currentStage?.slug === "interview-completed";
   const confirmationDisabledReason = interviewConfirmationError(a, interviewCompleted);
   const confirmationControls = (readOnly = false) => (

@@ -458,7 +458,7 @@ export async function applicantContext(
   extra: EmailContext = {},
 ): Promise<EmailContext> {
   const recruiter = await loadRecruiter(a);
-  const interviewAt = a.scheduled_event_start ?? a.calendly_scheduled_at ?? a.requested_overview_at;
+  const interviewAt = a.scheduled_event_start ?? a.requested_overview_at ?? a.calendly_scheduled_at;
   const rescheduleUrl = a.confirmation_token
     ? `${SITE_URL}/reschedule/${encodeURIComponent(a.confirmation_token)}`
     : `${SITE_URL}/apply`;

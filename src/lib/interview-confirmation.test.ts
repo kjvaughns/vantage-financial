@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { interviewConfirmationError } from "./interview-confirmation";
+import { interviewConfirmationError, interviewTime } from "./interview-confirmation";
 import { saveInterviewConfirmation } from "./interview-confirmation.server";
 
 const engine = vi.hoisted(() => ({ startSequence: vi.fn(), logActivity: vi.fn() }));
@@ -18,6 +18,17 @@ describe("interview attendance confirmations", () => {
   it("allows calendar and manual bookings", () => {
     expect(interviewConfirmationError({ scheduled_event_start: "2026-12-25T18:00:00Z" })).toBeNull();
     expect(interviewConfirmationError({ overview_scheduled_at: "2026-12-25T18:00:00Z" })).toBeNull();
+  });
+  it("counts the time picked on the application once the applicant is marked scheduled", () => {
+    const picked = { requested_overview_at: "2026-12-29T19:00:00Z", calendly_scheduled_at: "2026-12-24T03:15:56Z" };
+    expect(interviewTime(picked)).toBe("2026-12-29T19:00:00Z");
+    expect(interviewConfirmationError(picked)).toBeNull();
+  });
+  it("keeps a picked time that was never booked locked", () => {
+    expect(interviewConfirmationError({ requested_overview_at: "2026-12-29T19:00:00Z" })).toContain("Schedule the interview");
+  });
+  it("prefers the saved booking time over the picked time", () => {
+    expect(interviewTime({ scheduled_event_start: "2026-12-30T19:00:00Z", requested_overview_at: "2026-12-29T19:00:00Z", calendly_scheduled_at: "2026-12-24T03:15:56Z" })).toBe("2026-12-30T19:00:00Z");
   });
   it("completed interviews are read-only", () => {
     expect(interviewConfirmationError({ overview_completed_at: "2026-12-25T18:00:00Z" })).toContain("read-only");
