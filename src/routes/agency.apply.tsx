@@ -12,6 +12,7 @@ import { submitApplication } from "@/lib/applications.functions";
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { getReferral } from "@/lib/referral";
 import { RecruiterCombobox, type RecruiterSelection } from "@/components/vantage/recruiter-combobox";
+import { ApplicationConsent } from "@/components/vantage/application-consent";
 import { formatPhoneInput, isValidUsPhone } from "@/lib/phone";
 import { TRACKS } from "./agency.index";
 import { AGENCY_QUESTIONS, missingAgencyDetails, type AgencyDetails } from "@/lib/agency-questions";
@@ -117,7 +118,6 @@ function AgencyApply() {
     if (track) e.push(...missingAgencyDetails(track, details));
     if (slots.length > 0 && !f.slot) e.push("a strategy call time");
     if (!recruiter) e.push("who referred you");
-    if (!f.consent) e.push("consent to be contacted");
     if (f.us_citizen === false) return setErrors(["this opportunity requires US citizenship or work authorization"]);
     if (e.length) return setErrors(e);
     setErrors([]);
@@ -136,7 +136,7 @@ function AgencyApply() {
             ? `[Agency – ${label}] Looking for: ${f.builder_priorities.map((p) => PRIORITY_LABELS[p as keyof typeof PRIORITY_LABELS] ?? p).join(", ")}${f.builder_other.trim() ? ` — ${f.builder_other.trim()}` : ""}`
             : `[Agency – ${label}] ${f.help_needed.trim()}`)
             + (quiz ? `\n\n[Path Finder → ${quiz.result.recommendation}] ${quiz.result.headline}. Pain points: ${quiz.result.pain_points.join("; ")}. Answers: ${Object.values(quiz.answers).join(" | ")}` : ""),
-          consent_contact: true,
+          consent_contact: f.consent,
           referred_by_profile_id: recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : "",
           referred_by_name: recruiter?.custom ? (recruiter.full_name ?? "") : "",
           original_referral_profile_id: recruiter?.self ? "" : (ref?.recruiter?.id ?? ""),
@@ -325,10 +325,7 @@ function AgencyApply() {
           </Section>
         )}
 
-        <label className="mt-8 flex cursor-pointer items-start gap-3 text-[13.5px] text-vantage-muted">
-          <GoldCheck className="mt-0.5" checked={f.consent} onChange={() => set("consent", !f.consent)} />
-          I agree to be contacted by Vantage Financial by phone, text, and email about this opportunity.
-        </label>
+        <ApplicationConsent className="mt-8" checked={f.consent} onChange={(checked) => set("consent", checked)} />
         {errors.length > 0 && <p className="mt-4 text-[13.5px] text-destructive">Please add: {errors.join(", ")}.</p>}
         <button disabled={busy || f.us_citizen === false} onClick={onSubmit} className="vantage-btn-primary mt-6 w-full px-8 py-5 text-[17px] disabled:opacity-50">
           {busy ? "Submitting…" : "Submit & Book My Call →"}

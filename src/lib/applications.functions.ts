@@ -2,6 +2,7 @@ import { cleanAgencyDetails, agencyDetailLines } from "@/lib/agency-questions";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { communicationConsentSchema } from "@/lib/application-consent";
 import type { Database } from "@/integrations/supabase/types";
 import { queueEmail, sendAgentNewApplicant } from "@/lib/emails/send";
 import { scheduleLabel } from "@/lib/recruit-alert";
@@ -38,7 +39,7 @@ const applicationSchema = z
     has_downlines: z.boolean().optional(),
     instagram_handle: z.string().trim().max(80).optional().or(z.literal("")),
     why_text: z.string().trim().min(10).max(2000),
-    consent_contact: z.literal(true),
+    consent_contact: communicationConsentSchema,
     // Attribution — either an existing recruiter uuid OR a typed name.
     referred_by_profile_id: z.string().uuid().optional().or(z.literal("")),
     referred_by_name: z.string().trim().max(160).optional().or(z.literal("")),
@@ -95,6 +96,7 @@ const independentApplicationSchema = z.object({
   state: z.string().trim().length(2),
   date_of_birth: z.string().refine((value) => applicantAge(value) !== null, "Enter a valid date of birth"),
   licensed: z.literal(true),
+  consent_contact: communicationConsentSchema,
   referred_by_profile_id: z.string().uuid().optional().or(z.literal("")),
   referred_by_name: z.string().trim().max(160).optional().or(z.literal("")),
   original_referral_profile_id: z.string().uuid().optional().or(z.literal("")),
@@ -129,7 +131,7 @@ export const submitIndependentApplication = createServerFn({ method: "POST" })
       payload: {
         ...data,
         why_text: "Independent agent (licensed, 36+)",
-        consent_contact: true,
+        consent_contact: data.consent_contact,
         referral_source,
       } as never,
     });

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="December 1, 2026">
+    <LegalPage title="Terms of Service" updated="December 25, 2026">
       <section>
         <p>These terms apply when you use vantage-financial.net, submit an application, book an interview or orientation, or use the Vantage agent portal. By using them you agree to these terms.</p>
       </section>
@@ -28,10 +28,10 @@ function TermsPage() {
         <p>You agree that the information you give us is accurate and yours to share. How we handle it is explained in our <Link to="/privacy">Privacy Policy</Link>.</p>
       </section>
       <section>
-        <h2>Text message program</h2>
+        <h2>Communication consent</h2>
         <ul>
-          <li><strong>Program:</strong> Vantage Financial recruiting notifications — application updates, interview and orientation confirmations and reminders, and onboarding next steps.</li>
-          <li><strong>Opt in:</strong> by entering your mobile number and checking the consent box on our application.</li>
+          <li><strong>Program:</strong> Vantage Financial recruiting communications by phone, text and email — application updates, interview and orientation confirmations and reminders, rescheduling, licensing progress and onboarding next steps.</li>
+          <li><strong>Opt in:</strong> check the optional communication consent box on our application. Consent is not required to apply.</li>
           <li><strong>Frequency:</strong> varies, typically 3–5 messages per booked event.</li>
           <li><strong>Cost:</strong> message and data rates may apply.</li>
           <li><strong>Opt out:</strong> reply STOP at any time. You'll get one confirmation and no further texts.</li>

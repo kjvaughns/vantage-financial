@@ -504,6 +504,8 @@ export type Database = {
           calendly_url_used: string | null
           city: string | null
           cleared_to_call_at: string | null
+          communication_consent_at: string | null
+          communication_consent_version: string | null
           confirmation_token: string | null
           consent_contact: boolean
           course_confirmed_at: string | null
@@ -611,6 +613,8 @@ export type Database = {
           calendly_url_used?: string | null
           city?: string | null
           cleared_to_call_at?: string | null
+          communication_consent_at?: string | null
+          communication_consent_version?: string | null
           confirmation_token?: string | null
           consent_contact?: boolean
           course_confirmed_at?: string | null
@@ -717,6 +721,8 @@ export type Database = {
           calendly_url_used?: string | null
           city?: string | null
           cleared_to_call_at?: string | null
+          communication_consent_at?: string | null
+          communication_consent_version?: string | null
           confirmation_token?: string | null
           consent_contact?: boolean
           course_confirmed_at?: string | null

@@ -5,7 +5,7 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — Vantage Financial" },
-      { name: "description", content: "How Vantage Financial collects, uses and protects your information, including text message consent." },
+      { name: "description", content: "How Vantage Financial collects, uses and protects your information, including communication consent." },
       { property: "og:title", content: "Privacy Policy — Vantage Financial" },
       { property: "og:description", content: "How Vantage Financial collects, uses and protects your information." },
     ],
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 1, 2026">
+    <LegalPage title="Privacy Policy" updated="December 25, 2026">
       <section>
         <p>Vantage Financial ("Vantage", "we", "us") runs vantage-financial.net, our recruiting pages, applications and the agent portal. This policy explains what we collect, why, and the choices you have.</p>
       </section>
@@ -40,8 +40,8 @@ function PrivacyPage() {
         <p>We do not sell your personal information.</p>
       </section>
       <section>
-        <h2>Text messages (SMS)</h2>
-        <p>If you provide your mobile number and agree on our application, we may text you about your application, interview and orientation confirmations and reminders, and onboarding next steps. Message frequency varies, typically 3–5 messages per booked event. Message and data rates may apply. Reply <strong>STOP</strong> to opt out at any time or <strong>HELP</strong> for help.</p>
+        <h2>Calls, texts and email</h2>
+        <p>If you check the optional communication consent box on our application, you agree to receive calls, text messages and emails about your application, interview and orientation confirmations and reminders, rescheduling, licensing progress and onboarding next steps. Consent is not required to apply. Message frequency varies, typically 3–5 messages per booked event. Message and data rates may apply. Reply <strong>STOP</strong> to opt out of texts at any time or <strong>HELP</strong> for help.</p>
         <p>Mobile numbers and SMS opt-in consent are never shared with or sold to third parties or affiliates for their marketing purposes. Text messaging originator opt-in data and consent will not be shared with any third parties.</p>
       </section>
       <section>

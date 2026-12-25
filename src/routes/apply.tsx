@@ -17,6 +17,7 @@ import {
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
 import { getReferral } from "@/lib/referral";
+import { ApplicationConsent } from "@/components/vantage/application-consent";
 import { applicantAge, applicantExternalDestination, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
 
@@ -162,7 +163,6 @@ function ApplyPage() {
       if (!recruiter) errs.push("who you talked to");
       if (!form.why_text.trim() || form.why_text.trim().length < 10)
         errs.push("a short reason (min 10 chars)");
-      if (!form.consent_contact) errs.push("consent to be contacted");
       // Non-citizens are ineligible for insurance licensing — hard-stop before submit.
       if (form.us_citizen === false) {
         setErrors(["this opportunity requires US citizenship or work authorization"]);
@@ -192,6 +192,7 @@ function ApplyPage() {
             state: form.state,
             date_of_birth: form.date_of_birth,
             licensed: true,
+            consent_contact: form.consent_contact,
             referred_by_profile_id: recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : "",
             referred_by_name: recruiter?.custom ? (recruiter.full_name ?? "") : "",
             original_referral_profile_id: recruiter?.self ? "" : (originalReferral?.id ?? ""),
@@ -231,7 +232,7 @@ function ApplyPage() {
           has_downlines: form.licensed === true && form.has_downlines,
           instagram_handle: form.instagram_handle.trim(),
           why_text: form.why_text.trim(),
-          consent_contact: true,
+          consent_contact: form.consent_contact,
           referred_by_profile_id:
             recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : "",
           referred_by_name: recruiter?.custom ? (recruiter.full_name ?? "") : "",
@@ -533,17 +534,12 @@ function ApplyPage() {
               onChange={(e) => set("why_text", e.target.value)}
             />
           </Field>
-          <label className="flex items-start gap-3 text-[14px] leading-relaxed text-vantage-fog">
-            <input
-              type="checkbox"
-              checked={form.consent_contact}
-              onChange={(e) => set("consent_contact", e.target.checked)}
-              className="mt-1 h-4 w-4 accent-vantage-gold"
-            />
-            I agree to be contacted by Vantage Financial about agent opportunities and confirm my
-            information is accurate. *
-          </label>
           </>}
+
+          <ApplicationConsent
+            checked={form.consent_contact}
+            onChange={(checked) => set("consent_contact", checked)}
+          />
 
           {errors.length > 0 && (
             <div className="rounded-[10px] border border-red-500/30 bg-red-500/10 p-3.5 text-[13.5px] text-red-200">
@@ -563,10 +559,8 @@ function ApplyPage() {
             )}
           </button>
           <p className="text-center text-[12px] text-vantage-faint">
-            By applying you agree to be contacted about agent opportunities. No spam.
-            {" "}
-            <Link to="/privacy" className="underline">Privacy</Link> ·{" "}
-            <Link to="/terms" className="underline">Terms</Link>
+            Review our <Link to="/privacy" className="underline">Privacy Policy</Link> and{" "}
+            <Link to="/terms" className="underline">Terms of Service</Link>.
           </p>
 
           <div className="mt-2 text-center text-[13px] text-vantage-faint">
