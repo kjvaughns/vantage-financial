@@ -17,6 +17,7 @@ import {
   addApplicantNote,
   logApplicantActivity,
   setOverviewStatus,
+  setInterviewConfirmation,
   sendFollowUpEmail,
   setDiscordConfirmed,
   setCourseConfirmed,
@@ -28,6 +29,7 @@ import {
   startApplicantFollowUp,
   markApplicantContacted,
 } from "@/lib/portal.functions";
+import { interviewConfirmationError } from "@/lib/interview-confirmation";
 import { adjacentStageId, PRIORITIES, PRIORITY_LABELS, priorityOf } from "@/lib/applicant-pipeline";
 import { fillTemplate } from "@/lib/emails/catalog";
 import { composerTemplates } from "@/lib/email/catalog";
@@ -97,6 +99,7 @@ const EVENT_LABELS: Record<string, string> = {
   evaluation_submitted: "Evaluation submitted",
   appointment_scheduled: "Appointment scheduled",
   overview_updated: "Overview updated",
+  interview_confirmation: "Interview confirmation",
   follow_up_sent: "Follow-up sent",
   discord_updated: "Discord confirmation",
   stage_changed: "Stage changed",
@@ -148,6 +151,7 @@ export function ApplicantRecord({
   const markContacted = () => { markContactedFn({ data: { id: applicantId } }).then(invalidate).catch(() => {}); };
   const addNote = useServerFn(addApplicantNote);
   const setOverview = useServerFn(setOverviewStatus);
+  const confirmInterview = useServerFn(setInterviewConfirmation);
   const usersFn = useServerFn(listAssignableUsers);
   const leadersFn = useServerFn(listUplineLeaders);
   const hierarchyFn = useServerFn(getHierarchyOptions);
@@ -165,11 +169,11 @@ export function ApplicantRecord({
   const a = data?.applicant as any;
   const currentStage = data?.stages.find((s) => s.id === a?.current_stage_id);
 
-  const invalidate = () => {
-    qc.invalidateQueries({ queryKey: ["applicant", applicantId] });
-    qc.invalidateQueries({ queryKey: ["applicants"] });
-    qc.invalidateQueries({ queryKey: ["dashboard"] });
-  };
+  const invalidate = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["applicant", applicantId] }),
+    qc.invalidateQueries({ queryKey: ["applicants"] }),
+    qc.invalidateQueries({ queryKey: ["dashboard"] }),
+  ]);
 
   async function save(patch: Record<string, unknown>) {
     try {
@@ -179,6 +183,17 @@ export function ApplicantRecord({
       notify.error("Couldn't save that change", "Please check the value and try again.");
     }
   }
+
+  const [noShowOpen, setNoShowOpen] = useState(false);
+  const confirmationMutation = useMutation({
+    mutationFn: confirmInterview,
+    onSuccess: async () => { await invalidate(); setNoShowOpen(false); },
+  });
+  const overviewMutation = useMutation({
+    mutationFn: setOverview,
+    onSuccess: invalidate,
+    onError: (error) => notify.error("Couldn't update interview status", error.message),
+  });
 
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -215,9 +230,8 @@ export function ApplicantRecord({
       notify.error("Couldn't move them to that stage", "Please try again in a moment.");
     }
   }
-  async function onOverview(field: "scheduled" | "completed", value: boolean) {
-    await setOverview({ data: { id: applicantId, field, value } });
-    invalidate();
+  function onOverview(field: "scheduled" | "completed", value: boolean) {
+    overviewMutation.mutate({ data: { id: applicantId, field, value } });
   }
   async function onAddNote() {
     if (!note.trim()) return;
@@ -270,6 +284,29 @@ export function ApplicantRecord({
   const residentState = a.resident_state ?? a.state ?? null;
   const daysInStage = a.stage_entered_at ? Math.max(0, Math.floor((Date.now() - new Date(a.stage_entered_at).getTime()) / 86400000)) : null;
   const interviewAt = a.scheduled_event_start ?? a.overview_scheduled_at ?? null;
+  const interviewCompleted = !!a.overview_completed_at || currentStage?.slug === "interview-completed";
+  const confirmationDisabledReason = interviewConfirmationError(a, interviewCompleted);
+  const confirmationControls = (readOnly = false) => (
+    <div className="space-y-3" data-testid="interview-confirmations">
+      <div className="p-label">Interview confirmations</div>
+      <p className="p-muted text-[13px]">These mean the applicant said they will attend—not that they attended or received a message.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Checkbox label="Booking confirmation" checked={!!a.interview_booking_confirmed_at}
+          disabled={readOnly || closed || !!confirmationDisabledReason || confirmationMutation.isPending}
+          onChange={(value) => confirmationMutation.mutate({ data: { id: applicantId, action: "booking", value } })} />
+        <Checkbox label="Same-day confirmation" checked={!!a.interview_same_day_confirmed_at}
+          disabled={readOnly || closed || !!confirmationDisabledReason || confirmationMutation.isPending}
+          onChange={(value) => confirmationMutation.mutate({ data: { id: applicantId, action: "same_day", value } })} />
+      </div>
+      {!readOnly && !interviewAt && <p className="p-muted text-[13px]">Schedule the interview before confirming attendance.</p>}
+      {readOnly && <p className="p-muted text-[13px]">Saved confirmations from before the interview. These are now read-only.</p>}
+      {confirmationMutation.isPending && <p className="p-muted text-[13px]" role="status">Saving interview change…</p>}
+      {confirmationMutation.isError && <p className="text-[13px]" role="alert">{confirmationMutation.error.message}</p>}
+      {!readOnly && !closed && interviewAt && !interviewCompleted && a.recruiting_status !== "no_show" && (
+        <Button size="sm" disabled={confirmationMutation.isPending} onClick={() => { confirmationMutation.reset(); setNoShowOpen(true); }}>Mark No Show</Button>
+      )}
+    </div>
+  );
   const recruiterName = (usersQ.data?.users ?? []).find((u) => u.id === a.assigned_recruiter_id)?.name ?? null;
   const uplineId = a.upline_override_id ?? a.assigned_manager_id;
   const uplineName = hierarchyQ.data?.leaders?.find((l) => l.id === uplineId)?.name
@@ -285,9 +322,9 @@ export function ApplicantRecord({
   // The single most relevant next action for the stage card.
   const action: { text: string; button?: { label: string; onClick: () => void } } = closed
     ? { text: a.recruiting_status === "independent" ? "Hired as an independent agent through InsuraCloud." : "This applicant is closed. Change the stage to reopen them." }
-    : !interviewAt && !a.overview_completed_at
+    : !interviewAt && !interviewCompleted
       ? { text: "Book their interview.", button: { label: "Mark interview scheduled", onClick: () => onOverview("scheduled", true) } }
-      : !a.overview_completed_at
+      : !interviewCompleted
         ? { text: "Interview is booked. Mark it complete once it happens.", button: { label: "Mark interview complete", onClick: () => onOverview("completed", true) } }
         : !a.portal_profile_id
           ? { text: a.promoted_to_agent_at ? "Their portal invitation is pending." : "Promote them to agent to start onboarding.", button: a.promoted_to_agent_at ? undefined : { label: "Promote to Agent", onClick: () => setPromoteOpen(true) } }
@@ -328,6 +365,7 @@ export function ApplicantRecord({
                 ) : currentStage ? (
                   <Badge tone="gold">{currentStage.name}</Badge>
                 ) : null}
+                {a.recruiting_status === "no_show" && <Badge tone="red">No Show</Badge>}
                 {priority && <Badge tone={priority === "hot" ? "red" : priority === "warm" ? "amber" : "blue"}>{PRIORITY_LABELS[priority]}</Badge>}
                 {a.portal_profile_id && <Badge tone="green">Portal active</Badge>}
               </div>
@@ -365,16 +403,18 @@ export function ApplicantRecord({
           {!closed && interviewAt && (
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px]" style={{ background: "var(--p-raised)" }}>
               <div className="min-w-0">
-                <div className="p-label mb-0.5">{a.overview_completed_at ? "Interview completed" : "Interview"}</div>
+                <div className="p-label mb-0.5">{interviewCompleted ? "Interview completed" : "Interview"}</div>
                 <div className="truncate font-medium">{new Date(interviewAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
               </div>
-              {a.confirmation_token && !a.overview_completed_at && (
+              {a.confirmation_token && !interviewCompleted && (
                 <a className="p-focus shrink-0 rounded-[10px]" href={`/reschedule/${encodeURIComponent(a.confirmation_token)}`} target="_blank" rel="noreferrer noopener">
                   <Button variant="ghost" size="sm" tabIndex={-1}>Reschedule</Button>
                 </a>
               )}
             </div>
           )}
+
+          {!interviewCompleted && confirmationControls()}
 
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
             <div className="min-w-0 text-[13.5px]"><span className="p-label mr-2" style={{ color: "var(--p-gold-hi)" }}>Next</span>{action.text}</div>
@@ -648,6 +688,16 @@ export function ApplicantRecord({
           <div className="flex flex-wrap gap-2">
             <OverviewToggle label="Scheduled" active={!!a.overview_scheduled_at} onToggle={(v) => onOverview("scheduled", v)} />
             <OverviewToggle label="Completed" active={!!a.overview_completed_at} onToggle={(v) => onOverview("completed", v)} />
+          </div>
+          {interviewCompleted && <div className="mt-4">{confirmationControls(true)}</div>}
+        </Modal>
+      )}
+      {noShowOpen && (
+        <Modal title="Mark No Show?" description="Use this only if the applicant did not attend. Their confirmation checkmarks will stay saved, and the existing follow-up emails will start." onClose={() => setNoShowOpen(false)}>
+          {confirmationMutation.isError && <p role="alert" className="mb-3 text-[13px]">{confirmationMutation.error.message}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" loading={confirmationMutation.isPending} onClick={() => confirmationMutation.mutate({ data: { id: applicantId, action: "no_show", value: true } })}>Confirm No Show</Button>
+            <Button disabled={confirmationMutation.isPending} onClick={() => setNoShowOpen(false)}>Cancel</Button>
           </div>
         </Modal>
       )}

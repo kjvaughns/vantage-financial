@@ -951,7 +951,11 @@ export const setOverviewStatus = createServerFn({ method: "POST" })
     const patch: Record<string, unknown> = { updated_at: now };
 
     if (data.field === "scheduled") {
-      patch.overview_scheduled_at = data.value ? now : null;
+      const { data: cur, error: readError } = await supabase.from("applicants")
+        .select("overview_scheduled_at").eq("id", data.id).maybeSingle();
+      if (readError) throw new Error(readError.message);
+      if (!cur) throw new Error("Applicant not found or you cannot edit this applicant.");
+      patch.overview_scheduled_at = data.value ? cur.overview_scheduled_at ?? now : null;
       // Un-scheduling clears completion too — can't be completed if not scheduled.
       if (!data.value) patch.overview_completed_at = null;
     } else {
@@ -969,11 +973,12 @@ export const setOverviewStatus = createServerFn({ method: "POST" })
       }
     }
 
-    const { error } = await supabase
+    const { data: saved, error } = await supabase
       .from("applicants")
       .update(patch as never)
-      .eq("id", data.id);
+      .eq("id", data.id).select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!saved) throw new Error("You cannot edit this applicant.");
 
     const label =
       data.field === "scheduled"
@@ -990,6 +995,17 @@ export const setOverviewStatus = createServerFn({ method: "POST" })
       actor_id: userId,
     } as never);
     return { ok: true };
+  });
+
+/** Attendance promises are independent of messages, attendance and consent. */
+export const setInterviewConfirmation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    id: z.string().uuid(), action: z.enum(["booking", "same_day", "no_show"]), value: z.boolean(),
+  }).parse(d))
+  .handler(async ({ context, data }) => {
+    const { saveInterviewConfirmation } = await import("./interview-confirmation.server");
+    return saveInterviewConfirmation(context.supabase, data.id, data.action, data.value, context.userId);
   });
 
 /** Manual pre-licensing follow-up nudge (Email 4). Enqueues the follow-up

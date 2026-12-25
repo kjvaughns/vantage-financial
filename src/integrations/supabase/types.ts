@@ -527,7 +527,9 @@ export type Database = {
           hired_at: string | null
           id: string
           instagram_handle: string | null
+          interview_booking_confirmed_at: string | null
           interview_calendar_id: string | null
+          interview_same_day_confirmed_at: string | null
           invalid_referral_slug: string | null
           last_contacted_at: string | null
           last_follow_up_at: string | null
@@ -636,7 +638,9 @@ export type Database = {
           hired_at?: string | null
           id?: string
           instagram_handle?: string | null
+          interview_booking_confirmed_at?: string | null
           interview_calendar_id?: string | null
+          interview_same_day_confirmed_at?: string | null
           invalid_referral_slug?: string | null
           last_contacted_at?: string | null
           last_follow_up_at?: string | null
@@ -744,7 +748,9 @@ export type Database = {
           hired_at?: string | null
           id?: string
           instagram_handle?: string | null
+          interview_booking_confirmed_at?: string | null
           interview_calendar_id?: string | null
+          interview_same_day_confirmed_at?: string | null
           invalid_referral_slug?: string | null
           last_contacted_at?: string | null
           last_follow_up_at?: string | null
@@ -3977,6 +3983,10 @@ export type Database = {
       set_contract_writing_number: {
         Args: { _contract: string; _writing: string }
         Returns: undefined
+      }
+      set_interview_confirmation: {
+        Args: { _action: string; _id: string; _value: boolean }
+        Returns: Json
       }
       set_position: {
         Args: {
