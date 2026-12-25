@@ -76,7 +76,7 @@ function PrivacyPage() {
       </section>
       <section>
         <h2>Contact</h2>
-        <p>Questions about this policy? Email <a href="mailto:support@vantage-financial.net">support@vantage-financial.net</a>.</p>
+        <p>Questions about this policy? Email <a href="mailto:sarah@vantage-financial.net">sarah@vantage-financial.net</a>.</p>
       </section>
     </LegalPage>
   );

@@ -35,7 +35,7 @@ function TermsPage() {
           <li><strong>Frequency:</strong> varies, typically 3–5 messages per booked event.</li>
           <li><strong>Cost:</strong> message and data rates may apply.</li>
           <li><strong>Opt out:</strong> reply STOP at any time. You'll get one confirmation and no further texts.</li>
-          <li><strong>Help:</strong> reply HELP or email support@vantage-financial.net.</li>
+          <li><strong>Help:</strong> reply HELP or email sarah@vantage-financial.net.</li>
           <li>Carriers are not liable for delayed or undelivered messages.</li>
         </ul>
       </section>
@@ -61,7 +61,7 @@ function TermsPage() {
       </section>
       <section>
         <h2>Contact</h2>
-        <p>Questions? Email <a href="mailto:support@vantage-financial.net">support@vantage-financial.net</a>.</p>
+        <p>Questions? Email <a href="mailto:sarah@vantage-financial.net">sarah@vantage-financial.net</a>.</p>
       </section>
     </LegalPage>
   );
