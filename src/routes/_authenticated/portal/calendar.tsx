@@ -1,3 +1,4 @@
+import { ApplicantRecord } from "@/components/vantage/applicant-record";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -69,7 +70,7 @@ function CalendarPage() {
   const events = useMemo(() => {
     const out: CalEvent[] = [];
     for (const a of q.data?.appointments ?? []) {
-      const dt = new Date(a.calendly_scheduled_at as string);
+      const dt = new Date(a.interview_at as string);
       out.push({
         key: `appt-${a.id}`,
         kind: "appt",
@@ -165,7 +166,9 @@ function CalendarPage() {
         )}
       </PageBody>
 
-      {selected && <EventModal event={selected} onClose={() => setSelected(null)} />}
+      {selected?.kind === "appt" && selected.applicantId
+        ? <ApplicantRecord applicantId={selected.applicantId} variant="drawer" onClose={() => setSelected(null)} />
+        : selected && <EventModal event={selected} onClose={() => setSelected(null)} />}
     </PortalShell>
   );
 }

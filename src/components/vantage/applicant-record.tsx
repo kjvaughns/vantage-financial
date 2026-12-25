@@ -1,3 +1,5 @@
+import { InterviewTextDialog } from "@/components/vantage/interview-text-dialog";
+import { interviewText, type InterviewTextKind } from "@/lib/interview-text";
 import { AgentContractsPanel } from "@/components/vantage/contracting";
 import { ApplicantTrainingPanel } from "@/components/vantage/training-panel";
 import { changeUpline, getHierarchyOptions } from "@/lib/hierarchy.functions";
@@ -11,6 +13,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronLeft, ChevronRight, Copy, Mail, X, MessageSquare, Phone, ClipboardList, MoreHorizontal, StickyNote } from "lucide-react";
 import {
+  getMe,
   getApplicant,
   updateApplicant,
   updateApplicantStage,
@@ -138,12 +141,18 @@ export function ApplicantRecord({
   applicantId,
   variant = "page",
   onClose,
+  initialText,
 }: {
   applicantId: string;
   variant?: "page" | "drawer";
   onClose?: () => void;
+  initialText?: InterviewTextKind | undefined;
 }) {
   const qc = useQueryClient();
+  const fetchMe = useServerFn(getMe);
+  const meQ = useQuery({ queryKey: ["me"], queryFn: () => fetchMe() });
+  const [textKind, setTextKind] = useState<InterviewTextKind | null>(initialText ?? null);
+  useEffect(() => { setTextKind(initialText ?? null); }, [applicantId, initialText]);
   const fetchOne = useServerFn(getApplicant);
   const saveFn = useServerFn(updateApplicant);
   const changeStage = useServerFn(updateApplicantStage);
@@ -173,6 +182,7 @@ export function ApplicantRecord({
     qc.invalidateQueries({ queryKey: ["applicant", applicantId] }),
     qc.invalidateQueries({ queryKey: ["applicants"] }),
     qc.invalidateQueries({ queryKey: ["dashboard"] }),
+    qc.invalidateQueries({ queryKey: ["calendar"] }),
   ]);
 
   async function save(patch: Record<string, unknown>) {
@@ -286,18 +296,28 @@ export function ApplicantRecord({
   const interviewAt = interviewTime(a);
   const interviewCompleted = !!a.overview_completed_at || currentStage?.slug === "interview-completed";
   const confirmationDisabledReason = interviewConfirmationError(a, interviewCompleted);
+  const agentName = [meQ.data?.profile?.first_name, meQ.data?.profile?.last_name].filter(Boolean).join(" ");
+  const bookingDraftError = interviewText("booking", a, agentName).error;
+  const sameDayDraftError = interviewText("same_day", a, agentName).error;
+  const draft = textKind ? interviewText(textKind, a, agentName) : null;
   const confirmationControls = (readOnly = false) => (
     <div className="space-y-3" data-testid="interview-confirmations">
+      {textKind && draft && <InterviewTextDialog kind={textKind} phone={a.phone} text={draft.text} error={closed ? "This applicant is closed." : confirmationDisabledReason || draft.error} onClose={() => setTextKind(null)} />}
       <div className="p-label">Interview confirmations</div>
       <p className="p-muted text-[13px]">These mean the applicant said they will attend—not that they attended or received a message.</p>
       <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <Checkbox label="Booking confirmation" checked={!!a.interview_booking_confirmed_at}
           disabled={readOnly || closed || !!confirmationDisabledReason || confirmationMutation.isPending}
           onChange={(value) => confirmationMutation.mutate({ data: { id: applicantId, action: "booking", value } })} />
+        <Button size="sm" variant="ghost" aria-label="Text booking confirmation" title={bookingDraftError ?? undefined} disabled={readOnly || closed || !!confirmationDisabledReason || !!bookingDraftError} onClick={() => setTextKind("booking")}>Text</Button></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <Checkbox label="Same-day confirmation" checked={!!a.interview_same_day_confirmed_at}
           disabled={readOnly || closed || !!confirmationDisabledReason || confirmationMutation.isPending}
           onChange={(value) => confirmationMutation.mutate({ data: { id: applicantId, action: "same_day", value } })} />
+        <Button size="sm" variant="ghost" aria-label="Text same-day confirmation" title={sameDayDraftError ?? undefined} disabled={readOnly || closed || !!confirmationDisabledReason || !!sameDayDraftError} onClick={() => setTextKind("same_day")}>Text</Button></div>
       </div>
+      {!readOnly && interviewAt && bookingDraftError && <p className="p-muted text-[13px]">{bookingDraftError}</p>}
       {!readOnly && !interviewAt && <p className="p-muted text-[13px]">Schedule the interview before confirming attendance.</p>}
       {readOnly && <p className="p-muted text-[13px]">Saved confirmations from before the interview. These are now read-only.</p>}
       {confirmationMutation.isPending && <p className="p-muted text-[13px]" role="status">Saving interview change…</p>}

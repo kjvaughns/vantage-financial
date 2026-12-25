@@ -99,12 +99,12 @@ function DashboardPage() {
 
   const upcoming: UpcomingItem[] = [
     ...(calendarQ.data?.appointments ?? [])
-      .filter((item) => item.calendly_scheduled_at)
+      .filter((item) => item.interview_at)
       .map((item) => ({
         id: `appointment-${item.id}`,
         kind: "appointment" as const,
         title: `${item.first_name ?? ""} ${item.last_name ?? ""}`.trim() || "Applicant interview",
-        date: new Date(item.calendly_scheduled_at as string),
+        date: new Date(item.interview_at as string),
         applicantId: item.id,
       })),
     ...(calendarQ.data?.tasks ?? [])

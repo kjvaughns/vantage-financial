@@ -1,3 +1,4 @@
+import { interviewTextKind } from "@/lib/interview-text";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -61,6 +62,7 @@ import {
 } from "@/components/portal/ui";
 
 const searchSchema = z.object({
+  text: z.string().optional(),
   tab: z.enum(["list", "pipeline"]).optional(),
   open: z.string().uuid().optional(),
   type: z.enum(["agent", "builder", "owner"]).optional(),
@@ -113,7 +115,7 @@ function ApplicantsPage() {
   }, [open]);
   const closeDrawer = () => {
     setOpenId(null);
-    if (open) navigate({ to: "/portal/applicants", search: { ...search, open: undefined } });
+    if (open) navigate({ to: "/portal/applicants", search: { ...search, open: undefined, text: undefined } });
   };
 
   const [q, setQ] = useState("");
@@ -373,7 +375,7 @@ function ApplicantsPage() {
         )}
       </PageBody>
 
-      {openId && <ApplicantRecord applicantId={openId} variant="drawer" onClose={closeDrawer} />}
+      {openId && <ApplicantRecord applicantId={openId} initialText={interviewTextKind(search.text)} variant="drawer" onClose={closeDrawer} />}
 
       {linkPrompt && (
         <AssignContractingLinkModal

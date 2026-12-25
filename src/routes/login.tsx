@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PublicShell } from "@/components/vantage/brand";
 import { supabase } from "@/integrations/supabase/client";
 import { oauthReturnPath } from "@/lib/oauth-return-path";
@@ -27,6 +27,14 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const navigate = useNavigate();
   const { forgot, next } = Route.useSearch();
+  useEffect(() => {
+    if (!next) return;
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (active && data.user) window.location.assign(oauthReturnPath(next));
+    });
+    return () => { active = false; };
+  }, [next]);
   const [mode, setMode] = useState<"signin" | "forgot">(forgot ? "forgot" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

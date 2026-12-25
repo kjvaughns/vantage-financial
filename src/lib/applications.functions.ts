@@ -488,6 +488,7 @@ export const submitApplication = createServerFn({ method: "POST" })
         whyText: data.why_text,
         dateOfBirth: data.date_of_birth ? formatBirthDate(data.date_of_birth) : undefined,
         scheduleLabel: scheduled,
+        interviewAt: data.requested_overview_at ?? null,
         referredByName: recruiterName ?? undefined,
         applicantUrl: `${(process.env.VANTAGE_APP_URL || "https://vantage-financial.net").replace(/\/$/, "")}/portal/crm/${res.id}`,
         agencyTrack: agency?.track,

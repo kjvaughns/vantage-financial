@@ -1,3 +1,4 @@
+import { interviewTextEmailUrl } from "@/lib/interview-text";
 // Legacy email entry point, now a thin adapter over the unified email system
 // in `src/lib/email/`. Existing triggers keep calling `queueEmail`; delivery,
 // preference gating, dedupe, and outbox logging all happen in the dispatcher.
@@ -90,6 +91,7 @@ export type AgentApplicantAlert = {
   whyText?: string;
   /** Pre-formatted schedule line (CT slot, 1:1 request, or not scheduled). */
   scheduleLabel?: string;
+  interviewAt?: string | null;
   referredByName?: string;
   applicantUrl?: string;
   agencyTrack?: "builder" | "owner";
@@ -120,6 +122,8 @@ export async function sendAgentNewApplicant(
     instagramHandle: alert.instagramHandle,
     whyText: alert.whyText,
     scheduleLabel: alert.scheduleLabel,
+    bookingTextUrl: alert.interviewAt && alert.applicantId ? interviewTextEmailUrl(new URL(alert.applicantUrl || "https://vantage-financial.net").origin, alert.applicantId, "booking") : undefined,
+    sameDayTextUrl: alert.interviewAt && alert.applicantId ? interviewTextEmailUrl(new URL(alert.applicantUrl || "https://vantage-financial.net").origin, alert.applicantId, "same_day") : undefined,
     referredByName: alert.referredByName,
     applicantUrl: alert.applicantUrl,
     agencyTrack: alert.agencyTrack,

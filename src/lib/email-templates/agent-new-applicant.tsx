@@ -18,6 +18,8 @@ interface Props {
   scheduleLabel?: string
   referredByName?: string
   applicantUrl?: string
+  bookingTextUrl?: string
+  sameDayTextUrl?: string
   agencyTrack?: 'builder' | 'owner'
   agencySummary?: string
   independent?: boolean
@@ -62,6 +64,8 @@ const Email = ({
   scheduleLabel,
   referredByName,
   applicantUrl,
+  bookingTextUrl,
+  sameDayTextUrl,
   agencyTrack,
   agencySummary,
   independent,
@@ -103,6 +107,8 @@ const Email = ({
       {independent ? null : <Row label="Watched VSL" value="Not yet — they were asked to watch before the 1:1" />}
       <Row label="Referred by" value={referredByName} />
       <Row label="Why they applied" value={whyText} />
+      {bookingTextUrl ? <GoldButton href={bookingTextUrl} label="Text booking confirmation" /> : null}
+      {sameDayTextUrl ? <GoldButton href={sameDayTextUrl} label="Text same-day confirmation" /> : null}
       {applicantUrl ? <GoldButton href={applicantUrl} label="Open in the portal" /> : null}
       <Text style={paragraph}>
         Reach out today — speed to contact is the whole game. Confirm they&apos;re booked and make

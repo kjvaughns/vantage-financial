@@ -1834,13 +1834,8 @@ export const getCalendar = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const { supabase, userId } = context;
-    let apps = supabase
-      .from("applicants")
-      .select("id, first_name, last_name, calendly_scheduled_at, assigned_recruiter_id")
-      .not("calendly_scheduled_at", "is", null)
-      .gte("calendly_scheduled_at", data.from)
-      .lte("calendly_scheduled_at", data.to);
-    if (data.scope === "mine") apps = apps.eq("assigned_recruiter_id", userId);
+    const { calendarInterviews } = await import("@/lib/interview-calendar.server");
+    const apps = calendarInterviews(supabase, data.from, data.to, data.scope, userId);
 
     let tasks = supabase
       .from("tasks")
@@ -1850,8 +1845,9 @@ export const getCalendar = createServerFn({ method: "POST" })
       .lte("due_at", data.to);
     if (data.scope === "mine") tasks = tasks.eq("assigned_to", userId);
 
-    const [appsRes, tasksRes] = await Promise.all([apps, tasks]);
-    return { appointments: appsRes.data ?? [], tasks: tasksRes.data ?? [] };
+    const [appointments, tasksRes] = await Promise.all([apps, tasks]);
+    if (tasksRes.error) throw new Error("Could not load calendar tasks.");
+    return { appointments, tasks: tasksRes.data ?? [] };
   });
 
 /* ============================================================
