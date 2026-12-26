@@ -36,6 +36,8 @@ type CalEvent = {
   start: Date;
   time: string;
   applicantId?: string;
+  bookingConfirmed?: boolean;
+  sameDayConfirmed?: boolean;
   taskId?: string;
   completed?: boolean;
   priority?: string;
@@ -78,6 +80,8 @@ function CalendarPage() {
         start: dt,
         time: timeStr(dt),
         applicantId: a.id,
+        bookingConfirmed: !!a.interview_booking_confirmed_at,
+        sameDayConfirmed: !!a.interview_same_day_confirmed_at,
       });
     }
     for (const t of q.data?.tasks ?? []) {
@@ -203,12 +207,31 @@ function Chip({ e, onSelect, compact }: { e: CalEvent; onSelect: (e: CalEvent) =
   return (
     <button
       onClick={() => onSelect(e)}
-      className={`flex w-full items-center gap-1.5 truncate rounded ${compact ? "px-1.5 py-0.5 text-[10.5px]" : "min-h-[44px] px-2.5 py-2 text-[14px] sm:min-h-0 sm:text-[13px]"} text-left font-medium transition hover:brightness-110`}
+      className={`flex w-full flex-col items-stretch rounded ${compact ? "px-1.5 py-1 text-[10.5px]" : "min-h-[44px] px-2.5 py-2 text-[14px] sm:min-h-0 sm:text-[13px]"} text-left font-medium transition hover:brightness-110`}
       style={e.kind === "appt" ? { background: "var(--p-gold-soft)", color: "var(--p-gold)" } : { background: "rgba(63,179,127,0.12)", color: "var(--p-green)" }}
     >
-      <span className="shrink-0 tabular-nums">{e.time}</span>
-      <span className={`min-w-0 truncate ${e.completed ? "line-through opacity-70" : ""}`}>{e.label}</span>
+      <span className="flex w-full items-center gap-1.5">
+        <span className="shrink-0 tabular-nums">{e.time}</span>
+        <span className={`min-w-0 truncate ${e.completed ? "line-through opacity-70" : ""}`}>{e.label}</span>
+      </span>
+      {e.kind === "appt" && (
+        <span className={`flex flex-wrap gap-1 ${compact ? "mt-1" : "mt-1.5"}`}>
+          <ConfirmationBadge label="Booking" confirmed={!!e.bookingConfirmed} compact={compact} />
+          <ConfirmationBadge label="Same-day" confirmed={!!e.sameDayConfirmed} compact={compact} />
+        </span>
+      )}
     </button>
+  );
+}
+
+function ConfirmationBadge({ label, confirmed, compact }: { label: "Booking" | "Same-day"; confirmed: boolean; compact?: boolean }) {
+  return (
+    <Badge
+      tone={confirmed ? "green" : "amber"}
+      className={`max-w-full whitespace-normal leading-tight ${compact ? "px-1 py-0.5 text-[9px]" : "px-1.5 py-0.5 text-[11px]"}`}
+    >
+      {label} {confirmed ? "confirmed" : "not confirmed"}
+    </Badge>
   );
 }
 

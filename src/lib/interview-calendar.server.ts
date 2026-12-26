@@ -5,7 +5,7 @@ import type { Database } from "@/integrations/supabase/types";
 export async function calendarInterviews(supabase: SupabaseClient<Database>, from: string, to: string, scope: "mine" | "all", userId: string) {
   const query = () => {
     let q = supabase.from("applicants")
-      .select("id, first_name, last_name, interview_at:applicant_interview_at, assigned_recruiter_id")
+      .select("id, first_name, last_name, interview_at:applicant_interview_at, assigned_recruiter_id, interview_booking_confirmed_at, interview_same_day_confirmed_at")
       .not("applicant_interview_at", "is", null)
       .gte("applicant_interview_at", from).lte("applicant_interview_at", to)
       .order("applicant_interview_at").order("id");

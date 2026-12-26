@@ -12,7 +12,7 @@ describe("calendar interview query", () => {
   it("filters and orders using the effective interview time, never the booking-created timestamp", async () => {
     const { sb, q } = client([{ data: [{ id: "a", interview_at: "2026-12-29T19:00:00Z" }], error: null }, { data: [], error: null }]);
     expect(await calendarInterviews(sb, "from", "to", "mine", "actor")).toHaveLength(1);
-    expect(q.select).toHaveBeenCalledWith("id, first_name, last_name, interview_at:applicant_interview_at, assigned_recruiter_id");
+    expect(q.select).toHaveBeenCalledWith("id, first_name, last_name, interview_at:applicant_interview_at, assigned_recruiter_id, interview_booking_confirmed_at, interview_same_day_confirmed_at");
     expect(q.gte).toHaveBeenCalledWith("applicant_interview_at", "from");
     expect(q.lte).toHaveBeenCalledWith("applicant_interview_at", "to");
     expect(q.order).toHaveBeenCalledWith("id");
