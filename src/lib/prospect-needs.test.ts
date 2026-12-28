@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { advancedNeedsRubric, expectedNeedsBranch, needsAnswer } from "./prospect-needs.server";
 import { createProspectScenario, publicProspectClient } from "./roleplay-scenario.server";
 import { prospectInitiation, prospectModelConfig } from "./elevenlabs-roleplay.server";
+import { buildScoreRequest } from "./coach.server";
 
 const facts = (months: number, amount: number, type = "Whole life") => ({ coverage: "with", existingCoverage: { type, amount, policyAgeMonths: months, reason: "Protect family" } });
 
@@ -19,6 +20,14 @@ describe("Quiz-based Advanced needs", () => {
   it("does not invent an answer for the unprovided amount band or legacy missing age", () => {
     expect(expectedNeedsBranch(facts(60, 45000))).toBeNull();
     expect(expectedNeedsBranch({ coverage: "with", existingCoverage: { type: "Whole life", amount: 10000, reason: "Burial" } })).toBeNull();
+    const fallbackRubric = advancedNeedsRubric(facts(60, 45000));
+    expect(fallbackRubric).toContain("do NOT require IF NO steps");
+    expect(fallbackRubric).not.toContain("coverage gap and beneficiary");
+  });
+  it("instructs Call Coach not to expect IF NO steps on IF YES calls", () => {
+    const { system } = buildScoreRequest({ transcript: "", scripts: [], references: [], rubricNotes: {}, callType: "ai_roleplay" });
+    expect(system).toContain("IF YES vs IF NO:");
+    expect(system).toContain("do NOT expect or penalize the agent for skipping IF NO steps");
   });
   it("requires the no-coverage discovery from the actual quiz answer", () => {
     expect(expectedNeedsBranch({ ...facts(0, 0, "None"), coverage: "without" })).toBe("ruth");
