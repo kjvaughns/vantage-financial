@@ -92,7 +92,7 @@ ${rubric}
 Script (On Script): judge how closely the agent followed the Gold Standard script wording, order and key lines across the sections they performed — 10 = near word-for-word in the right order, low = ad-libbing, skipping key lines, or reading stage directions aloud. In better_line quote the script line they drifted furthest from.
 Needs Analysis also checks BLAME SHIFT: when the client's current coverage has a gap, did the agent make clear it is not the client's fault (it's on the previous agent or how the policy was set up), in a helpful, reassuring tone? Name it in went_well or to_fix for needs_analysis.
 QUOTE CHECK: in quote_check give the monthly premium the client agreed to at the quote (quoted_monthly) and the monthly premium confirmed at solidification/recap (solidified_monthly), each exactly as said, or "" if that part never happened.
-SALE OUTCOME: in sale_outcome return "sale" only when the client clearly agrees to buy or move ahead with the policy and the call reaches that close. Agreement to a specific plan or application counts even when the recap is imperfect. Return "no_sale" when the client declines, only asks for a quote, wants to think, asks for a callback or follow-up, hangs up, or the recording ends before they clearly agree. Judge this from the client's actual decision, never from the Close score or how well the agent performed.
+SALE OUTCOME: getting the bank IS the sale. Set bank_acquired to true when the client gives the payment details for the policy on the call — their bank routing and account number, or a card number the agent accepts for the draft. Naming the bank only ("I use Chase"), saying they have a card, or giving details the agent never takes down is not enough: set bank_acquired to false. In sale_outcome return "sale" whenever bank_acquired is true, even if the client still sounds unsure afterward, asks for something in writing, the recap is imperfect, or the recording ends right after. Also return "sale" when the client clearly agrees to buy or move ahead with a specific plan or application and the call reaches that close. Return "no_sale" when no bank or card details were given and the client declines, only asks for a quote, wants to think, asks for a callback or follow-up, hangs up, or the recording ends before they clearly agree. Judge this from what the client actually did, never from the Close score or how well the agent performed. When bank_acquired is true, the summary and feedback must treat the call as a sale the agent earned and still coach what to tighten up; never say the client did not buy.
 Tonality: judge pace, confidence, energy and control as evidenced by wording, interruptions, filler and flow in the transcript.
 For each pillar give: went_well (specific), to_fix (specific), better_line (an exact line from the Gold Standard script they should have said). Be direct and practical.
 SUMMARY: 2 to 3 short, encouraging sentences about what happened and the main lesson. If the client hung up, say why only when the transcript supports it. Never invent a mistake or a successful close.
@@ -126,6 +126,7 @@ advanced_intro: fill it in only when THIS CALL includes ADVANCED INTRO GRADING. 
       pillars: { type: "object", additionalProperties: false, properties: pillarProps, required: PILLARS.map((p) => p.key) },
       summary: { type: "string" },
       sale_outcome: { type: "string", enum: ["sale", "no_sale"] },
+      bank_acquired: { type: "boolean" },
       advanced_intro: { type: "object", additionalProperties: false, properties: { outcome: { type: "string", enum: ["hung_up", "unresolved", "recovered", "clean", "not_observed"] }, agent_quote: { type: "string" }, client_quote: { type: "string" } }, required: ["outcome", "agent_quote", "client_quote"] },
       did_right: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
       did_wrong: { type: "array", items: { type: "object", additionalProperties: false, properties: { point: { type: "string" }, agent_quote: { type: "string" }, client_quote: { type: "string" }, next_time: { type: "string" } }, required: ["point", "agent_quote", "client_quote", "next_time"] } },
@@ -133,7 +134,7 @@ advanced_intro: fill it in only when THIS CALL includes ADVANCED INTRO GRADING. 
       improvements: { type: "array", items: { type: "string" } },
       sections: { type: "array", items: { type: "object", additionalProperties: false, properties: { pillar: { type: "string" }, start_ms: { type: "integer" } }, required: ["pillar", "start_ms"] } },
     },
-    required: ["pillars", "summary", "sale_outcome", "did_right", "did_wrong", "quote_check", "improvements", "sections", "advanced_intro"],
+    required: ["pillars", "summary", "sale_outcome", "bank_acquired", "did_right", "did_wrong", "quote_check", "improvements", "sections", "advanced_intro"],
   };
   return { system, gold, call, schema };
 }
@@ -167,6 +168,11 @@ export async function scoreCall(input: ScoreInput): Promise<CoachResult> {
   return parseScoreResult(text, input);
 }
 
+/** Getting the client's bank or card details counts as a sale, whatever else the call decided. */
+export function saleOutcomeFor(outcome: unknown, bankAcquired: unknown): "sale" | "no_sale" {
+  return bankAcquired === true || outcome === "sale" ? "sale" : "no_sale";
+}
+
 /** Turns the model's JSON answer into a scorecard, applying the deterministic quote and Advanced intro checks. */
 export function parseScoreResult(text: string, input: Pick<ScoreInput, "transcript" | "difficulty">): CoachResult {
   let parsed: any = {};
@@ -184,7 +190,7 @@ export function parseScoreResult(text: string, input: Pick<ScoreInput, "transcri
     pillars: applyAdvancedIntroCheck(checked.pillars, input.difficulty, parsed.advanced_intro, input.transcript),
     summary: formatCallFeedback(String(parsed.summary ?? ""), feedbackPoints(parsed.did_right), feedbackPoints(parsed.did_wrong), input.transcript),
     improvements: improvements.slice(0, 3),
-    saleOutcome: parsed.sale_outcome === "sale" ? "sale" : "no_sale",
+    saleOutcome: saleOutcomeFor(parsed.sale_outcome, parsed.bank_acquired),
     sections: (Array.isArray(parsed.sections) ? parsed.sections : [])
       .filter((s: any) => s && typeof s.pillar === "string")
       .map((s: any) => ({ pillar: String(s.pillar), start_ms: Math.max(0, Number(s.start_ms) || 0) })),
