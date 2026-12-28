@@ -24,6 +24,8 @@ export type TrainingDay = {
   checklist: string[];
   is_release: boolean;
   is_published: boolean;
+  /** Call sections this day's homework covers; empty means the full call. */
+  expected_sections?: string[] | null;
   created_at?: string;
 };
 
@@ -50,7 +52,7 @@ export type TrainingSubmission = {
 export type DayState = "locked" | "open" | "submitted" | "redo" | "approved";
 
 const DAY_COLS =
-  "id, slug, title, day_label, position, video_url, objective, prompt, instructions, checklist, is_release, is_published, created_at";
+  "id, slug, title, day_label, position, video_url, objective, prompt, instructions, checklist, is_release, is_published, expected_sections, created_at";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -616,6 +618,7 @@ export const saveTrainingDay = createServerFn({ method: "POST" })
         checklist: z.array(z.string().max(300)).max(30).default([]),
         is_release: z.boolean().default(false),
         is_published: z.boolean().default(true),
+        expected_sections: z.array(z.enum(["intro", "needs_analysis", "medical", "social", "bank", "close"])).max(6).nullable().optional(),
       })
       .parse(d),
   )

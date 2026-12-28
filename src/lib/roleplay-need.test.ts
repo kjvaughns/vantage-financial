@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { needsNeedCheck, parseNeedFeedback, roleplayNameSchema } from "./roleplay-need";
 
-const base = { difficulty: "advanced", status: "ended", mediaPath: "a/b.webm", feedback: null, transcriptRows: 12, createdAt: new Date().toISOString() };
+const base = { difficulty: "advanced", status: "ready", mediaPath: "a/b.webm", feedback: null, transcriptRows: 12, createdAt: new Date().toISOString() };
 
 describe("missed-need explanation", () => {
   it("is checked only for finished, saved Advanced calls", () => {
@@ -9,6 +9,7 @@ describe("missed-need explanation", () => {
     expect(needsNeedCheck({ ...base, difficulty: "intermediate" })).toBe(false);
     expect(needsNeedCheck({ ...base, difficulty: "beginner" })).toBe(false);
     expect(needsNeedCheck({ ...base, status: "interrupted" })).toBe(false);
+    expect(needsNeedCheck({ ...base, status: "ended" })).toBe(false);
     expect(needsNeedCheck({ ...base, mediaPath: null })).toBe(false);
     expect(needsNeedCheck({ ...base, createdAt: new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString() })).toBe(false);
   });

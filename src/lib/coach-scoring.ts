@@ -107,30 +107,55 @@ export function scoreTone(n: number, outOf = 10): "green" | "amber" | "red" {
   return pct >= 0.8 ? "green" : pct >= 0.6 ? "amber" : "red";
 }
 
-/** Which script sections a homework day expects, inferred from its label/title.
+/** The script sections a training day can assign as homework; delivery pillars are always judged. */
+export const SCRIPT_SECTIONS: PillarKey[] = ["intro", "needs_analysis", "medical", "social", "bank", "close"];
+const DELIVERY: PillarKey[] = ["rapport", "tonality", "script"];
+
+/** Expected pillars for a training day's saved sections; none saved means the full call. */
+export function expectedPillarsForSections(sections: readonly string[] | null | undefined): PillarKey[] {
+  const picked = SCRIPT_SECTIONS.filter((k) => sections?.includes(k));
+  return picked.length ? [...picked, ...DELIVERY] : PILLARS.map((p) => p.key);
+}
+
+/** Older reviews with no linked training day: infer the sections from weekday words in the title.
  *  Monday: Intro + Needs Analysis. Tuesday: + Medical + Social. Later days: the full call. */
 export function expectedPillarsForDay(label: string | null | undefined): PillarKey[] {
   const t = (label ?? "").toLowerCase();
-  const delivery: PillarKey[] = ["rapport", "tonality", "script"];
-  if (/\bmon(day)?\b/.test(t)) return ["intro", "needs_analysis", ...delivery];
-  if (/\btue(s|sday)?\b/.test(t)) return ["intro", "needs_analysis", "medical", "social", ...delivery];
+  if (/\bmon(day)?\b/.test(t)) return expectedPillarsForSections(["intro", "needs_analysis"]);
+  if (/\btue(s|sday)?\b/.test(t)) return expectedPillarsForSections(["intro", "needs_analysis", "medical", "social"]);
   return PILLARS.map((p) => p.key);
 }
 
-/** Expected sections for a review: on-demand practice has no assignment, a linked training day decides, else the title. */
-export function expectedPillarsForReview(r: { source: string; title: string | null; dayLabel?: string | null; practiceOnly?: boolean }): PillarKey[] | undefined {
+/** Expected sections for a review: on-demand practice has no assignment, a linked training day's saved sections decide
+ *  (whatever the day is called), and only reviews with no linked day fall back to their title. */
+export function expectedPillarsForReview(r: { source: string; title: string | null; day?: { sections: readonly string[] | null } | null; practiceOnly?: boolean }): PillarKey[] | undefined {
   if (!["homework", "voice_practice"].includes(r.source) || r.practiceOnly) return undefined;
-  return expectedPillarsForDay(r.dayLabel ?? r.title);
+  return r.day ? expectedPillarsForSections(r.day.sections) : expectedPillarsForDay(r.title);
 }
 
-/** Parse a monthly premium like "$54.50", "54.5" or "54 dollars and 50 cents" into cents; null when absent. */
+type Amount = { cents: number; monthly: boolean };
+
+/** Every dollar amount in a piece of text, noting which ones are stated as a monthly price. */
+export function amountsIn(text: string): Amount[] {
+  const out: Amount[] = [];
+  const re = /\$?\s?(\d[\d,]*(?:\.\d{1,2})?)(?:\s*dollars?(?:\s*(?:and\s*)?(\d{1,2})\s*cents?)?)?(\s*(?:\/\s*mo\b|(?:a|per|each|every)\s+month|monthly|\/\s*month))?/gi;
+  for (const m of text.matchAll(re)) {
+    const cents = Math.round(Number((m[1] ?? "").replace(/,/g, "")) * 100) + Number(m[2] ?? 0);
+    if (Number.isFinite(cents) && cents > 0) out.push({ cents, monthly: !!m[3] });
+  }
+  return out;
+}
+
+/** Parse a monthly premium like "$54.50", "54.5", "54 dollars and 50 cents" or "$20,000 at $55 a month" into cents.
+ *  Null when absent, or when several amounts are given and none is clearly the monthly price. */
 export function premiumCents(raw: unknown): number | null {
   if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) : null;
-  const t = String(raw ?? "").toLowerCase();
-  const spoken = t.match(/(\d+)\s*dollars?(?:\s*(?:and\s*)?(\d{1,2})\s*cents?)?/);
-  if (spoken) return Number(spoken[1]) * 100 + Number(spoken[2] ?? 0);
-  const n = t.replace(/,/g, "").match(/\d+(?:\.\d{1,2})?/);
-  return n ? Math.round(Number(n[0]) * 100) : null;
+  const found = amountsIn(String(raw ?? ""));
+  const distinct = (list: Amount[]) => [...new Set(list.map((a) => a.cents))];
+  const all = distinct(found);
+  if (all.length <= 1) return all[0] ?? null;
+  const monthly = distinct(found.filter((a) => a.monthly));
+  return monthly.length === 1 ? monthly[0] ?? null : null;
 }
 
 /** True only when both the quoted and solidified monthly premiums are known and differ. */
@@ -142,10 +167,30 @@ export function premiumMismatch(quoted: unknown, solidified: unknown): boolean {
 /** Highest Close score allowed when the solidified premium doesn't match the quote. */
 export const MISMATCH_CLOSE_CAP = 5;
 
-/** Flag and deduct a quote/solidification mismatch on the Close pillar; ungraded Close stays ungraded. */
-export function applyQuoteCheck(pillars: PillarScores, quoted: unknown, solidified: unknown): { pillars: PillarScores; mismatch: boolean } {
+export type QuoteCheck = { quoted_monthly?: unknown; solidified_monthly?: unknown; quoted_line?: unknown; solidified_line?: unknown };
+
+const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
+
+/** Flag and deduct a quote/solidification mismatch on the Close pillar; ungraded Close stays ungraded.
+ *  Each price falls back to the transcript line it was taken from when the price itself is unreadable, and with a
+ *  transcript both prices must actually have been said on the call, so a misread number never costs the agent points. */
+export function applyQuoteCheck(pillars: PillarScores, check: QuoteCheck | null | undefined, transcript?: string): { pillars: PillarScores; mismatch: boolean } {
   const close = pillars.close;
-  if (!premiumMismatch(quoted, solidified) || close.status === "not_attempted" || close.score === null) return { pillars, mismatch: false };
-  const note = `Quoted ${String(quoted)}/mo but solidified ${String(solidified)}/mo — the numbers must match.`;
+  const said = transcript === undefined ? null : new Set(amountsIn(transcript).map((a) => a.cents));
+  const read = (value: unknown, line: unknown) => {
+    const cents = premiumCents(value) ?? premiumCents(line);
+    return cents !== null && (!said || said.has(cents)) ? cents : null;
+  };
+  const quoted = read(check?.quoted_monthly, check?.quoted_line);
+  const solidified = read(check?.solidified_monthly, check?.solidified_line);
+  if (quoted === null || solidified === null || quoted === solidified || close.status === "not_attempted" || close.score === null) return { pillars, mismatch: false };
+  const note = `Quoted ${dollars(quoted)}/mo but solidified ${dollars(solidified)}/mo — the numbers must match.`;
   return { mismatch: true, pillars: { ...pillars, close: { ...close, score: Math.min(close.score, MISMATCH_CLOSE_CAP), to_fix: close.to_fix ? `${note} ${close.to_fix}` : note } } };
+}
+
+/** Lead type a script title names ("VANTAGE VET SCRIPT", "FEX OBJECTION SHEET"); null when it names neither. */
+export function scriptLeadType(title: string): "veteran" | "final_expense" | null {
+  if (/\bvet(eran)?s?\b/i.test(title)) return "veteran";
+  if (/\bfex\b|final\s+expense/i.test(title)) return "final_expense";
+  return null;
 }

@@ -1221,6 +1221,7 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          lead_type: string | null
           sections: NonNullable<Json>
           source_doc_id: string | null
           synced_at: string | null
@@ -1233,6 +1234,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          lead_type?: string | null
           sections?: NonNullable<Json>
           source_doc_id?: string | null
           synced_at?: string | null
@@ -1244,6 +1246,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          lead_type?: string | null
           sections?: NonNullable<Json>
           source_doc_id?: string | null
           synced_at?: string | null
@@ -3354,6 +3357,7 @@ export type Database = {
           checklist: string[]
           created_at: string
           day_label: string | null
+          expected_sections: string[] | null
           id: string
           instructions: string | null
           is_published: boolean
@@ -3371,6 +3375,7 @@ export type Database = {
           checklist?: string[]
           created_at?: string
           day_label?: string | null
+          expected_sections?: string[] | null
           id?: string
           instructions?: string | null
           is_published?: boolean
@@ -3387,6 +3392,7 @@ export type Database = {
           checklist?: string[]
           created_at?: string
           day_label?: string | null
+          expected_sections?: string[] | null
           id?: string
           instructions?: string | null
           is_published?: boolean

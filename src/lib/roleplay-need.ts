@@ -14,11 +14,11 @@ export function parseNeedFeedback(value: unknown): NeedFeedback | null {
   return parsed.success ? parsed.data : null;
 }
 
-/** Only Advanced prospects hang up over a missed need, and only a finished, saved call can be explained once. */
+/** Only Advanced prospects hang up over a missed need, and only a finished, saved call ("ready": its recording is stored) can be explained once. */
 export function needsNeedCheck(attempt: { difficulty: string; status: string; mediaPath: string | null; feedback: unknown; transcriptRows: number; createdAt: string }, now = Date.now()) {
   // Older calls are left alone so opening the history never starts a backlog of checks.
   const recent = now - new Date(attempt.createdAt).getTime() < 7 * 24 * 3600 * 1000;
-  return recent && attempt.difficulty === "advanced" && attempt.status === "ended" && !!attempt.mediaPath && attempt.feedback == null && attempt.transcriptRows >= 4;
+  return recent && attempt.difficulty === "advanced" && attempt.status === "ready" && !!attempt.mediaPath && attempt.feedback == null && attempt.transcriptRows >= 4;
 }
 
 export const roleplayNameSchema = z.string().trim().max(80);

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw, Trash2 } from "lucide-react";
 import { PortalShell } from "@/components/vantage/portal-shell";
-import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, TextSkeleton, Textarea, Toggle, notify } from "@/components/portal/ui";
+import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Select, TextSkeleton, Textarea, Toggle, notify } from "@/components/portal/ui";
 import { MediaPicker, StatusBadge, uploadRecording } from "@/components/vantage/coach";
 import { DEFAULT_WEIGHTS, PILLARS } from "@/lib/coach-scoring";
 import {
@@ -65,7 +65,7 @@ function Scripts({ scripts }: { scripts: any[] }) {
     onError: (e: Error) => notify.error("Couldn't sync", e.message),
   });
   return (
-    <Panel title="Scripts" description="Imported from Google Docs. Re-sync any time you update the doc.">
+    <Panel title="Scripts" description="Imported from Google Docs. Re-sync any time you update the doc. Each call is graded against the scripts for its lead type.">
       <div className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input placeholder="https://docs.google.com/document/d/..." value={url} onChange={(e) => setUrl(e.target.value)} />
@@ -86,7 +86,7 @@ function ScriptRow({ s, onSync, syncing }: { s: any; onSync: () => void; syncing
   const [content, setContent] = useState(s.content);
   useEffect(() => setContent(s.content), [s.content]);
   const sm = useMutation({
-    mutationFn: (v: { content?: string; isActive?: boolean }) => save({ data: { id: s.id, title: s.title, content: v.content ?? s.content, isActive: v.isActive ?? s.is_active } }),
+    mutationFn: (v: { content?: string; isActive?: boolean; leadType?: "veteran" | "final_expense" | null }) => save({ data: { id: s.id, title: s.title, content: v.content ?? s.content, isActive: v.isActive ?? s.is_active, ...(v.leadType !== undefined ? { leadType: v.leadType } : {}) } }),
     onSuccess: () => { setEdit(false); qc.invalidateQueries({ queryKey: KEY }); },
     onError: (e: Error) => notify.error("Couldn't save", e.message),
   });
@@ -95,6 +95,11 @@ function ScriptRow({ s, onSync, syncing }: { s: any; onSync: () => void; syncing
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1 font-medium">{s.title}</span>
         <span className="text-[12px] text-muted-foreground">{s.content.length.toLocaleString()} chars{s.synced_at ? ` · synced ${new Date(s.synced_at).toLocaleDateString()}` : ""}</span>
+        <Select aria-label={`Leads graded with ${s.title}`} className="w-auto" value={s.lead_type ?? ""} onChange={(e) => sm.mutate({ leadType: (e.target.value || null) as "veteran" | "final_expense" | null })}>
+          <option value="">All calls</option>
+          <option value="veteran">Veteran calls</option>
+          <option value="final_expense">Final Expense calls</option>
+        </Select>
         <Toggle checked={s.is_active} onChange={(v: boolean) => sm.mutate({ isActive: v })} label="Active" />
         {s.source_doc_id && <Button size="sm" onClick={onSync} loading={syncing}><RefreshCw size={13} aria-hidden /> Re-sync</Button>}
         <Button size="sm" onClick={() => setEdit(!edit)}>{edit ? "Close" : "Edit"}</Button>

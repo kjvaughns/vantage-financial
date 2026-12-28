@@ -6,8 +6,8 @@ import { PortalShell } from "@/components/vantage/portal-shell";
 import { BookOpen, ClipboardCheck, ExternalLink, Loader2, Mic, Send } from "lucide-react";
 import { VantageMedia } from "@/components/media/VantageMedia";
 import { PillarBars, SaleBadge, ScoreRing, useReviewPolling } from "@/components/vantage/coach";
-import { Badge, Button, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
-import { scoreTone } from "@/lib/coach-scoring";
+import { Badge, Button, Checkbox, EmptyState, Field, Input, PageBody, PageHeader, Panel, Tabs, TextSkeleton, Textarea, Toggle, btnClass, notify } from "@/components/portal/ui";
+import { PILLARS, SCRIPT_SECTIONS, scoreTone, type PillarKey } from "@/lib/coach-scoring";
 import { getAgentTrainingReview, listReleaseCourses, listReleaseRoster, listReviewAgents, overrideTraining, listTrainingDaysAdmin, listTrainingReview, reviewSubmission, saveTrainingDay, setCourseReleaseAccess, type ReleaseStatus, type TrainingDay } from "@/lib/training.functions";
 import { RELEASE_LABEL, RELEASE_TONE, ReleaseControls } from "@/components/vantage/training-panel";
 import { TrainingQuizEditor } from "@/components/vantage/academy/training-quiz-editor";
@@ -462,6 +462,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
     checklist: (day.checklist ?? []).join("\n"),
     is_release: day.is_release ?? false,
     is_published: day.is_published ?? true,
+    expected_sections: (day.expected_sections ?? []) as string[],
   });
   const set = (k: keyof typeof f, v: any) => setF((p) => ({ ...p, [k]: v }));
   const m = useMutation({
@@ -477,6 +478,7 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
           prompt: f.prompt || null,
           instructions: f.instructions || null,
           checklist: f.checklist.split("\n").map((s) => s.trim()).filter(Boolean),
+          expected_sections: f.expected_sections.length ? SCRIPT_SECTIONS.filter((k) => f.expected_sections.includes(k)) : null,
         },
       }),
     onSuccess: () => {
@@ -502,6 +504,15 @@ function DayEditor({ day, onDone }: { day: Partial<TrainingDay>; onDone?: () => 
         <Field label="Lesson replay link" hint="Recording of the live lesson, available for optional rewatching." className="sm:col-span-2"><Input type="url" value={f.video_url} onChange={(e) => set("video_url", e.target.value)} placeholder="https://" /></Field>
         <Field label="Training objective" className="sm:col-span-2"><Textarea rows={2} value={f.objective} onChange={(e) => set("objective", e.target.value)} /></Field>
         <Field label="Homework review checklist (one item per line)" className="sm:col-span-2"><Textarea rows={3} value={f.checklist} onChange={(e) => set("checklist", e.target.value)} /></Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-[13px] font-medium">Call sections this day's homework covers</legend>
+          <p className="mb-2 text-[12px] text-muted-foreground">Call Coach only expects the sections you tick. Leave them all unticked for a full call.</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {PILLARS.filter((p) => SCRIPT_SECTIONS.includes(p.key)).map((p) => (
+              <Checkbox key={p.key} label={p.label} checked={f.expected_sections.includes(p.key)} onChange={(v) => set("expected_sections", v ? [...f.expected_sections, p.key] : f.expected_sections.filter((k) => k !== p.key))} />
+            ))}
+          </div>
+        </fieldset>
         <div className="flex flex-wrap gap-6 sm:col-span-2">
           <Toggle checked={f.is_published} onChange={(v: boolean) => set("is_published", v)} label="Visible to agents" />
           <Toggle checked={f.is_release} onChange={(v: boolean) => set("is_release", v)} label="Release evaluation" />

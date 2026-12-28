@@ -575,6 +575,13 @@
       "when": 1798215457323,
       "tag": "0081_group_interview_bookings",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798482072642,
+      "tag": "0082_coach_script_lead_types_and_day_sections",
+      "breakpoints": true
     }
   ]
 }

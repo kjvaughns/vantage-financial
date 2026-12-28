@@ -7,7 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NOT_SCORED, PILLARS, expectedPillarsForReview, overallScore, type PillarScores } from "@/lib/coach-scoring";
+import { NOT_SCORED, PILLARS, expectedPillarsForReview, overallScore, scriptLeadType, type PillarScores } from "@/lib/coach-scoring";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -178,23 +178,27 @@ async function runScoring(sb: any, row: any) {
   void sb;
   const { supabaseAdmin: gs } = await import("@/integrations/supabase/client.server");
   const [{ data: scripts }, { data: refs }, { data: settings }] = await Promise.all([
-    gs.from("coach_reference_scripts").select("title, content").eq("is_active", true).order("created_at").order("id"),
+    gs.from("coach_reference_scripts").select("title, content, lead_type").eq("is_active", true).order("created_at").order("id"),
     gs.from("coach_reference_calls").select("title, transcript_text").eq("is_active", true).eq("status", "done").order("created_at").order("id").limit(3),
     gs.from("coach_settings").select("*").eq("id", true).maybeSingle(),
   ]);
   // Use the call's real training assignment, never its display title, when it came from a roleplay attempt.
-  const { data: attempt, error: attemptError } = await gs.from("training_roleplay_attempts").select("practice_only, difficulty, training_days(day_label)").eq("review_id", row.id).maybeSingle();
+  const { data: attempt, error: attemptError } = await gs.from("training_roleplay_attempts").select("practice_only, difficulty, lead_type, training_days(expected_sections)").eq("review_id", row.id).maybeSingle();
   if (attemptError) throw new Error("Couldn't read this call's difficulty. Try scoring it again.");
-  const dayLabel = (attempt as any)?.training_days?.day_label ?? null;
+  // Homework sent as a link has no roleplay attempt; its submission still names the training day.
+  const { data: submission, error: submissionError } = attempt ? { data: null, error: null } : await gs.from("training_submissions").select("training_days(expected_sections)").eq("review_id", row.id).limit(1).maybeSingle();
+  if (submissionError) throw new Error("Couldn't read this call's training day. Try scoring it again.");
+  const linkedDay = ((attempt ?? submission) as any)?.training_days as { expected_sections: string[] | null } | null | undefined;
   const segs = (row.transcript?.segments ?? []) as { start: number; text: string; speaker?: string | null }[];
   const result = await scoreCall({
     transcript: segs.length ? timedTranscript(segs) : row.transcript_text ?? "",
-    scripts: (scripts ?? []).map((s: any) => ({ title: s.title, content: s.content })),
+    scripts: (scripts ?? []).map((s: any) => ({ title: s.title, content: s.content, leadType: s.lead_type })),
+    leadType: attempt?.lead_type ?? null,
     references: (refs ?? []).map((r: any) => ({ title: r.title, transcript: r.transcript_text ?? "" })),
     rubricNotes: (settings?.rubric_notes ?? {}) as Record<string, string>,
     callType: row.call_type,
     difficulty: attempt?.difficulty ?? null,
-    expectedPillars: expectedPillarsForReview({ source: row.source, title: row.title, dayLabel, practiceOnly: !!attempt?.practice_only }),
+    expectedPillars: expectedPillarsForReview({ source: row.source, title: row.title, day: linkedDay ? { sections: linkedDay.expected_sections } : null, practiceOnly: !!attempt?.practice_only }),
   });
   // Listen to the agent's voice in the Intro and Needs Analysis only; any problem keeps the text-based Tonality.
   let pillars = result.pillars;
@@ -422,9 +426,10 @@ export const syncScriptFromDoc = createServerFn({ method: "POST" })
     const now = new Date().toISOString();
     const { data: existing } = await context.supabase.from("coach_reference_scripts").select("id").eq("source_doc_id", docId).maybeSingle();
     const payload = { title: doc.title, source_doc_id: docId, content: doc.text, synced_at: now, updated_at: now };
+    // A new script's lead type is read from its title once; re-syncs keep whatever the admin chose.
     const q = existing
       ? context.supabase.from("coach_reference_scripts").update(payload).eq("id", existing.id)
-      : context.supabase.from("coach_reference_scripts").insert(payload);
+      : context.supabase.from("coach_reference_scripts").insert({ ...payload, lead_type: scriptLeadType(doc.title) });
     const { error } = await q;
     if (error) throw new Error(error.message);
     return { title: doc.title, chars: doc.text.length };
@@ -432,10 +437,10 @@ export const syncScriptFromDoc = createServerFn({ method: "POST" })
 
 export const saveScript = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ id: z.string().uuid().optional(), title: z.string().trim().min(1).max(200), content: z.string().max(200000), isActive: z.boolean() }).parse(d))
+  .inputValidator((d) => z.object({ id: z.string().uuid().optional(), title: z.string().trim().min(1).max(200), content: z.string().max(200000), isActive: z.boolean(), leadType: z.enum(["veteran", "final_expense"]).nullable().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
-    const payload = { title: data.title, content: data.content, is_active: data.isActive, updated_at: new Date().toISOString() };
+    const payload = { title: data.title, content: data.content, is_active: data.isActive, updated_at: new Date().toISOString(), ...(data.leadType !== undefined ? { lead_type: data.leadType } : {}) };
     const { error } = data.id
       ? await context.supabase.from("coach_reference_scripts").update(payload).eq("id", data.id)
       : await context.supabase.from("coach_reference_scripts").insert(payload);
