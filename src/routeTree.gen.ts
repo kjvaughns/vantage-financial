@@ -82,6 +82,7 @@ import { Route as AuthenticatedPortalResourcesLibraryRouteImport } from './route
 import { Route as AuthenticatedPortalResourcesPresentationsRouteImport } from './routes/_authenticated/portal/resources/presentations'
 import { Route as AuthenticatedPortalTeamIdRouteImport } from './routes/_authenticated/portal/team.$id'
 import { Route as ApiPublicHooksEmailDispatchRouteImport } from './routes/api/public/hooks/email-dispatch'
+import { Route as ApiPublicWebhooksCalcomRouteImport } from './routes/api/public/webhooks/calcom'
 import { Route as ApiPublicWebhooksCalendlyRouteImport } from './routes/api/public/webhooks/calendly'
 import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
 import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
@@ -506,6 +507,11 @@ const ApiPublicHooksEmailDispatchRoute =
     path: '/api/public/hooks/email-dispatch',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWebhooksCalcomRoute = ApiPublicWebhooksCalcomRouteImport.update({
+  id: '/api/public/webhooks/calcom',
+  path: '/api/public/webhooks/calcom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksCalendlyRoute =
   ApiPublicWebhooksCalendlyRouteImport.update({
     id: '/api/public/webhooks/calendly',
@@ -631,6 +637,7 @@ export interface FileRoutesByFullPath {
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
   '/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
+  '/api/public/webhooks/calcom': typeof ApiPublicWebhooksCalcomRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -707,6 +714,7 @@ export interface FileRoutesByTo {
   '/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
   '/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
+  '/api/public/webhooks/calcom': typeof ApiPublicWebhooksCalcomRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -793,6 +801,7 @@ export interface FileRoutesById {
   '/_authenticated/portal/resources/presentations': typeof AuthenticatedPortalResourcesPresentationsRoute
   '/_authenticated/portal/team/$id': typeof AuthenticatedPortalTeamIdRoute
   '/api/public/hooks/email-dispatch': typeof ApiPublicHooksEmailDispatchRoute
+  '/api/public/webhooks/calcom': typeof ApiPublicWebhooksCalcomRoute
   '/api/public/webhooks/calendly': typeof ApiPublicWebhooksCalendlyRoute
   '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
   '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
@@ -879,6 +888,7 @@ export interface FileRouteTypes {
     | '/portal/resources/presentations'
     | '/portal/team/$id'
     | '/api/public/hooks/email-dispatch'
+    | '/api/public/webhooks/calcom'
     | '/api/public/webhooks/calendly'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -955,6 +965,7 @@ export interface FileRouteTypes {
     | '/portal/resources/presentations'
     | '/portal/team/$id'
     | '/api/public/hooks/email-dispatch'
+    | '/api/public/webhooks/calcom'
     | '/api/public/webhooks/calendly'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1040,6 +1051,7 @@ export interface FileRouteTypes {
     | '/_authenticated/portal/resources/presentations'
     | '/_authenticated/portal/team/$id'
     | '/api/public/hooks/email-dispatch'
+    | '/api/public/webhooks/calcom'
     | '/api/public/webhooks/calendly'
     | '/lovable/email/auth/preview'
     | '/lovable/email/auth/webhook'
@@ -1082,6 +1094,7 @@ export interface RootRouteChildren {
   RescheduleTokenRoute: typeof RescheduleTokenRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicHooksEmailDispatchRoute: typeof ApiPublicHooksEmailDispatchRoute
+  ApiPublicWebhooksCalcomRoute: typeof ApiPublicWebhooksCalcomRoute
   ApiPublicWebhooksCalendlyRoute: typeof ApiPublicWebhooksCalendlyRoute
   LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
   LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
@@ -1602,6 +1615,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksEmailDispatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/calcom': {
+      id: '/api/public/webhooks/calcom'
+      path: '/api/public/webhooks/calcom'
+      fullPath: '/api/public/webhooks/calcom'
+      preLoaderRoute: typeof ApiPublicWebhooksCalcomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/calendly': {
       id: '/api/public/webhooks/calendly'
       path: '/api/public/webhooks/calendly'
@@ -1946,6 +1966,7 @@ const rootRouteChildren: RootRouteChildren = {
   RescheduleTokenRoute: RescheduleTokenRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicHooksEmailDispatchRoute: ApiPublicHooksEmailDispatchRoute,
+  ApiPublicWebhooksCalcomRoute: ApiPublicWebhooksCalcomRoute,
   ApiPublicWebhooksCalendlyRoute: ApiPublicWebhooksCalendlyRoute,
   LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
   LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,

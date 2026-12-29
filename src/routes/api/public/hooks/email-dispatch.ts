@@ -543,7 +543,15 @@ export const Route = createFileRoute("/api/public/hooks/email-dispatch")({
 
         try {
           if (job === "campaigns") return ok({ job, sent: await runCampaigns() });
-          return ok({ job: "reminders", sent: await runReminders() });
+          // Pick up interviews moved or canceled in Cal.com before reminders use the saved times.
+          let calendar: Json = {};
+          try {
+            const { syncCalBookings } = await import("@/lib/interview-booking-sync.server");
+            calendar = await syncCalBookings();
+          } catch (err) {
+            console.error("[email-dispatch] calendar sync failed", err);
+          }
+          return ok({ job: "reminders", sent: await runReminders(), calendar });
         } catch (e) {
           console.error("[email-dispatch] failed", e);
           return Response.json(
