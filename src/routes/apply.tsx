@@ -356,7 +356,7 @@ function ApplyPage() {
               <StateCombobox value={form.state} onChange={(v) => set("state", v)} />
             </Field>
             <Field label="Date of birth *">
-              <input type="date" aria-label="Date of birth" className="vantage-input" value={form.date_of_birth}
+              <input id="date-of-birth" type="date" aria-label="Date of birth" className="vantage-input" value={form.date_of_birth}
                 onChange={(e) => set("date_of_birth", e.target.value)} />
               {form.date_of_birth && !birthDateValid && <p className="mt-1.5 text-[12px] text-destructive">Enter a valid date of birth that is not in the future.</p>}
             </Field>
@@ -516,6 +516,37 @@ function ApplyPage() {
                   your application and we'll show you what to do next. When you're ready, text us and we'll open up your interview.
                 </p>
               )}
+            </Field>
+          )}
+
+          {/* Never hide the booking step silently: say what is missing, loading or unavailable. */}
+          {mayBookInterview(form.licensed, form.licensing_cost_ready) && slots.length === 0 && (
+            <Field label="Book your 1:1 interview call *">
+              <div role="status" className="rounded-[10px] border border-vantage-gold/30 bg-vantage-gold/[0.08] p-3.5 text-[13.5px] leading-relaxed text-vantage-fog">
+                {!birthDateValid ? (
+                  <>
+                    <p>Add your date of birth to see open interview times.</p>
+                    <button type="button" className="mt-2 min-h-[44px] font-semibold text-vantage-gold underline underline-offset-4"
+                      onClick={() => {
+                        const input = document.getElementById("date-of-birth");
+                        input?.scrollIntoView({ block: "center" });
+                        input?.focus({ preventScroll: true });
+                      }}>
+                      Add date of birth
+                    </button>
+                  </>
+                ) : slotsQuery.isFetching ? (
+                  <p>Loading open interview times…</p>
+                ) : (
+                  <>
+                    <p>We couldn't find any open times right now. Try again, or finish your application and our team will reach out.</p>
+                    <button type="button" className="mt-2 min-h-[44px] font-semibold text-vantage-gold underline underline-offset-4"
+                      onClick={() => void slotsQuery.refetch()}>
+                      Try again
+                    </button>
+                  </>
+                )}
+              </div>
             </Field>
           )}
 
