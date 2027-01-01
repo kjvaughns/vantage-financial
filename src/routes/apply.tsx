@@ -18,6 +18,7 @@ import { getOverviewSlots } from "@/lib/calendly.functions";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
 import { getReferral } from "@/lib/referral";
 import { ApplicationConsent } from "@/components/vantage/application-consent";
+import { LICENSING_COST_RANGE, mayBookInterview } from "@/lib/interview-eligibility";
 import { applicantAge, applicantExternalDestination, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
 
@@ -58,6 +59,7 @@ type Form = {
   date_of_birth: string;
   us_citizen: boolean | null;
   licensed: boolean | null;
+  licensing_cost_ready: boolean | null;
   has_downlines: boolean;
   overview_slot: string;
   instagram_handle: string;
@@ -74,6 +76,7 @@ const initial: Form = {
   date_of_birth: "",
   us_citizen: null,
   licensed: null,
+  licensing_cost_ready: null,
   has_downlines: false,
   overview_slot: "",
   instagram_handle: "",
@@ -94,15 +97,14 @@ function ApplyPage() {
   // recruiter (kept for attribution audit even if the applicant changes it).
   const [recruiter, setRecruiter] = useState<RecruiterSelection | null>(null);
   const recruiterId = recruiter && !recruiter.custom && !recruiter.self ? recruiter.id : undefined;
-  // Availability stays hidden until the applicant answers the license question: unlicensed applicants may be routed to the group session.
+  // Availability stays hidden until the applicant answers the license question and, if unlicensed, can cover the licensing cost.
   const licensedAnswer = form.licensed;
   const birthDateValid = applicantAge(form.date_of_birth) !== null;
   const insuraCloud = routesToInsuraCloud(form.date_of_birth);
   const externalDestination = applicantExternalDestination(form.date_of_birth, form.licensed);
-  const canBookInterview = birthDateValid && !insuraCloud;
+  const canBookInterview = birthDateValid && !insuraCloud && mayBookInterview(form.licensed, form.licensing_cost_ready);
   const slotsQuery = useQuery({ queryKey: ["overview-slots", recruiterId ?? "primary", licensedAnswer], queryFn: () => fetchSlots({ data: { recruiterId, licensed: licensedAnswer ?? undefined } }), enabled: licensedAnswer !== null && canBookInterview, retry: false, staleTime: 300000 });
   const slots = canBookInterview ? slotsQuery.data?.slots ?? [] : [];
-  const isGroup = slotsQuery.data?.format === "group";
   useEffect(() => { setForm((f) => ({ ...f, overview_slot: "" })); }, [recruiterId, licensedAnswer, canBookInterview]);
   const [originalReferral, setOriginalReferral] = useState<RecruiterSelection | null>(null);
   const [referralSlug, setReferralSlug] = useState("");
@@ -159,7 +161,8 @@ function ApplyPage() {
     if (!insuraCloud && form.us_citizen === null) errs.push("your citizenship status");
     if (form.licensed === null) errs.push("whether you have your life insurance license");
     if (!insuraCloud) {
-      if (form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push(slotsQuery.data?.format === "group" ? "a time for your interview" : "a time for your 1:1 call");
+      if (form.licensed === false && form.licensing_cost_ready === null) errs.push("whether you can cover your licensing cost");
+      if (canBookInterview && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push("a time for your 1:1 call");
       if (!recruiter) errs.push("who you talked to");
       if (!form.why_text.trim() || form.why_text.trim().length < 10)
         errs.push("a short reason (min 10 chars)");
@@ -228,6 +231,7 @@ function ApplyPage() {
           state: form.state,
           date_of_birth: form.date_of_birth,
           licensed: form.licensed === true,
+          licensing_cost_ready: form.licensed === false ? (form.licensing_cost_ready ?? undefined) : undefined,
           work_authorized: form.us_citizen === true ? true : undefined,
           has_downlines: form.licensed === true && form.has_downlines,
           instagram_handle: form.instagram_handle.trim(),
@@ -241,8 +245,8 @@ function ApplyPage() {
           referral_source,
           referral_landing_url: landingUrl,
           invalid_referral_slug: invalidSlug,
-          requested_overview_at: form.overview_slot,
-          interview_calendar_id: slotsQuery.data?.calendarId ?? null,
+          requested_overview_at: canBookInterview ? form.overview_slot : "",
+          interview_calendar_id: canBookInterview ? (slotsQuery.data?.calendarId ?? null) : null,
         },
       });
       if ("redirect_url" in res && typeof res.redirect_url === "string") {
@@ -482,17 +486,48 @@ function ApplyPage() {
             </div>
           ) : <>
 
-          {canBookInterview && form.licensed !== null && !slotsQuery.isLoading && slots.length > 0 && (
-            <Field label={isGroup ? "Book your interview call *" : "Book your 1:1 interview call *"}>
-              <InterviewSlotPicker key={`${recruiterId ?? "primary"}-${String(form.licensed)}`} format={slotsQuery.data?.format}
+          {form.licensed === false && (
+            <Field label="Can you invest in your own license? *">
+              <p id="licensing-cost-note" className="mb-3 text-[14px] leading-relaxed text-vantage-fog">
+                Applying is free. If we decide to move forward together, you'll need a life insurance license first. The
+                pre-licensing course usually costs about {LICENSING_COST_RANGE}, and you pay the course provider, not Vantage.
+                Do you have that, or can you have it ready, if you're accepted?
+              </p>
+              <div className="grid grid-cols-2 gap-3" role="group" aria-describedby="licensing-cost-note">
+                {([{ value: true, label: "Yes, I can" }, { value: false, label: "No, not right now" }] as const).map((opt) => {
+                  const active = form.licensing_cost_ready === opt.value;
+                  return (
+                    <button key={opt.label} type="button" aria-pressed={active} onClick={() => set("licensing_cost_ready", opt.value)}
+                    className={cn(
+                      "vantage-input flex min-h-[54px] cursor-pointer touch-manipulation items-center justify-center gap-2 text-center font-semibold transition-colors select-none",
+                      active
+                        ? "border-vantage-gold bg-vantage-gold text-vantage-card shadow-[0_0_24px_rgba(201,168,76,0.25)]"
+                        : "text-vantage-muted hover:border-vantage-gold/50 hover:text-vantage-ivory active:border-vantage-gold",
+                    )}>
+                      {active && <span aria-hidden>✓</span>}
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {form.licensing_cost_ready === false && (
+                <p role="status" className="mt-3 rounded-[10px] border border-vantage-gold/30 bg-vantage-gold/[0.08] p-3.5 text-[13.5px] leading-relaxed text-vantage-fog">
+                  That's okay, you can still apply. We hold 1:1 interviews for people ready to start their license, so finish
+                  your application and we'll show you what to do next. When you're ready, text us and we'll open up your interview.
+                </p>
+              )}
+            </Field>
+          )}
+
+          {canBookInterview && !slotsQuery.isLoading && slots.length > 0 && (
+            <Field label="Book your 1:1 interview call *">
+              <InterviewSlotPicker key={`${recruiterId ?? "primary"}-${String(form.licensed)}`}
                 slots={slots}
                 value={form.overview_slot}
                 onChange={(iso) => set("overview_slot", iso)}
               />
               <p className="mt-2 text-[12.5px] leading-relaxed text-vantage-muted">
-                {isGroup
-                  ? "Live availability, shown in your time zone. Your interview is booked automatically when you submit — the calendar invite lands in your email."
-                  : "Live availability, shown in your time zone. Your call is booked automatically when you submit — the calendar invite lands in your email."}
+                Live availability, shown in your time zone. Your call is booked automatically when you submit — the calendar invite lands in your email.
               </p>
             </Field>
           )}

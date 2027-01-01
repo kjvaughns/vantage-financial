@@ -5,7 +5,7 @@ import { CalendarDays, CheckCircle2, Plus, Trash2, Unplug } from "lucide-react";
 import { Panel, Button, Field, Input, Select, Badge, ErrorState, TextSkeleton, notify } from "@/components/portal/ui";
 import { getInterviewCalendarSettings, saveInterviewCalendar, testInterviewCalendar, disconnectInterviewCalendar } from "@/lib/interview/calendar.functions";
 type Audience = "both" | "licensed" | "unlicensed";
-type EventForm = { eventSlug: string; format: "one_on_one" | "group"; audience: Audience };
+type EventForm = { eventSlug: string; audience: Audience };
 const AUDIENCES: [Audience, string][] = [["both", "Licensed & unlicensed"], ["licensed", "Licensed only"], ["unlicensed", "Unlicensed only"]];
 export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
   const get = useServerFn(getInterviewCalendarSettings);
@@ -15,7 +15,7 @@ export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
   const qc = useQueryClient();
   const queryKey = ["interview-calendar", ownerId ?? "me"];
   const q = useQuery({ queryKey, queryFn: () => get({ data: { ownerId } }), retry: false });
-  const blank: EventForm = { eventSlug: "", format: "one_on_one", audience: "both" };
+  const blank: EventForm = { eventSlug: "", audience: "both" };
   const [form, setForm] = useState<{ username: string; timezone: string; apiKey: string; events: EventForm[] }>({ username: "", timezone: "America/Chicago", apiKey: "", events: [blank] });
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -42,15 +42,15 @@ export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
         <Field label="Cal.com API key" hint={q.data?.connected ? "Stored securely. Leave blank to keep it." : "Cal.com → Settings → Developer → API Keys"}><Input type="password" autoComplete="new-password" value={form.apiKey} onChange={(e) => { setMessage(""); setForm({ ...form, apiKey: e.target.value }); }} placeholder={q.data?.connected ? "Saved key" : "Enter API key"} /></Field>
       </div>
       <div className="space-y-2">
-        <div className="p-secondary">Interview events · applicants an event doesn't cover go to the next leader up</div>
-        {form.events.map((ev, i) => <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_190px_auto] sm:items-end">
+        {q.data?.needsOneOnOne && <p role="status" className="p-secondary"><Badge tone="amber">Needs a 1:1 event</Badge> Group events no longer take interviews. Add a 1:1 event below; until then, new applicants go to the next leader up.</p>}
+        <div className="p-secondary">1:1 interview events · applicants an event doesn't cover go to the next leader up</div>
+        {form.events.map((ev, i) => <div key={i} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px_auto] sm:items-end">
           <Field label={i === 0 ? "Event slug" : undefined}><Input aria-label={`Event slug ${i + 1}`} value={ev.eventSlug} onChange={(e) => setEvent(i, { eventSlug: e.target.value })} placeholder="interview" /></Field>
-          <Field label={i === 0 ? "Type" : undefined}><Select aria-label={`Interview type ${i + 1}`} value={ev.format} onChange={(e) => setEvent(i, { format: e.target.value as EventForm["format"] })}><option value="one_on_one">1:1 interview</option><option value="group">Group interview</option></Select></Field>
           <Field label={i === 0 ? "For" : undefined}><Select aria-label={`Who books event ${i + 1}`} value={ev.audience} onChange={(e) => setEvent(i, { audience: e.target.value as Audience })}>{AUDIENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           {form.events.length > 1 ? <Button variant="ghost" onClick={() => setForm((f) => ({ ...f, events: f.events.filter((_, j) => j !== i) }))} aria-label={`Remove interview event ${i + 1}`}><Trash2 size={15} /></Button> : <span className="hidden sm:block sm:w-9" />}
         </div>)}
       </div>
-      {form.events.length < 2 && <Button variant="secondary" onClick={() => setForm((f) => ({ ...f, events: [...f.events, { eventSlug: "", format: "group", audience: f.events[0]?.audience === "licensed" ? "unlicensed" : "licensed" }] }))}><Plus size={15} />Add event</Button>}
+      {form.events.length < 2 && <Button variant="secondary" onClick={() => setForm((f) => ({ ...f, events: [...f.events, { eventSlug: "", audience: f.events[0]?.audience === "licensed" ? "unlicensed" : "licensed" }] }))}><Plus size={15} />Add event</Button>}
       {error && <p role="alert" className="p-secondary">{error}</p>}
       {message && <p role="status" className="p-secondary inline-flex items-center gap-2"><CheckCircle2 size={15} />{message}</p>}
       <div className="flex flex-wrap gap-2">
@@ -62,4 +62,3 @@ export function InterviewCalendarSettings({ ownerId }: { ownerId?: string }) {
   </Panel>;
 }
 
-/** Super-admin only: company-wide group session shown to unlicensed applicants. */

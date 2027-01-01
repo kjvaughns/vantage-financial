@@ -6,6 +6,7 @@ import { PublicShell } from "@/components/vantage/brand";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
 import { Button } from "@/components/ui/button";
 import { getOverviewSlots } from "@/lib/calendly.functions";
+import { InterviewLockedCard } from "@/components/vantage/interview-locked-card";
 import { chooseNewInterviewTime, getRescheduleDetails } from "@/lib/reschedule.functions";
 
 export const Route = createFileRoute("/reschedule/$token")({
@@ -27,7 +28,7 @@ function ReschedulePage() {
   const getSlots = useServerFn(getOverviewSlots);
   const update = useServerFn(chooseNewInterviewTime);
   const details = useQuery({ queryKey: ["reschedule-applicant", token], queryFn: () => load({ data: { token } }), retry: false });
-  const availability = useQuery({ queryKey: ["reschedule-slots", token], queryFn: () => getSlots({ data: { token } }), enabled: details.data?.found === true && !details.data.legacyBooking, retry: false });
+  const availability = useQuery({ queryKey: ["reschedule-slots", token], queryFn: () => getSlots({ data: { token } }), enabled: details.data?.found === true && !details.data.legacyBooking && !details.data.bookingLocked, retry: false });
   const [selected, setSelected] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmed, setConfirmed] = useState("");
@@ -51,6 +52,7 @@ function ReschedulePage() {
         <div className="vantage-eyebrow-pill mb-5 inline-flex">Vantage Financial · 1:1 interview</div>
         {details.isPending ? <p className="text-vantage-muted">Checking your interview…</p> :
         details.isError || !details.data?.found ? <div><h1 className="font-display text-5xl text-vantage-ivory">Link unavailable</h1><p className="mt-4 text-vantage-muted">We couldn't find your interview. Reply to your application email for help.</p></div> :
+        details.data.bookingLocked ? <InterviewLockedCard firstName={details.data.firstName} /> :
         confirmed ? <div aria-live="polite"><h1 className="font-display text-5xl text-vantage-ivory">Your new time is confirmed.</h1><p className="mt-5 text-vantage-muted">See you {new Date(confirmed).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })} CT. A confirmation is on its way to your email.</p><Link className="mt-6 inline-block text-vantage-gold underline" to="/watch" search={{ ref: undefined }}>Watch the opportunity video before our call →</Link></div> :
         <>
           <h1 className="font-display text-[clamp(38px,6vw,64px)] leading-none text-vantage-ivory">Let's find a better time{details.data.firstName ? `, ${details.data.firstName}` : ""}.</h1>

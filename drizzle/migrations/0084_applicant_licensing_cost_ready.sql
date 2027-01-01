@@ -1,0 +1,2 @@
+ALTER TABLE public.applicants ADD COLUMN IF NOT EXISTS licensing_cost_ready boolean;
+COMMENT ON COLUMN public.applicants.licensing_cost_ready IS 'Unlicensed applicant''s answer on whether they can cover their own pre-licensing cost; null when never asked. False locks self-service interview booking until changed.';

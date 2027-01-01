@@ -15,8 +15,8 @@ export function bookingPayload(input: { startIso: string; name: string; email: s
   };
 }
 export type CalendarAudience = "both" | "licensed" | "unlicensed";
-/** A group label alone does not enable seated bookings in Cal.com. */
-export function hasGroupCapacity(seats?: { disabled?: boolean; seatsPerTimeSlot?: number }) {
+/** Interviews are 1:1: an event with several seats per time would put applicants in the same call. */
+export function isGroupEvent(seats?: { disabled?: boolean; seatsPerTimeSlot?: number }) {
   return seats?.disabled === false && (seats.seatsPerTimeSlot ?? 0) > 1;
 }
 /** Whether a leader's interview event takes applicants with this license status. */
@@ -27,22 +27,6 @@ export function audienceCovers(audience: string, licensed: boolean) {
 export function audienceConflict(audiences: string[]) {
   for (const group of [true, false]) if (audiences.filter((a) => audienceCovers(a, group)).length > 1) return `Only one event can be for ${group ? "licensed" : "unlicensed"} applicants.`;
   return null;
-}
-
-const centralSlotTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Chicago", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-/** Protect recurring group-call time even when the group has no attendees yet. */
-export function isReservedInterviewSlot(startIso: string, calendar: { username: string; format: "one_on_one" | "group" }) {
-  if (calendar.username.toLowerCase() !== "kjvaughns" || calendar.format !== "one_on_one") return false;
-  const date = new Date(startIso);
-  if (!Number.isFinite(date.getTime())) return false;
-  const parts = centralSlotTime.formatToParts(date);
-  const weekday = parts.find((part) => part.type === "weekday")?.value;
-  const hour = parts.find((part) => part.type === "hour")?.value;
-  const minute = parts.find((part) => part.type === "minute")?.value;
-  const startHour = weekday === "Mon" || weekday === "Thu" ? "18" : weekday === "Tue" || weekday === "Wed" ? "13" : null;
-  return startHour !== null && hour === startHour && (minute === "00" || minute === "15");
 }
 
 /** The company owner's saved events are the fallback for applicants no leader calendar covers. */

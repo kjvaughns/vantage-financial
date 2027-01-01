@@ -28,6 +28,7 @@ export type QueueEmailArgs = {
 const TEMPLATE_NAMES: Record<TemplateKey, string> = {
   application_licensed: "application-licensed",
   application_unlicensed: "application-unlicensed",
+  application_unlicensed_later: "application-unlicensed-later",
   application_agency: "application-agency",
   welcome_hired: "welcome-hired",
   followup_checkin: "followup-checkin",

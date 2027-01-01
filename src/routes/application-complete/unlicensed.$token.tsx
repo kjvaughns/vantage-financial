@@ -5,6 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { UnlicensedNextSteps } from "@/components/vantage/next-steps-sections";
+import { InterviewLockedCard } from "@/components/vantage/interview-locked-card";
+import { getRescheduleDetails } from "@/lib/reschedule.functions";
 import { PublicShell } from "@/components/vantage/brand";
 import { trackApplicationLead } from "@/lib/meta-pixel";
 import {
@@ -29,14 +31,17 @@ export const Route = createFileRoute("/application-complete/unlicensed/$token")(
     ],
   }),
   loader: async ({ params }) => {
-    const ctx = await getSchedulingContext({ data: { token: params.token } });
-    return { ctx };
+    const [ctx, details] = await Promise.all([
+      getSchedulingContext({ data: { token: params.token } }),
+      getRescheduleDetails({ data: { token: params.token } }),
+    ]);
+    return { ctx, bookingLocked: details.found && details.bookingLocked };
   },
   component: UnlicensedComplete,
 });
 
 function UnlicensedComplete() {
-  const { ctx } = Route.useLoaderData();
+  const { ctx, bookingLocked } = Route.useLoaderData();
   const { token } = Route.useParams();
   const mark = useServerFn(markScheduled);
   const resolveBooking = useServerFn(getOverviewBooking);
@@ -95,18 +100,19 @@ function UnlicensedComplete() {
             You're in, {firstName} — here's your next step
           </h1>
           <p className="mx-auto mt-4 max-w-[560px] text-[16px] leading-relaxed text-vantage-muted">
-            We've got your application. The next step is your call with us — and you can get a head
-            start on licensing today so you're never waiting on us to move.
+            {bookingLocked
+              ? "We've got your application. Here's how to get ready for your license and your interview."
+              : "We've got your application. The next step is your call with us — and you can get a head start on licensing today so you're never waiting on us to move."}
           </p>
         </div>
 
-        <CalBookingCard
+        {bookingLocked ? <InterviewLockedCard firstName={firstName} /> : <CalBookingCard
           token={token}
           chosenIso={bookingQuery.data?.requested_overview_at ?? null}
           scheduled={String(ctx.scheduling_status ?? "").includes("sched")}
-        />
+        />}
 
-        <UnlicensedNextSteps firstName={firstName} />
+        <UnlicensedNextSteps firstName={firstName} bookingLocked={bookingLocked} />
       </div>
     </PublicShell>
   );

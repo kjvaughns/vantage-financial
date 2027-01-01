@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { canManageCalendar, matchesCalendar, bookingPayload, isReservedInterviewSlot, hasGroupCapacity, pickByAudience } from "./rules";
-describe("group seat capacity", () => {
-  it("keeps a 50-seat group configured for multiple attendees", () => {
-    expect(hasGroupCapacity({ disabled: false, seatsPerTimeSlot: 50 })).toBe(true);
+import { canManageCalendar, matchesCalendar, bookingPayload, isGroupEvent, pickByAudience } from "./rules";
+describe("1:1 interviews only", () => {
+  it("recognizes a Cal.com event that seats several people at once", () => {
+    expect(isGroupEvent({ disabled: false, seatsPerTimeSlot: 50 })).toBe(true);
   });
-  it("rejects disabled or single-seat group events", () => {
-    expect(hasGroupCapacity({ disabled: true, seatsPerTimeSlot: 50 })).toBe(false);
-    expect(hasGroupCapacity({ disabled: false, seatsPerTimeSlot: 1 })).toBe(false);
-    expect(hasGroupCapacity()).toBe(false);
+  it("accepts events with one person per time", () => {
+    expect(isGroupEvent({ disabled: true, seatsPerTimeSlot: 50 })).toBe(false);
+    expect(isGroupEvent({ disabled: false, seatsPerTimeSlot: 1 })).toBe(false);
+    expect(isGroupEvent()).toBe(false);
   });
 });
 describe("team interview calendar rules", () => {
@@ -39,31 +39,6 @@ describe("team interview calendar rules", () => {
 });
 
 import { audienceCovers, audienceConflict } from "./rules";
-describe("reserved group-call times", () => {
-  it.each(["2026-12-01T19:00:00Z", "2026-12-01T19:15:00Z", "2026-12-02T19:00:00Z", "2026-12-02T19:15:00Z"])("blocks Tuesday/Wednesday 1:00 and 1:15 PM Central: %s", (iso) => {
-    expect(isReservedInterviewSlot(iso, { username: "kjvaughns", format: "one_on_one" })).toBe(true);
-  });
-  it("keeps Tuesday 1:30 PM Central open", () => {
-    expect(isReservedInterviewSlot("2026-12-01T19:30:00Z", { username: "kjvaughns", format: "one_on_one" })).toBe(false);
-  });
-  const calendar = { username: "kjvaughns", format: "one_on_one" as const };
-  it.each(["2026-12-01T00:00:00Z", "2026-12-01T00:15:00Z", "2026-12-04T00:00:00Z", "2026-12-04T00:15:00Z"])("blocks Monday/Thursday 6:00 and 6:15 PM Central: %s", (iso) => {
-    expect(isReservedInterviewSlot(iso, calendar)).toBe(true);
-  });
-  it.each(["2027-07-06T23:00:00Z", "2027-07-06T23:15:00Z", "2027-07-08T23:00:00Z", "2027-07-08T23:15:00Z"])("observes Central daylight saving time: %s", (iso) => {
-    // July 6 is Tuesday; July 8 is Thursday.
-    expect(isReservedInterviewSlot(iso, calendar)).toBe(iso.startsWith("2027-07-08"));
-  });
-  it("leaves group events available", () => {
-    expect(isReservedInterviewSlot("2026-12-01T00:00:00Z", { ...calendar, format: "group" })).toBe(false);
-  });
-  it("does not affect another leader", () => {
-    expect(isReservedInterviewSlot("2026-12-01T00:15:00Z", { ...calendar, username: "another-leader" })).toBe(false);
-  });
-  it.each(["2026-12-01T00:30:00Z", "2026-11-30T23:45:00Z", "2026-12-02T00:00:00Z"])("preserves other times: %s", (iso) => {
-    expect(isReservedInterviewSlot(iso, calendar)).toBe(false);
-  });
-});
 describe("leader calendar audiences", () => {
   it("an unlicensed-only link passes licensed applicants upline", () => {
     expect(audienceCovers("unlicensed", true)).toBe(false);
@@ -80,12 +55,12 @@ describe("leader calendar audiences", () => {
   });
 });
 describe("company fallback routing by license", () => {
-  const rows = [{ id: "group", audience: "unlicensed" }, { id: "one", audience: "licensed" }];
+  const rows = [{ id: "unlicensed-event", audience: "unlicensed" }, { id: "one", audience: "licensed" }];
   it("licensed applicants without a recruiter get the 1:1 call", () => {
     expect(pickByAudience(rows, true)?.id).toBe("one");
   });
-  it("unlicensed applicants without a recruiter get the group interview", () => {
-    expect(pickByAudience(rows, false)?.id).toBe("group");
+  it("unlicensed applicants without a recruiter get the unlicensed event", () => {
+    expect(pickByAudience(rows, false)?.id).toBe("unlicensed-event");
   });
   it("agency strategy calls route as licensed", () => {
     expect(pickByAudience(rows, null)?.id).toBe("one");

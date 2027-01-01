@@ -70,6 +70,7 @@ const li = (t: string) =>
 export type TemplateKey =
   | "application_licensed"
   | "application_unlicensed"
+  | "application_unlicensed_later"
   | "application_agency"
   | "welcome_hired"
   | "followup_checkin"
@@ -228,6 +229,7 @@ export function render(key: TemplateKey, params: TemplateParams): RenderedEmail 
     case "application_licensed":
       return applicationLicensed(params);
     case "application_unlicensed":
+    case "application_unlicensed_later":
       return applicationUnlicensed(params);
     case "application_agency":
       return applicationAgency(params);

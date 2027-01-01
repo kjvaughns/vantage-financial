@@ -3,7 +3,7 @@ import careerGuide from "@/assets/agent-cloud-career-guide.pdf.asset.json";
 import { DISCORD_INVITE_URL, NIPR_URL, STATE_REQUIREMENTS_URL, XCEL_COURSE_URL } from "@/lib/next-steps";
 
 /** Shared next-step content for unlicensed applicants: course, licensing and Discord. */
-export function UnlicensedNextSteps({ firstName }: { firstName?: string | null } = {}) {
+export function UnlicensedNextSteps({ firstName, bookingLocked = false }: { firstName?: string | null; bookingLocked?: boolean } = {}) {
   return (
     <>
         {/* Step 1 — the course comes first */}
@@ -79,8 +79,7 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
             Join the unlicensed Discord
           </div>
           <p className="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-vantage-dim">
-            Meet the team, get announcements, and ask questions while you study. Interviews run
-            Mondays and Thursdays at 6:00 PM Central.
+            Meet the team, get announcements, and ask questions while you study.
           </p>
           <div className="mt-5">
             <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer noopener" className="vantage-btn-ghost inline-block w-full px-6 py-3.5 text-center text-[15px] sm:w-auto">
@@ -93,7 +92,7 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
         <div className="mt-14">
           <div className="vantage-kicker mb-4">What happens next</div>
           <div className="grid gap-4 md:grid-cols-3">
-            {NEXT_STEPS.map((s) => (
+            {(bookingLocked ? LOCKED_NEXT_STEPS : NEXT_STEPS).map((s) => (
               <div key={s.n} className="vantage-card flex flex-col gap-2.5 p-6">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-vantage-gold/50 font-display text-[18px] text-vantage-gold">
                   {s.n}
@@ -117,8 +116,9 @@ export function UnlicensedNextSteps({ firstName }: { firstName?: string | null }
               ))}
             </div>
             <p className="mt-4 text-[12.5px] leading-relaxed text-vantage-faint">
-              You don't need to finish licensing before your interview — it's your main next
-              appointment. Getting a head start just means you move faster once you're in.
+              {bookingLocked
+                ? "You don't need to finish licensing before your interview. You just need to be ready to start."
+                : "You don't need to finish licensing before your interview — it's your main next appointment. Getting a head start just means you move faster once you're in."}
             </p>
           </div>
         </div>
@@ -188,7 +188,7 @@ const NEXT_STEPS = [
   {
     n: "1",
     t: "Book your interview",
-    d: "Book your interview — Mondays and Thursdays at 6:00 PM Central. Already booked? You're set.",
+    d: "Pick a time for your 1:1 call with our team. Already booked? You're set.",
   },
   {
     n: "2",
@@ -198,8 +198,14 @@ const NEXT_STEPS = [
   {
     n: "3",
     t: "Attend & join",
-    d: "Come to the session with your questions. If it's a fit, you'll get a short form to officially join the team.",
+    d: "Come to your call with your questions. If it's a fit, you'll get a short form to officially join the team.",
   },
+];
+
+const LOCKED_NEXT_STEPS = [
+  { n: "1", t: "Get ready", d: "Watch the video, join the Discord, and set aside what you need for your pre-licensing course." },
+  { n: "2", t: "Text Sarah", d: "Tell her when you can start your license and she'll help you from there." },
+  { n: "3", t: "Book your 1:1", d: "We'll open up your interview so you can pick a time to talk with our team." },
 ];
 
 const LICENSING_CHECKLIST = [

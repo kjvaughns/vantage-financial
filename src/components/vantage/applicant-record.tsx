@@ -6,6 +6,7 @@ import { changeUpline, getHierarchyOptions } from "@/lib/hierarchy.functions";
 import { agencyDetailLines } from "@/lib/agency-questions";
 import { Link } from "@tanstack/react-router";
 import { formatPhone, phoneHref } from "@/lib/phone";
+import { interviewBookingLocked } from "@/lib/interview-eligibility";
 import { applicantAge, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 import { instagramLabel, instagramUrl } from "@/lib/instagram";
 import { useEffect, useState } from "react";
@@ -342,6 +343,8 @@ export function ApplicantRecord({
   // The single most relevant next action for the stage card.
   const action: { text: string; button?: { label: string; onClick: () => void } } = closed
     ? { text: a.recruiting_status === "independent" ? "Hired as an independent agent through InsuraCloud." : "This applicant is closed. Change the stage to reopen them." }
+    : !interviewCompleted && interviewBookingLocked(a)
+      ? { text: "They can't cover the licensing cost yet, so they can't book an interview. Unlock it when they're ready.", button: { label: "Unlock interview booking", onClick: () => save({ licensing_cost_ready: true }) } }
     : !interviewAt && !interviewCompleted
       ? { text: "Book their interview.", button: { label: "Mark interview scheduled", onClick: () => onOverview("scheduled", true) } }
       : !interviewCompleted
@@ -492,6 +495,7 @@ export function ApplicantRecord({
                 <InfoRow label="Address" value={[a.address, a.city, residentState, a.zip].filter(Boolean).join(", ") || null} />
                 <InfoRow label="Work authorized" value={a.work_authorized === true ? "Yes" : a.work_authorized === false ? "No" : null} />
                 <InfoRow label="Licensing status" value={a.licensing_status || (a.licensed ? "Licensed" : "Not licensed yet")} />
+                {!a.licensed && <InfoRow label="Can cover licensing cost" value={a.licensing_cost_ready === true ? "Yes" : a.licensing_cost_ready === false ? <Badge tone="amber">Not yet · interview locked</Badge> : "Not asked"} />}
                 <InfoRow label="Watched video" value={a.vsl_watched_at ? new Date(a.vsl_watched_at).toLocaleDateString() : "Not yet"} />
                 {a.referral_landing_url && <InfoRow label="Landing page" value={<span className="block truncate">{a.referral_landing_url}</span>} />}
                 {(a as any).applicant_type === "agency" && <>
@@ -664,6 +668,15 @@ export function ApplicantRecord({
               <option value="unlicensed">Unlicensed</option>
               <option value="licensed">Licensed</option>
             </EditSelectField>
+            {!a.licensed && <EditSelectField
+              label="Can cover licensing cost"
+              value={a.licensing_cost_ready === true ? "yes" : a.licensing_cost_ready === false ? "no" : ""}
+              onChange={(v) => save({ licensing_cost_ready: v === "yes" ? true : v === "no" ? false : null })}
+            >
+              <option value="">Not asked</option>
+              <option value="yes">Yes</option>
+              <option value="no">Not yet (interview locked)</option>
+            </EditSelectField>}
             <EditDateTimeField label="Next follow-up" defaultValue={isoToLocalInput(a.next_follow_up_at)} onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })} />
           </div>
           <p className="p-muted mt-3 text-[12px]">Changes save when you leave each field.</p>

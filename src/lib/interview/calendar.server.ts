@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { audienceCovers, hasGroupCapacity, pickByAudience, COMPANY_OWNER_EMAIL } from "./rules";
+import { audienceCovers, isGroupEvent, pickByAudience, COMPANY_OWNER_EMAIL } from "./rules";
 export type InterviewCalendar = { id: string | null; ownerId: string | null; username: string; eventSlug: string; eventTypeId?: number; timezone: string; apiKey: string; custom: boolean; format: InterviewFormat };
 export type InterviewFormat = "one_on_one" | "group";
 export function primaryCalendar(): InterviewCalendar {
@@ -28,8 +28,8 @@ export async function calendarById(id: string): Promise<InterviewCalendar> {
   return { id: data.id, ownerId: data.owner_id, username: data.username, eventSlug: data.event_slug, eventTypeId: data.event_type_id, timezone: data.timezone, apiKey: await decryptApiKey(data.encrypted_api_key), custom: data.username !== "kjvaughns", format: data.interview_format === "group" ? "group" : "one_on_one" };
 }
 /**
- * Walk up from the nearest recruiting leader: the first leader whose event covers the applicant's
- * license status books them; otherwise unlicensed applicants use the company group session, then the company calendar.
+ * Walk up from the nearest recruiting leader: the first leader whose 1:1 event covers the applicant's
+ * license status books them, then the company calendar. Group events never take new interviews.
  */
 export async function calendarForApplicant(recruiterId: string | null | undefined, licensed: boolean | null | undefined): Promise<InterviewCalendar> {
   let leader: string | null = null;
@@ -44,14 +44,14 @@ export async function calendarForApplicant(recruiterId: string | null | undefine
   }
   return calendarFromLeaderChain(leader, licensed);
 }
-/** Agency strategy calls (licensed null) use licensed routing and never the unlicensed group session. */
+/** Agency strategy calls (licensed null) use licensed routing. */
 async function calendarFromLeaderChain(start: string | null | undefined, licensed: boolean | null | undefined): Promise<InterviewCalendar> {
   const isLicensed = licensed !== false;
   const seen = new Set<string>();
   let leader = start ?? null;
   while (leader && !seen.has(leader) && seen.size < 25) {
     seen.add(leader);
-    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", leader).eq("purpose", "interview").eq("enabled", true);
+    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", leader).eq("purpose", "interview").eq("interview_format", "one_on_one").eq("enabled", true);
     if (error) throw new Error("Could not load the interview calendar.");
     const match = (data ?? []).find((c) => audienceCovers(c.audience, isLicensed));
     if (match) return calendarById(match.id);
@@ -63,16 +63,11 @@ async function calendarFromLeaderChain(start: string | null | undefined, license
     if (nError) throw new Error("Could not resolve your team's interview calendar.");
     leader = next;
   }
-  if (licensed === false) {
-    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id").eq("purpose", "unlicensed_group").eq("enabled", true).maybeSingle();
-    if (error) throw new Error("Could not load the group session calendar.");
-    if (data) return calendarById(data.id);
-  }
   // No leader covers this applicant: use the company owner's saved events by audience before the built-in default.
   const { data: owner, error: oError } = await supabaseAdmin.from("profiles").select("id").ilike("email", COMPANY_OWNER_EMAIL).maybeSingle();
   if (oError) throw new Error("Could not load the company interview calendar.");
   if (owner) {
-    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", owner.id).eq("purpose", "interview").eq("enabled", true);
+    const { data, error } = await supabaseAdmin.from("interview_calendars").select("id,audience").eq("owner_id", owner.id).eq("purpose", "interview").eq("interview_format", "one_on_one").eq("enabled", true);
     if (error) throw new Error("Could not load the company interview calendar.");
     const match = pickByAudience(data ?? [], licensed);
     if (match) return calendarById(match.id);
@@ -85,12 +80,17 @@ export async function calendarForRecruiter(recruiterId?: string | null): Promise
 export async function calendarForApplicantToken(token: string, forNewBooking = false): Promise<InterviewCalendar> {
   const { data, error } = await supabaseAdmin.from("applicants").select("interview_calendar_id,scheduled_event_id,assigned_manager_id,licensed,agency_track").eq("confirmation_token", token).is("archived_at", null).maybeSingle();
   if (error || !data) throw new Error("This interview link is unavailable.");
-  if (data.interview_calendar_id) return calendarById(data.interview_calendar_id);
+  if (data.interview_calendar_id) {
+    const pinned = await calendarById(data.interview_calendar_id);
+    if (pinned.format === "one_on_one") return pinned;
+    // A retired group session is never offered again: new times come from the 1:1 calendar.
+    return calendarFromLeaderChain(data.assigned_manager_id, data.agency_track ? null : data.licensed);
+  }
   // Legacy bookings were made with the primary calendar. Never re-route a booked interview after hierarchy edits.
   if (data.scheduled_event_id && !forNewBooking) return primaryCalendar();
   return calendarFromLeaderChain(data.assigned_manager_id, data.agency_track ? null : data.licensed);
 }
-export async function validateConnection(input: { username: string; eventSlug: string; apiKey: string; timezone: string; format?: InterviewFormat }) {
+export async function validateConnection(input: { username: string; eventSlug: string; apiKey: string; timezone: string }) {
   const response = await fetch("https://api.cal.com/v2/event-types", { headers: { Authorization: `Bearer ${input.apiKey}`, "cal-api-version": "2024-06-14" }, signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error("Cal.com could not verify this key. Check its permissions and expiration.");
   const json = await response.json() as { data?: { eventTypeGroups?: { profile?: { slug?: string }; eventTypes?: { id: number; slug: string; bookingFields?: { slug: string; required?: boolean; type?: string }[] }[] }[] } | { id: number; slug: string; bookingFields?: { slug: string; required?: boolean; type?: string }[] }[] };
@@ -98,12 +98,10 @@ export async function validateConnection(input: { username: string; eventSlug: s
   if (Array.isArray(json.data)) event = json.data.find((e) => e.slug === input.eventSlug);
   else event = json.data?.eventTypeGroups?.filter((g) => !g.profile?.slug || g.profile.slug === input.username).flatMap((g) => g.eventTypes ?? []).find((e) => e.slug === input.eventSlug);
   if (!event) throw new Error("That event was not found on this Cal.com account. Check the username and event slug.");
-  if (input.format === "group") {
-    const detailResponse = await fetch(`https://api.cal.com/v2/event-types/${event.id}`, { headers: { Authorization: `Bearer ${input.apiKey}`, "cal-api-version": "2024-06-14" }, signal: AbortSignal.timeout(15000) });
-    if (!detailResponse.ok) throw new Error("Could not verify this group's seat capacity in Cal.com.");
-    const detail = await detailResponse.json() as { data?: { seats?: { disabled?: boolean; seatsPerTimeSlot?: number } } };
-    if (!hasGroupCapacity(detail.data?.seats)) throw new Error("Enable Seats with more than one seat per time slot in this Cal.com event. Otherwise the first signup blocks the group time.");
-  }
+  const detailResponse = await fetch(`https://api.cal.com/v2/event-types/${event.id}`, { headers: { Authorization: `Bearer ${input.apiKey}`, "cal-api-version": "2024-06-14" }, signal: AbortSignal.timeout(15000) });
+  if (!detailResponse.ok) throw new Error("Could not verify this event's seats in Cal.com.");
+  const detail = await detailResponse.json() as { data?: { seats?: { disabled?: boolean; seatsPerTimeSlot?: number } } };
+  if (isGroupEvent(detail.data?.seats)) throw new Error("This Cal.com event lets several people book the same time. Turn off Seats or choose a 1:1 event.");
   // The primary company event's known licensing fields are supplied by our booking payload.
   const companyEvent = input.username === "kjvaughns";
   const supported = ["name", "email", "attendeePhoneNumber", "phone", "notes", "guests", "rescheduleReason", "location", "title"];

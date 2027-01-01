@@ -10,3 +10,8 @@
 - [x] Add personal-applicant email shortcuts and preserve sign-in destination.
 - [x] Test message rules, email links, calendar scope, desktop and phone behavior; remove temporary applicant.
 - Actual iPhone/Android messaging-app handoff and sending require a real-device check; no texts were sent during testing.
+
+# 1:1 interviews and licensing cost question
+- [x] Ask unlicensed applicants about the licensing cost and lock 1:1 booking on No.
+- [x] Retire group routing, open the old group times, keep existing group bookings.
+- [x] Move Placid's applicants to his 15-minute event.

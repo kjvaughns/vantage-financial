@@ -165,7 +165,7 @@ const applicantTemplates: EmailTemplateDef[] = [
       intro: GREET,
       lines: [
         "Thanks for applying to {{agency_name}}. Your first step is to purchase your pre-licensing course — you don't need to wait for your interview to get started.",
-        "Interviews run on Mondays or Thursdays at 6:00 PM Central. If you selected a time on your application, your interview is already booked. To review or change your booking: {{reschedule_link}}.",
+        "Your interview is a 1:1 call with our team. If you selected a time on your application, it's already booked. To review or change your booking: {{reschedule_link}}.",
       ],
       details: [{ label: "Booked date", value: "{{interview_date}}" }, { label: "Booked time", value: "{{interview_time}}" }],
       ctaLabel: "Purchase your licensing course",
@@ -173,6 +173,25 @@ const applicantTemplates: EmailTemplateDef[] = [
       secondaryCtaLabel: "Watch before your call",
       secondaryCtaUrl: "{{vsl_link}}",
       note: "Course: {{course_link}} · State requirements: {{state_requirements_link}}. Already licensed? Reply so we can update your next steps.",
+    },
+  }),
+  def({
+    name: "application-unlicensed-later",
+    label: "Application received — not ready for licensing cost",
+    audience: "applicant",
+    category: "recruiting",
+    trigger: "An unlicensed applicant says they can't cover the licensing cost yet",
+    subject: "Your Vantage Financial application is in",
+    body: {
+      title: "Application received",
+      intro: GREET,
+      lines: [
+        "Thanks for applying to {{agency_name}}. We hold 1:1 interviews for people who are ready to start their license, so yours isn't booked yet.",
+        "When you're ready to cover your pre-licensing course, text Sarah and we'll open up your interview. The steps below show you what to expect.",
+      ],
+      ctaLabel: "Watch the opportunity video",
+      ctaUrl: "{{vsl_link}}",
+      note: "State requirements: {{state_requirements_link}}. Already licensed? Reply so we can update your next steps.",
     },
   }),
   def({
@@ -241,12 +260,12 @@ const applicantTemplates: EmailTemplateDef[] = [
     label: "Interview confirmation — legacy trigger",
     audience: "applicant",
     category: "recruiting",
-    trigger: "A session time is confirmed for an unlicensed applicant",
-    subject: "Your Vantage session is confirmed",
+    trigger: "An interview time is confirmed for an unlicensed applicant",
+    subject: "Your Vantage interview is confirmed",
     body: {
       title: "Your interview is confirmed",
       intro: GREET,
-      lines: ["Your session is confirmed. Purchase your licensing course first, then bring your questions to your interview."],
+      lines: ["Your interview is confirmed. Purchase your licensing course first, then bring your questions to your interview."],
       details: [
         { label: "Date", value: "{{overview_date}}" },
         { label: "Time", value: "{{overview_time}}" },
@@ -262,12 +281,12 @@ const applicantTemplates: EmailTemplateDef[] = [
     label: "Interview reminder (24h) — legacy trigger",
     audience: "applicant",
     category: "recruiting",
-    trigger: "24 hours before a scheduled unlicensed session",
+    trigger: "24 hours before a scheduled unlicensed interview",
     subject: "Reminder: your Vantage interview is tomorrow",
     body: {
       title: "Your interview is tomorrow",
       intro: GREET,
-      lines: ["Bring your course and licensing questions to your session. You can purchase your course and start studying before we meet."],
+      lines: ["Bring your course and licensing questions to your interview. You can purchase your course and start studying before we meet."],
       details: [
         { label: "Date", value: "{{overview_date}}" },
         { label: "Time", value: "{{overview_time}}" },
@@ -1382,7 +1401,7 @@ const sequenceTemplates: EmailTemplateDef[] = [
 
 /** Shared unlicensed journey, including legacy booking and licensing follow-ups. */
 const UNLICENSED_EMAILS = new Set([
-  "application-unlicensed", "overview-confirmation", "overview-reminder",
+  "application-unlicensed", "application-unlicensed-later", "overview-confirmation", "overview-reminder",
   "licensing-instructions", "licensing-reminder", "pre-licensing",
   "state-exam-scheduled", "state-exam-reminder", "licensing-next-steps",
   "licensing-checkin-course", "licensing-checkin-exam", "licensing-checkin-training",

@@ -589,6 +589,13 @@
       "when": 1798502631024,
       "tag": "0083_house_recruiter_applicant_fallback",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798833183887,
+      "tag": "0084_applicant_licensing_cost_ready",
+      "breakpoints": true
     }
   ]
 }

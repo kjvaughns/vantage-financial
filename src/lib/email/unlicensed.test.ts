@@ -3,7 +3,7 @@ import { renderEmail } from "./render.server";
 
 describe("unlicensed next-steps delivery", () => {
   const templates = [
-    "application-unlicensed", "overview-confirmation", "overview-reminder",
+    "application-unlicensed", "application-unlicensed-later", "overview-confirmation", "overview-reminder",
     "licensing-instructions", "licensing-reminder", "pre-licensing",
     "state-exam-scheduled", "state-exam-reminder", "licensing-next-steps",
     "licensing-checkin-course", "licensing-checkin-exam", "licensing-checkin-training",

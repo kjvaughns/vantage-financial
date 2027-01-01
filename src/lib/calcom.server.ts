@@ -1,6 +1,6 @@
 import type { OverviewSlot } from "@/lib/calendly.server";
 import { primaryCalendar, type InterviewCalendar } from "@/lib/interview/calendar.server";
-import { bookingPayload, isReservedInterviewSlot } from "@/lib/interview/rules";
+import { bookingPayload } from "@/lib/interview/rules";
 
 const CAL_API = "https://api.cal.com/v2";
 export const CAL_USERNAME = "kjvaughns";
@@ -42,7 +42,6 @@ export async function fetchCalSlots(calendar: InterviewCalendar = primaryCalenda
     for (const day of Object.values(json.data ?? {})) {
       for (const s of day) {
         const iso = new Date(s.start).toISOString();
-        if (isReservedInterviewSlot(iso, calendar)) continue;
         out.push({ startIso: iso, schedulingUrl: `https://cal.com/${calendar.username}/${calendar.eventSlug}`, label: labelFmt.format(new Date(iso)) + " CT", seatsLeft: null });
       }
     }
@@ -63,7 +62,6 @@ export function seatFor(booking: SeatedBooking, email: string): string | null {
 
 /** Book the slot directly — no confirmation step for the applicant. */
 export async function createCalBooking(input: Parameters<typeof bookOnce>[0], calendar: InterviewCalendar = primaryCalendar()) {
-  if (isReservedInterviewSlot(input.startIso, calendar)) return { ok: false as const, error: "That time is reserved for the group interview. Please choose another time." };
   const first = await bookOnce(input, calendar);
   // Cal.com rejects numbers it can't validate — retry without the phone rather than lose the booking.
   if (!first.ok && input.phone && /phone|number/i.test(first.error)) {
@@ -112,7 +110,6 @@ async function bookOnce(input: {
 /** Group sessions must pass the applicant's seat so only they move, never the whole session. */
 export async function rescheduleCalBooking(uid: string, startIso: string, email: string, calendar: InterviewCalendar = primaryCalendar(), seatUid: string | null = null): Promise<{ ok: true; uid: string; seatUid: string | null } | { ok: false; error: string }> {
   if (calendar.format === "group" && !seatUid) return { ok: false, error: "We couldn't find your seat in this session. Please reply to your interview email so we can move it." };
-  if (isReservedInterviewSlot(startIso, calendar)) return { ok: false, error: "That time is reserved for the group interview. Please choose another time." };
   const key = calendar.apiKey;
   if (!key) return { ok: false, error: "Booking is temporarily unavailable. Please reply to your interview email." };
   try {
@@ -130,6 +127,24 @@ export async function rescheduleCalBooking(uid: string, startIso: string, email:
   } catch (error) {
     console.error("Cal.com reschedule failed", error);
     return { ok: false, error: "We couldn't update your booking. Please try again or reply to your interview email." };
+  }
+}
+
+/** Take one applicant out of a group session. Without the seat, Cal.com would cancel the session for everyone. */
+export async function leaveGroupSession(uid: string, seatUid: string, calendar: InterviewCalendar): Promise<boolean> {
+  if (!seatUid || !calendar.apiKey) return false;
+  try {
+    const res = await fetch(`${CAL_API}/bookings/${encodeURIComponent(uid)}/cancel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${calendar.apiKey}`, "cal-api-version": "2024-08-13", "Content-Type": "application/json" },
+      body: JSON.stringify({ seatUid }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) console.error("Cal.com seat cancel failed", res.status);
+    return res.ok;
+  } catch (error) {
+    console.error("Cal.com seat cancel failed", error);
+    return false;
   }
 }
 

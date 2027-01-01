@@ -46,6 +46,5 @@
 - Team profiles reuse learning-profile fns via profileId + resolveLearningTarget (RLS-scoped).
 - Lock homework to two pending versions per day in DB; atomic swaps replace only the chosen version and keep history.
 - Mirror homeworkDifficulty in DB checks so all submission paths agree.
-- Enforce recurring interview exclusions through the shared interview rule in availability, booking and rescheduling; filtering alone cannot prevent stale or direct booking requests.
-- Verify Cal.com Seats are enabled with multiple seats when connecting group events; a portal group label does not create group capacity.
+- Interviews are 1:1 only: reject Cal.com events with Seats and never route new bookings to saved group events; group interviews were retired.
 - Share applicant-age routing in applicant-birth-date.ts and enforce it before server booking, so hidden slots cannot be bypassed; keep agency applications separate.
