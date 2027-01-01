@@ -16,6 +16,7 @@ import {
 } from "@/lib/applications.functions";
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
+import { InterviewTimesStatus } from "@/components/vantage/interview-times-status";
 import { getReferral } from "@/lib/referral";
 import { ApplicationConsent } from "@/components/vantage/application-consent";
 import { LICENSING_COST_RANGE, mayBookInterview } from "@/lib/interview-eligibility";
@@ -162,7 +163,7 @@ function ApplyPage() {
     if (form.licensed === null) errs.push("whether you have your life insurance license");
     if (!insuraCloud) {
       if (form.licensed === false && form.licensing_cost_ready === null) errs.push("whether you can cover your licensing cost");
-      if (canBookInterview && !slotsQuery.isLoading && slots.length > 0 && !form.overview_slot) errs.push("a time for your 1:1 call");
+      if (canBookInterview && !form.overview_slot && (slots.length > 0 || slotsQuery.isFetching)) errs.push("a time for your 1:1 call");
       if (!recruiter) errs.push("who you talked to");
       if (!form.why_text.trim() || form.why_text.trim().length < 10)
         errs.push("a short reason (min 10 chars)");
@@ -522,31 +523,7 @@ function ApplyPage() {
           {/* Never hide the booking step silently: say what is missing, loading or unavailable. */}
           {mayBookInterview(form.licensed, form.licensing_cost_ready) && slots.length === 0 && (
             <Field label="Book your 1:1 interview call *">
-              <div role="status" className="rounded-[10px] border border-vantage-gold/30 bg-vantage-gold/[0.08] p-3.5 text-[13.5px] leading-relaxed text-vantage-fog">
-                {!birthDateValid ? (
-                  <>
-                    <p>Add your date of birth to see open interview times.</p>
-                    <button type="button" className="mt-2 min-h-[44px] font-semibold text-vantage-gold underline underline-offset-4"
-                      onClick={() => {
-                        const input = document.getElementById("date-of-birth");
-                        input?.scrollIntoView({ block: "center" });
-                        input?.focus({ preventScroll: true });
-                      }}>
-                      Add date of birth
-                    </button>
-                  </>
-                ) : slotsQuery.isFetching ? (
-                  <p>Loading open interview times…</p>
-                ) : (
-                  <>
-                    <p>We couldn't find any open times right now. Try again, or finish your application and our team will reach out.</p>
-                    <button type="button" className="mt-2 min-h-[44px] font-semibold text-vantage-gold underline underline-offset-4"
-                      onClick={() => void slotsQuery.refetch()}>
-                      Try again
-                    </button>
-                  </>
-                )}
-              </div>
+              <InterviewTimesStatus needsBirthDate={!birthDateValid} loading={slotsQuery.isFetching} onRetry={() => void slotsQuery.refetch()} />
             </Field>
           )}
 

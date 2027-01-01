@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { PublicShell } from "@/components/vantage/brand";
 import { StateCombobox } from "@/components/vantage/state-combobox";
 import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker";
+import { InterviewTimesStatus } from "@/components/vantage/interview-times-status";
 import { submitApplication } from "@/lib/applications.functions";
 import { getOverviewSlots } from "@/lib/calendly.functions";
 import { getReferral } from "@/lib/referral";
@@ -116,7 +117,7 @@ function AgencyApply() {
       if (!f.help_needed.trim()) e.push("what you need help with");
     }
     if (track) e.push(...missingAgencyDetails(track, details));
-    if (slots.length > 0 && !f.slot) e.push("a strategy call time");
+    if (!f.slot && (slots.length > 0 || slotsQuery.isFetching)) e.push("a strategy call time");
     if (!recruiter) e.push("who referred you");
     if (f.us_citizen === false) return setErrors(["this opportunity requires US citizenship or work authorization"]);
     if (e.length) return setErrors(e);
@@ -318,12 +319,12 @@ function AgencyApply() {
           </div>
         </Section>
 
-        {slots.length > 0 && (
-          <Section n="3" title="Book your strategy call">
+        <Section n="3" title="Book your strategy call">
+          {slots.length > 0 ? <>
             <InterviewSlotPicker key={recruiterId ?? "primary"} slots={slots} value={f.slot} onChange={(iso) => set("slot", iso)} />
             <p className="mt-2 text-[12.5px] text-vantage-muted">Booked automatically when you submit. The invite goes to your email.</p>
-          </Section>
-        )}
+          </> : <InterviewTimesStatus loading={slotsQuery.isFetching} onRetry={() => void slotsQuery.refetch()} />}
+        </Section>
 
         <ApplicationConsent className="mt-8" checked={f.consent} onChange={(checked) => set("consent", checked)} />
         {errors.length > 0 && <p className="mt-4 text-[13.5px] text-destructive">Please add: {errors.join(", ")}.</p>}

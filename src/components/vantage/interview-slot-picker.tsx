@@ -18,12 +18,15 @@ export function InterviewSlotPicker({
   const days = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    return Array.from({ length: 7 }, (_, i) => {
+    const all = Array.from({ length: 8 }, (_, i) => {
       const d = new Date(today);
       d.setDate(d.getDate() + i);
       const key = dayKeyFmt(d);
       return { key, date: d, slots: slots.filter((s) => dayKeyFmt(new Date(s.startIso)) === key) };
     });
+    // Times run a full seven days from now, so the last ones can land on an eighth date. Show it when nothing sooner is open.
+    const week = all.slice(0, 7);
+    return week.some((d) => d.slots.length > 0) ? week : all.slice(1);
   }, [slots]);
 
   const initialDay = value
@@ -42,7 +45,7 @@ export function InterviewSlotPicker({
         1 · Pick a day
       </div>
       <div className="v-scroller -mx-1 flex gap-2 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-7 sm:overflow-visible">
-        {days.map((d, i) => {
+        {days.map((d) => {
           const active = d.key === dayKey;
           const empty = d.slots.length === 0;
           return (
@@ -60,7 +63,7 @@ export function InterviewSlotPicker({
               )}
             >
               <span className="text-[10.5px] font-semibold uppercase tracking-wider">
-                {i === 0 ? "Today" : d.date.toLocaleDateString("en-US", { weekday: "short" })}
+                {d.key === dayKeyFmt(new Date()) ? "Today" : d.date.toLocaleDateString("en-US", { weekday: "short" })}
               </span>
               <span className="mt-0.5 text-[20px] font-semibold leading-none">{d.date.getDate()}</span>
               <span className="mt-1 text-[10px]">
