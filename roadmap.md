@@ -15,3 +15,9 @@
 - [x] Ask unlicensed applicants about the licensing cost and lock 1:1 booking on No.
 - [x] Retire group routing, open the old group times, keep existing group bookings.
 - [x] Move Placid's applicants to his 15-minute event.
+
+# Licensing cost follow-up date
+- [x] Add an optional date after the No answer and save it on the applicant.
+- [x] Show and allow editing the follow-up date on the applicant profile.
+- [x] Test date rules, application behavior, and compilation.
+- Date picker tested at desktop and phone sizes; no full application was submitted and profile editing was not browser-tested.

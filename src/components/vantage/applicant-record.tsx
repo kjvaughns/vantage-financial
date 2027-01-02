@@ -1,4 +1,5 @@
 import { InterviewTextDialog } from "@/components/vantage/interview-text-dialog";
+import { LicensingDatePicker } from "@/components/vantage/licensing-date-picker";
 import { interviewText, type InterviewTextKind } from "@/lib/interview-text";
 import { AgentContractsPanel } from "@/components/vantage/contracting";
 import { ApplicantTrainingPanel } from "@/components/vantage/training-panel";
@@ -470,6 +471,7 @@ export function ApplicantRecord({
         {tab === "overview" && (
           <div className="p-panel divide-y" style={{ borderColor: "var(--p-border)" }}>
             <InfoSection title="Contact">
+              {a.licensing_follow_up_date && <InfoRow label="Licensing cost follow-up" value={new Date(`${a.licensing_follow_up_date}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })} />}
               <InfoRow label="Phone" value={a.phone ? formatPhone(a.phone) : null} />
               <InfoRow label="Email" value={a.email} />
               <InfoRow label="Location" value={[a.city, residentState].filter(Boolean).join(", ") || null} />
@@ -678,6 +680,7 @@ export function ApplicantRecord({
               <option value="no">Not yet (interview locked)</option>
             </EditSelectField>}
             <EditDateTimeField label="Next follow-up" defaultValue={isoToLocalInput(a.next_follow_up_at)} onSave={(v) => save({ next_follow_up_at: localInputToIso(v) })} />
+            {!a.licensed && <Field label="Licensing cost follow-up"><LicensingDatePicker value={a.licensing_follow_up_date} onChange={(value) => save({ licensing_follow_up_date: value })} /></Field>}
           </div>
           <p className="p-muted mt-3 text-[12px]">Changes save when you leave each field.</p>
         </Modal>

@@ -7,6 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { queueEmail, sendAgentNewApplicant } from "@/lib/emails/send";
 import { scheduleLabel } from "@/lib/recruit-alert";
 import { mayBookInterview } from "@/lib/interview-eligibility";
+import { licensingFollowUpDate, licensingFollowUpDateSchema } from "@/lib/licensing-follow-up";
 import { applicantAge, applicantExternalDestination, shouldSendIndependentAgentEmail } from "@/lib/applicant-birth-date";
 
 function serverClient() {
@@ -38,6 +39,7 @@ const applicationSchema = z
     licensed: z.boolean(),
     work_authorized: z.boolean().optional(),
     licensing_cost_ready: z.boolean().optional(),
+    licensing_follow_up_date: licensingFollowUpDateSchema.optional(),
     has_downlines: z.boolean().optional(),
     instagram_handle: z.string().trim().max(80).optional().or(z.literal("")),
     why_text: z.string().trim().min(10).max(2000),
@@ -231,7 +233,7 @@ export const submitApplication = createServerFn({ method: "POST" })
     }
     if (!data.agency && !data.date_of_birth) throw new Error("Enter your date of birth");
     const supabase = serverClient();
-    const { agency: rawAgency, interview_calendar_id: shownCalendar, licensing_cost_ready: costAnswer, ...payload } = data;
+    const { agency: rawAgency, interview_calendar_id: shownCalendar, licensing_cost_ready: costAnswer, licensing_follow_up_date: followUpDate, ...payload } = data;
     // Enforced here too, so a stale or hand-built request cannot book past the question.
     const mayBook = !!rawAgency || mayBookInterview(data.licensed, costAnswer);
     if (!mayBook && data.requested_overview_at) throw new Error("Please refresh the page and answer whether you can cover your licensing cost before booking an interview");
@@ -265,8 +267,8 @@ export const submitApplication = createServerFn({ method: "POST" })
     if (licensingCostReady !== null) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { error: costError } = await supabaseAdmin.from("applicants")
-        .update({ licensing_cost_ready: licensingCostReady }).eq("id", res.id).eq("confirmation_token", res.token);
-      if (costError) console.error("Saving licensing cost answer failed", costError.message);
+        .update({ licensing_cost_ready: licensingCostReady, licensing_follow_up_date: licensingFollowUpDate(data.licensed, licensingCostReady, followUpDate) }).eq("id", res.id).eq("confirmation_token", res.token);
+      if (costError) throw new Error("Your application was received, but your licensing answer and follow-up date could not be saved. Please contact your recruiter.");
     }
     if (data.date_of_birth) {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

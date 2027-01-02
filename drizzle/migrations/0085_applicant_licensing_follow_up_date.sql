@@ -1,0 +1,2 @@
+ALTER TABLE public.applicants ADD COLUMN licensing_follow_up_date date;
+COMMENT ON COLUMN public.applicants.licensing_follow_up_date IS 'Optional date chosen by an unlicensed applicant for follow-up when they expect to afford pre-licensing. Does not unlock interview booking.';

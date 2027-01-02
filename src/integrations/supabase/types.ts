@@ -537,6 +537,7 @@ export type Database = {
           licensed: boolean
           licensing_at: string | null
           licensing_cost_ready: boolean | null
+          licensing_follow_up_date: string | null
           licensing_status: string | null
           monthly_production: string | null
           next_follow_up_at: string | null
@@ -651,6 +652,7 @@ export type Database = {
           licensed?: boolean
           licensing_at?: string | null
           licensing_cost_ready?: boolean | null
+          licensing_follow_up_date?: string | null
           licensing_status?: string | null
           monthly_production?: string | null
           next_follow_up_at?: string | null
@@ -763,6 +765,7 @@ export type Database = {
           licensed?: boolean
           licensing_at?: string | null
           licensing_cost_ready?: boolean | null
+          licensing_follow_up_date?: string | null
           licensing_status?: string | null
           monthly_production?: string | null
           next_follow_up_at?: string | null

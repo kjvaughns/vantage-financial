@@ -19,6 +19,7 @@ import { InterviewSlotPicker } from "@/components/vantage/interview-slot-picker"
 import { InterviewTimesStatus } from "@/components/vantage/interview-times-status";
 import { getReferral } from "@/lib/referral";
 import { ApplicationConsent } from "@/components/vantage/application-consent";
+import { LicensingDatePicker } from "@/components/vantage/licensing-date-picker";
 import { LICENSING_COST_RANGE, mayBookInterview } from "@/lib/interview-eligibility";
 import { applicantAge, applicantExternalDestination, routesToInsuraCloud } from "@/lib/applicant-birth-date";
 
@@ -61,6 +62,7 @@ type Form = {
   us_citizen: boolean | null;
   licensed: boolean | null;
   licensing_cost_ready: boolean | null;
+  licensing_follow_up_date: string | null;
   has_downlines: boolean;
   overview_slot: string;
   instagram_handle: string;
@@ -78,6 +80,7 @@ const initial: Form = {
   us_citizen: null,
   licensed: null,
   licensing_cost_ready: null,
+  licensing_follow_up_date: null,
   has_downlines: false,
   overview_slot: "",
   instagram_handle: "",
@@ -233,6 +236,7 @@ function ApplyPage() {
           date_of_birth: form.date_of_birth,
           licensed: form.licensed === true,
           licensing_cost_ready: form.licensed === false ? (form.licensing_cost_ready ?? undefined) : undefined,
+          licensing_follow_up_date: form.licensed === false && form.licensing_cost_ready === false ? form.licensing_follow_up_date ?? undefined : undefined,
           work_authorized: form.us_citizen === true ? true : undefined,
           has_downlines: form.licensed === true && form.has_downlines,
           instagram_handle: form.instagram_handle.trim(),
@@ -512,10 +516,15 @@ function ApplyPage() {
                 })}
               </div>
               {form.licensing_cost_ready === false && (
+                <div className="mt-3 space-y-3">
                 <p role="status" className="mt-3 rounded-[10px] border border-vantage-gold/30 bg-vantage-gold/[0.08] p-3.5 text-[13.5px] leading-relaxed text-vantage-fog">
                   That's okay, you can still apply. We hold 1:1 interviews for people ready to start their license, so finish
                   your application and we'll show you what to do next. When you're ready, text us and we'll open up your interview.
                 </p>
+                <p className="text-[14px] font-semibold text-vantage-ivory">When do you think you'll be ready to cover the cost? (Optional)</p>
+                <p className="text-[13px] text-vantage-muted">Pick your best estimate so our team knows when to follow up. This isn't an interview booking.</p>
+                <LicensingDatePicker value={form.licensing_follow_up_date} onChange={(value) => set("licensing_follow_up_date", value)} />
+                </div>
               )}
             </Field>
           )}
